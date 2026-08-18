@@ -102,7 +102,7 @@ Pi loads:
 
 If a directory contains `AGENTS.override.md`, Pi loads it instead of `AGENTS.md` or `CLAUDE.md` from that directory.
 
-Restart pi, or run `/reload`, after changing context files.
+Pi watches context and extension files and applies changes automatically.
 
 ## Common things to try
 

@@ -89,7 +89,7 @@ import {
 } from "../../core/model-resolver.ts";
 import { CredentialSynchronizationError } from "../../core/model-runtime.ts";
 import { DefaultPackageManager } from "../../core/package-manager.ts";
-import type { ResourceDiagnostic } from "../../core/resource-loader.ts";
+import type { ResourceChange, ResourceDiagnostic } from "../../core/resource-loader.ts";
 import { formatMissingSessionCwdPrompt, MissingSessionCwdError } from "../../core/session-cwd.ts";
 import { type SessionEntry, SessionManager, sessionEntryToContextMessages } from "../../core/session-manager.ts";
 import type { FullscreenExitOutput, TuiMode } from "../../core/settings-manager.ts";
@@ -540,6 +540,9 @@ export class InteractiveMode {
 		void this.handleRightClickPaste();
 	};
 	private autoTrustOnReloadCwd: string | undefined;
+	private extensionWatchDispose: (() => void) | undefined;
+	private extensionReloadTimer: ReturnType<typeof setTimeout> | undefined;
+	private pendingResourceChanges = new Map<string, ResourceChange>();
 	private themeController: InteractiveThemeController;
 
 	// Convenience accessors
@@ -1010,6 +1013,7 @@ export class InteractiveMode {
 
 		// Initialize extensions first so resources are shown before messages
 		await this.rebindCurrentSession();
+		this.startExtensionWatcher();
 
 		// Render initial messages AFTER showing loaded resources
 		this.renderInitialMessages();
@@ -3016,11 +3020,6 @@ export class InteractiveMode {
 				await this.handleCompactCommand(customInstructions);
 				return;
 			}
-			if (text === "/reload") {
-				this.editor.setText("");
-				await this.handleReloadCommand();
-				return;
-			}
 			if (text === "/debug") {
 				this.handleDebugCommand();
 				this.editor.setText("");
@@ -3871,6 +3870,9 @@ export class InteractiveMode {
 	private async shutdown(options?: { fromSignal?: boolean }): Promise<void> {
 		if (this.isShuttingDown) return;
 		this.isShuttingDown = true;
+		this.extensionWatchDispose?.();
+		if (this.extensionReloadTimer) clearTimeout(this.extensionReloadTimer);
+		this.pendingResourceChanges.clear();
 		// Keep signal handlers registered until terminal cleanup has completed.
 		// `signal-exit` checks the listener list during the same SIGTERM/SIGHUP
 		// dispatch and re-sends the signal if only its own listeners remain.
@@ -5779,6 +5781,56 @@ export class InteractiveMode {
 	// Command handlers
 	// =========================================================================
 
+	private scheduleResourceReload(changes: ResourceChange[]): void {
+		for (const change of changes) this.pendingResourceChanges.set(change.path, change);
+		if (this.extensionReloadTimer) clearTimeout(this.extensionReloadTimer);
+		this.extensionReloadTimer = setTimeout(() => {
+			this.extensionReloadTimer = undefined;
+			if (this.session.isStreaming || this.session.isCompacting) {
+				this.scheduleResourceReload([...this.pendingResourceChanges.values()]);
+				return;
+			}
+			const pendingChanges = [...this.pendingResourceChanges.values()];
+			this.pendingResourceChanges.clear();
+			if (pendingChanges.length === 0) {
+				return;
+			}
+			void this.handleResourceChanges(pendingChanges);
+		}, 150);
+	}
+
+	private startExtensionWatcher(): void {
+		this.extensionWatchDispose?.();
+		this.extensionWatchDispose = this.session.resourceLoader.watchResources?.((changes) =>
+			this.scheduleResourceReload(changes),
+		);
+	}
+
+	private async handleResourceChanges(changes: ResourceChange[]): Promise<void> {
+		const kinds = new Set(changes.map((change) => change.kind));
+		if (kinds.size === 1 && kinds.has("extension")) {
+			await this.handleExtensionReload();
+			return;
+		}
+		await this.handleReloadCommand();
+	}
+
+	private async handleExtensionReload(): Promise<void> {
+		if (this.session.isStreaming || this.session.isCompacting) return;
+		this.resetExtensionUI();
+		try {
+			await this.session.reloadExtensions();
+			this.startExtensionWatcher();
+			setRegisteredThemes(this.session.resourceLoader.getThemes().themes);
+			this.setupAutocompleteProvider();
+			this.setupExtensionShortcuts(this.session.extensionRunner);
+			this.showLoadedResources({ force: false, showDiagnosticsWhenQuiet: true });
+			this.showStatus("Reloaded extensions");
+		} catch (error) {
+			this.showError(`Extension reload failed: ${error instanceof Error ? error.message : String(error)}`);
+		}
+	}
+
 	private async handleReloadCommand(): Promise<void> {
 		if (this.session.isStreaming) {
 			this.showWarning("Wait for the current response to finish before reloading.");
@@ -5833,6 +5885,7 @@ export class InteractiveMode {
 
 		try {
 			await this.session.reload({ beforeSessionStart: restoreChatBeforeSessionStart });
+			this.startExtensionWatcher();
 			restoreChatBeforeSessionStart();
 			this.keybindings.reload();
 			const activeHeader = this.customHeader ?? this.builtInHeader;

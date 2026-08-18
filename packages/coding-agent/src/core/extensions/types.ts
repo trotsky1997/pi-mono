@@ -1675,6 +1675,7 @@ export interface Extension {
 	commands: Map<string, RegisteredCommand>;
 	flags: Map<string, ExtensionFlag>;
 	shortcuts: Map<KeyId, ExtensionShortcut>;
+	dispose?: () => Promise<void>;
 }
 
 /** Result of loading extensions. */

@@ -87,24 +87,33 @@ describe("Input Event", () => {
 
 	it("passes source correctly for all source types", async () => {
 		const r = await createRunner(
-			`export default p => p.on("input", async e => { globalThis.testVar = e.source; return { action: "continue" }; });`,
+			`export default p => p.on("input", async e => ({ action: "transform", text: e.source }));`,
 		);
 		for (const source of ["interactive", "rpc", "extension"] as const) {
-			await r.emitInput("x", undefined, source);
-			expect((globalThis as any).testVar).toBe(source);
+			expect(await r.emitInput("x", undefined, source)).toEqual({
+				action: "transform",
+				text: source,
+				images: undefined,
+			});
 		}
 	});
 
 	it("passes streamingBehavior correctly", async () => {
 		const r = await createRunner(
-			`export default p => p.on("input", async e => { globalThis.testVar = e.streamingBehavior; return { action: "continue" }; });`,
+			`export default p => p.on("input", async e => ({ action: "transform", text: e.streamingBehavior ?? "none" }));`,
 		);
-		await r.emitInput("x", undefined, "interactive", "steer");
-		expect((globalThis as any).testVar).toBe("steer");
-		await r.emitInput("x", undefined, "interactive", "followUp");
-		expect((globalThis as any).testVar).toBe("followUp");
-		await r.emitInput("x", undefined, "interactive");
-		expect((globalThis as any).testVar).toBeUndefined();
+		await expect(r.emitInput("x", undefined, "interactive", "steer")).resolves.toMatchObject({
+			action: "transform",
+			text: "steer",
+		});
+		await expect(r.emitInput("x", undefined, "interactive", "followUp")).resolves.toMatchObject({
+			action: "transform",
+			text: "followUp",
+		});
+		await expect(r.emitInput("x", undefined, "interactive")).resolves.toMatchObject({
+			action: "transform",
+			text: "none",
+		});
 	});
 
 	it("catches handler errors and continues", async () => {

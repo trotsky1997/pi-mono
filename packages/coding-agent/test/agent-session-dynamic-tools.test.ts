@@ -167,6 +167,46 @@ describe("AgentSession dynamic tool registration", () => {
 		session.dispose();
 	});
 
+	it("hot swaps extensions without reloading other resources", async () => {
+		const settingsManager = SettingsManager.create(tempDir, agentDir);
+		const sessionManager = SessionManager.inMemory();
+		const resourceLoader = new DefaultResourceLoader({
+			cwd: tempDir,
+			agentDir,
+			settingsManager,
+			systemPrompt: "stable system prompt",
+			extensionFactories: [
+				(pi) => {
+					pi.registerCommand("hot", {
+						description: "hot command",
+						handler: async () => {},
+					});
+				},
+			],
+		});
+		await resourceLoader.reload();
+
+		const { session } = await createAgentSession({
+			cwd: tempDir,
+			agentDir,
+			model: getModel("anthropic", "claude-sonnet-4-5")!,
+			settingsManager,
+			sessionManager,
+			resourceLoader,
+		});
+		await session.bindExtensions({});
+		const firstExtension = resourceLoader.getExtensions().extensions[0];
+
+		await session.reloadExtensions();
+
+		const secondExtension = resourceLoader.getExtensions().extensions[0];
+		expect(secondExtension).not.toBe(firstExtension);
+		expect(resourceLoader.getSystemPrompt()).toBe("stable system prompt");
+		expect(session.extensionRunner.getRegisteredCommands().some((command) => command.name === "hot")).toBe(true);
+
+		session.dispose();
+	});
+
 	it("returns source metadata for SDK custom tools", async () => {
 		const settingsManager = SettingsManager.create(tempDir, agentDir);
 		const sessionManager = SessionManager.inMemory();

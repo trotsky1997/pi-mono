@@ -214,7 +214,7 @@ pi.unregisterProvider("my-llm");
 
 Unregistering removes that provider's dynamic models, API key fallback, OAuth provider registration, and custom stream handler registrations. Any built-in models or provider behavior that were overridden are restored.
 
-Calls made after the initial extension load phase are applied immediately, so no `/reload` is required.
+Calls made after the initial extension load phase are applied immediately, so no manual reload is required.
 
 ### API Types
 

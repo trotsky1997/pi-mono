@@ -1,4 +1,5 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import type { FSWatcher } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import chalk from "chalk";
 import { CONFIG_DIR_NAME } from "../config.ts";
@@ -9,12 +10,7 @@ export type { ResourceCollision, ResourceDiagnostic } from "./diagnostics.ts";
 
 import { canonicalizePath, isLocalPath, resolvePath } from "../utils/paths.ts";
 import { createEventBus, type EventBus } from "./event-bus.ts";
-import {
-	clearExtensionCache,
-	createExtensionRuntime,
-	loadExtensionFromFactory,
-	loadExtensionsCached,
-} from "./extensions/loader.ts";
+import { createExtensionRuntime, loadExtensionFromFactory, loadExtensionsCached } from "./extensions/loader.ts";
 import type { Extension, ExtensionRuntime, InlineExtension, LoadExtensionsResult } from "./extensions/types.ts";
 import { findGitPaths } from "./footer-data-provider.ts";
 import { DefaultPackageManager, type PathMetadata, type ResolvedResource } from "./package-manager.ts";
@@ -25,6 +21,8 @@ import type { Skill } from "./skills.ts";
 import { loadSkills } from "./skills.ts";
 import { createSourceInfo, type SourceInfo } from "./source-info.ts";
 import { resetTimings } from "./timings.ts";
+import { AtomicTransaction } from "./transaction.ts";
+import { closeWatcher, watchWithErrorHandler } from "../utils/fs-watch.ts";
 
 export interface ResourceExtensionPaths {
 	skillPaths?: Array<{ path: string; metadata: PathMetadata }>;
@@ -34,6 +32,26 @@ export interface ResourceExtensionPaths {
 
 export interface ResourceLoaderReloadOptions {
 	resolveProjectTrust?: (input: { extensionsResult: LoadExtensionsResult }) => Promise<boolean>;
+}
+
+export type ResourceChangeKind =
+	| "extension"
+	| "skill"
+	| "prompt"
+	| "theme"
+	| "context"
+	| "system-prompt"
+	| "settings"
+	| "unknown";
+
+export interface ResourceChange {
+	path: string;
+	kind: ResourceChangeKind;
+}
+
+export interface ResourceLoadTransaction {
+	commit(): Promise<void>;
+	rollback(): Promise<void>;
 }
 
 export interface ResourceLoader {
@@ -47,7 +65,14 @@ export interface ResourceLoader {
 	getAppendSystemPrompt(): string[];
 	getAppendSystemPromptSources(): Array<{ path: string }>;
 	extendResources(paths: ResourceExtensionPaths): void;
+	prepareLoad?(options?: ResourceLoaderReloadOptions): Promise<ResourceLoadTransaction>;
+	prepareExtensionsReload?(): Promise<ResourceLoadTransaction>;
+	prepareReload?(options?: ResourceLoaderReloadOptions): Promise<ResourceLoadTransaction>;
+	prepareUnload?(): Promise<ResourceLoadTransaction>;
+	load?(options?: ResourceLoaderReloadOptions): Promise<void>;
+	unload?(): Promise<void>;
 	reload(options?: ResourceLoaderReloadOptions): Promise<void>;
+	watchResources?(onChange: (changes: ResourceChange[]) => void): () => void;
 }
 
 function resolvePromptInput(input: string | undefined, description: string): string | undefined {
@@ -192,6 +217,35 @@ export interface DefaultResourceLoaderOptions {
 	appendSystemPromptOverride?: (base: string[]) => string[];
 }
 
+interface ResourceLoaderState {
+	extensionsResult: LoadExtensionsResult;
+	skills: Skill[];
+	skillDiagnostics: ResourceDiagnostic[];
+	prompts: PromptTemplate[];
+	promptDiagnostics: ResourceDiagnostic[];
+	themes: Theme[];
+	themeDiagnostics: ResourceDiagnostic[];
+	agentsFiles: Array<{ path: string; content: string }>;
+	systemPrompt: string | undefined;
+	systemPromptSourcePath: string | undefined;
+	appendSystemPrompt: string[];
+	appendSystemPromptSourcePaths: string[];
+	lastSkillPaths: string[];
+	baseSkillPaths: string[];
+	basePromptPaths: string[];
+	baseThemePaths: string[];
+	extensionSkillPaths: Set<string>;
+	extensionPromptPaths: Set<string>;
+	extensionThemePaths: Set<string>;
+	extensionSkillSourceInfos: Map<string, SourceInfo>;
+	extensionPromptSourceInfos: Map<string, SourceInfo>;
+	extensionThemeSourceInfos: Map<string, SourceInfo>;
+	resourceMetadataByPath: Map<string, PathMetadata>;
+	lastPromptPaths: string[];
+	lastThemePaths: string[];
+	loaded: boolean;
+}
+
 export class DefaultResourceLoader implements ResourceLoader {
 	private cwd: string;
 	private agentDir: string;
@@ -242,6 +296,12 @@ export class DefaultResourceLoader implements ResourceLoader {
 	private appendSystemPrompt: string[];
 	private appendSystemPromptSourcePaths: string[];
 	private lastSkillPaths: string[];
+	private baseSkillPaths: string[];
+	private basePromptPaths: string[];
+	private baseThemePaths: string[];
+	private extensionSkillPaths: Set<string>;
+	private extensionPromptPaths: Set<string>;
+	private extensionThemePaths: Set<string>;
 	private extensionSkillSourceInfos: Map<string, SourceInfo>;
 	private extensionPromptSourceInfos: Map<string, SourceInfo>;
 	private extensionThemeSourceInfos: Map<string, SourceInfo>;
@@ -291,6 +351,12 @@ export class DefaultResourceLoader implements ResourceLoader {
 		this.appendSystemPrompt = [];
 		this.appendSystemPromptSourcePaths = [];
 		this.lastSkillPaths = [];
+		this.baseSkillPaths = [];
+		this.basePromptPaths = [];
+		this.baseThemePaths = [];
+		this.extensionSkillPaths = new Set();
+		this.extensionPromptPaths = new Set();
+		this.extensionThemePaths = new Set();
 		this.extensionSkillSourceInfos = new Map();
 		this.extensionPromptSourceInfos = new Map();
 		this.extensionThemeSourceInfos = new Map();
@@ -342,12 +408,15 @@ export class DefaultResourceLoader implements ResourceLoader {
 		const themePaths = this.normalizeExtensionPaths(paths.themePaths ?? []);
 
 		for (const entry of skillPaths) {
+			this.extensionSkillPaths.add(entry.path);
 			this.extensionSkillSourceInfos.set(entry.path, createSourceInfo(entry.path, entry.metadata));
 		}
 		for (const entry of promptPaths) {
+			this.extensionPromptPaths.add(entry.path);
 			this.extensionPromptSourceInfos.set(entry.path, createSourceInfo(entry.path, entry.metadata));
 		}
 		for (const entry of themePaths) {
+			this.extensionThemePaths.add(entry.path);
 			this.extensionThemeSourceInfos.set(entry.path, createSourceInfo(entry.path, entry.metadata));
 		}
 
@@ -376,6 +445,94 @@ export class DefaultResourceLoader implements ResourceLoader {
 		}
 	}
 
+	private classifyResourcePath(path: string): ResourceChangeKind {
+		const normalizedPath = resolve(path);
+		const under = (root: string): boolean => {
+			const normalizedRoot = resolve(root);
+			return normalizedPath === normalizedRoot || normalizedPath.startsWith(`${normalizedRoot}${sep}`);
+		};
+		const roots = {
+			extension: [
+				join(this.cwd, CONFIG_DIR_NAME, "extensions"),
+				join(this.agentDir, "extensions"),
+				...this.extensionsResult.extensions.map((extension) => dirname(extension.resolvedPath)),
+				...this.additionalExtensionPaths.map((path) => dirname(this.resolveResourcePath(path))),
+			],
+			skill: [join(this.cwd, CONFIG_DIR_NAME, "skills"), join(this.agentDir, "skills")],
+			prompt: [join(this.cwd, CONFIG_DIR_NAME, "prompts"), join(this.agentDir, "prompts")],
+			theme: [join(this.cwd, CONFIG_DIR_NAME, "themes"), join(this.agentDir, "themes")],
+		};
+
+		if (basename(normalizedPath) === "settings.json" && (under(this.cwd) || under(this.agentDir))) {
+			return "settings";
+		}
+		if (basename(normalizedPath) === "SYSTEM.md") return "system-prompt";
+		if (/^(AGENTS(?:\.override)?|CLAUDE)(?:\.MD|\.md)?$/.test(basename(normalizedPath))) return "context";
+		for (const root of roots.extension) if (under(root)) return "extension";
+		for (const root of roots.skill) if (under(root)) return "skill";
+		for (const root of roots.prompt) if (under(root)) return "prompt";
+		for (const root of roots.theme) if (under(root)) return "theme";
+		return "unknown";
+	}
+
+	watchResources(onChange: (changes: ResourceChange[]) => void): () => void {
+		const directories = new Set<string>([
+			join(this.cwd, CONFIG_DIR_NAME),
+			this.agentDir,
+			join(this.cwd, CONFIG_DIR_NAME, "extensions"),
+			join(this.agentDir, "extensions"),
+			join(this.cwd, CONFIG_DIR_NAME, "skills"),
+			join(this.agentDir, "skills"),
+			join(this.cwd, CONFIG_DIR_NAME, "prompts"),
+			join(this.agentDir, "prompts"),
+			join(this.cwd, CONFIG_DIR_NAME, "themes"),
+			join(this.agentDir, "themes"),
+		]);
+		for (const extension of this.extensionsResult.extensions) {
+			directories.add(dirname(extension.resolvedPath));
+		}
+		for (const extensionPath of this.additionalExtensionPaths) {
+			const resolved = resolvePath(extensionPath, this.cwd, { normalizeUnicodeSpaces: true });
+			directories.add(existsSync(resolved) && statSync(resolved).isDirectory() ? resolved : dirname(resolved));
+		}
+		for (const resourcePath of [
+			...this.additionalSkillPaths,
+			...this.additionalPromptTemplatePaths,
+			...this.additionalThemePaths,
+		]) {
+			const resolved = resolvePath(resourcePath, this.cwd, { normalizeUnicodeSpaces: true });
+			directories.add(existsSync(resolved) && statSync(resolved).isDirectory() ? resolved : dirname(resolved));
+		}
+
+		const watchers: FSWatcher[] = [];
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const pending = new Map<string, ResourceChange>();
+		const schedule = (directory: string, _eventType: string, filename: string | Buffer | null): void => {
+			const changedPath = filename ? resolve(directory, filename.toString()) : resolve(directory);
+			pending.set(changedPath, { path: changedPath, kind: this.classifyResourcePath(changedPath) });
+			if (timer) clearTimeout(timer);
+			timer = setTimeout(() => {
+				timer = undefined;
+				const changes = [...pending.values()];
+				pending.clear();
+				onChange(changes);
+			}, 150);
+		};
+		for (const directory of directories) {
+			const watcher = watchWithErrorHandler(
+				directory,
+				(eventType, filename) => schedule(directory, eventType, filename),
+				() => {},
+			);
+			if (watcher) watchers.push(watcher);
+		}
+		return () => {
+			if (timer) clearTimeout(timer);
+			pending.clear();
+			for (const watcher of watchers) closeWatcher(watcher);
+		};
+	}
+
 	async loadProjectTrustExtensions(): Promise<LoadExtensionsResult> {
 		// Force untrusted project settings for the bootstrap pass. This keeps project-local
 		// extensions/packages out while still loading user/global and temporary CLI extensions.
@@ -384,12 +541,313 @@ export class DefaultResourceLoader implements ResourceLoader {
 		return this.loadCurrentExtensionSet({ includeInlineFactories: true });
 	}
 
-	async reload(options?: ResourceLoaderReloadOptions): Promise<void> {
-		resetTimings("extensions");
+	private captureState(): ResourceLoaderState {
+		return {
+			extensionsResult: this.extensionsResult,
+			skills: this.skills,
+			skillDiagnostics: this.skillDiagnostics,
+			prompts: this.prompts,
+			promptDiagnostics: this.promptDiagnostics,
+			themes: this.themes,
+			themeDiagnostics: this.themeDiagnostics,
+			agentsFiles: this.agentsFiles,
+			systemPrompt: this.systemPrompt,
+			systemPromptSourcePath: this.systemPromptSourcePath,
+			appendSystemPrompt: this.appendSystemPrompt,
+			appendSystemPromptSourcePaths: this.appendSystemPromptSourcePaths,
+			lastSkillPaths: this.lastSkillPaths,
+			baseSkillPaths: this.baseSkillPaths,
+			basePromptPaths: this.basePromptPaths,
+			baseThemePaths: this.baseThemePaths,
+			extensionSkillPaths: this.extensionSkillPaths,
+			extensionPromptPaths: this.extensionPromptPaths,
+			extensionThemePaths: this.extensionThemePaths,
+			extensionSkillSourceInfos: this.extensionSkillSourceInfos,
+			extensionPromptSourceInfos: this.extensionPromptSourceInfos,
+			extensionThemeSourceInfos: this.extensionThemeSourceInfos,
+			resourceMetadataByPath: this.resourceMetadataByPath,
+			lastPromptPaths: this.lastPromptPaths,
+			lastThemePaths: this.lastThemePaths,
+			loaded: this.loaded,
+		};
+	}
 
-		if (this.loaded) {
-			clearExtensionCache();
+	private restoreState(state: ResourceLoaderState): void {
+		this.extensionsResult = state.extensionsResult;
+		this.skills = state.skills;
+		this.skillDiagnostics = state.skillDiagnostics;
+		this.prompts = state.prompts;
+		this.promptDiagnostics = state.promptDiagnostics;
+		this.themes = state.themes;
+		this.themeDiagnostics = state.themeDiagnostics;
+		this.agentsFiles = state.agentsFiles;
+		this.systemPrompt = state.systemPrompt;
+		this.systemPromptSourcePath = state.systemPromptSourcePath;
+		this.appendSystemPrompt = state.appendSystemPrompt;
+		this.appendSystemPromptSourcePaths = state.appendSystemPromptSourcePaths;
+		this.lastSkillPaths = state.lastSkillPaths;
+		this.baseSkillPaths = state.baseSkillPaths;
+		this.basePromptPaths = state.basePromptPaths;
+		this.baseThemePaths = state.baseThemePaths;
+		this.extensionSkillPaths = state.extensionSkillPaths;
+		this.extensionPromptPaths = state.extensionPromptPaths;
+		this.extensionThemePaths = state.extensionThemePaths;
+		this.extensionSkillSourceInfos = state.extensionSkillSourceInfos;
+		this.extensionPromptSourceInfos = state.extensionPromptSourceInfos;
+		this.extensionThemeSourceInfos = state.extensionThemeSourceInfos;
+		this.resourceMetadataByPath = state.resourceMetadataByPath;
+		this.lastPromptPaths = state.lastPromptPaths;
+		this.lastThemePaths = state.lastThemePaths;
+		this.loaded = state.loaded;
+	}
+
+	private createCandidate(): DefaultResourceLoader {
+		return new DefaultResourceLoader({
+			cwd: this.cwd,
+			agentDir: this.agentDir,
+			settingsManager: this.settingsManager,
+			eventBus: this.eventBus,
+			additionalExtensionPaths: [...this.additionalExtensionPaths],
+			additionalSkillPaths: [...this.additionalSkillPaths],
+			additionalPromptTemplatePaths: [...this.additionalPromptTemplatePaths],
+			additionalThemePaths: [...this.additionalThemePaths],
+			extensionFactories: [...this.extensionFactories],
+			noExtensions: this.noExtensions,
+			noSkills: this.noSkills,
+			noPromptTemplates: this.noPromptTemplates,
+			noThemes: this.noThemes,
+			noContextFiles: this.noContextFiles,
+			systemPrompt: this.systemPromptSource,
+			appendSystemPrompt: this.appendSystemPromptSource,
+			extensionsOverride: this.extensionsOverride,
+			skillsOverride: this.skillsOverride,
+			promptsOverride: this.promptsOverride,
+			themesOverride: this.themesOverride,
+			agentsFilesOverride: this.agentsFilesOverride,
+			systemPromptOverride: this.systemPromptOverride,
+			appendSystemPromptOverride: this.appendSystemPromptOverride,
+		});
+	}
+
+	private clearState(): void {
+		this.extensionsResult = { extensions: [], errors: [], runtime: createExtensionRuntime() };
+		this.skills = [];
+		this.skillDiagnostics = [];
+		this.prompts = [];
+		this.promptDiagnostics = [];
+		this.themes = [];
+		this.themeDiagnostics = [];
+		this.agentsFiles = [];
+		this.systemPrompt = undefined;
+		this.systemPromptSourcePath = undefined;
+		this.appendSystemPrompt = [];
+		this.appendSystemPromptSourcePaths = [];
+		this.lastSkillPaths = [];
+		this.baseSkillPaths = [];
+		this.basePromptPaths = [];
+		this.baseThemePaths = [];
+		this.extensionSkillPaths = new Set();
+		this.extensionPromptPaths = new Set();
+		this.extensionThemePaths = new Set();
+		this.extensionSkillSourceInfos = new Map();
+		this.extensionPromptSourceInfos = new Map();
+		this.extensionThemeSourceInfos = new Map();
+		this.resourceMetadataByPath = new Map();
+		this.lastPromptPaths = [];
+		this.lastThemePaths = [];
+		this.loaded = false;
+	}
+
+	private async disposeStateExtensions(state: ResourceLoaderState): Promise<void> {
+		await this.disposeExtensions(state.extensionsResult.extensions);
+	}
+
+	private async disposeExtensions(extensions: Extension[]): Promise<void> {
+		await Promise.all(extensions.map((extension) => extension.dispose?.()));
+	}
+
+	private resetExtensionResources(): void {
+		this.extensionSkillPaths = new Set();
+		this.extensionPromptPaths = new Set();
+		this.extensionThemePaths = new Set();
+		this.extensionSkillSourceInfos = new Map();
+		this.extensionPromptSourceInfos = new Map();
+		this.extensionThemeSourceInfos = new Map();
+		this.lastSkillPaths = [...this.baseSkillPaths];
+		this.lastPromptPaths = [...this.basePromptPaths];
+		this.lastThemePaths = [...this.baseThemePaths];
+		this.updateSkillsFromPaths(this.lastSkillPaths, this.resourceMetadataByPath);
+		this.updatePromptsFromPaths(this.lastPromptPaths, this.resourceMetadataByPath);
+		this.updateThemesFromPaths(this.lastThemePaths, this.resourceMetadataByPath);
+	}
+
+	private async prepareLoadedState(options?: ResourceLoaderReloadOptions): Promise<{
+		candidate: DefaultResourceLoader;
+		state: ResourceLoaderState;
+	}> {
+		const candidate = this.createCandidate();
+		try {
+			await candidate.loadState(options);
+			return { candidate, state: candidate.captureState() };
+		} catch (error) {
+			await candidate.disposeStateExtensions(candidate.captureState());
+			throw error;
 		}
+	}
+
+	async prepareLoad(options?: ResourceLoaderReloadOptions): Promise<ResourceLoadTransaction> {
+		const previousState = this.captureState();
+		const { candidate, state: nextState } = await this.prepareLoadedState(options);
+		const transaction = new AtomicTransaction();
+		transaction.stage(
+			() => {
+				this.restoreState(nextState);
+			},
+			async () => {
+				this.restoreState(previousState);
+				await candidate.disposeStateExtensions(nextState);
+			},
+		);
+		return {
+			commit: () => transaction.commit(),
+			rollback: () => transaction.rollback(),
+		};
+	}
+
+	async load(options?: ResourceLoaderReloadOptions): Promise<void> {
+		const transaction = await this.prepareLoad(options);
+		await transaction.commit();
+	}
+
+	private async resolveExtensionPaths(): Promise<{
+		paths: string[];
+		metadataByPath: Map<string, PathMetadata>;
+	}> {
+		const resolvedPaths = await this.packageManager.resolve();
+		const cliExtensionPaths = await this.packageManager.resolveExtensionSources(this.additionalExtensionPaths, {
+			temporary: true,
+		});
+		const metadataByPath = new Map(this.resourceMetadataByPath);
+		const enabledPaths = (resources: ResolvedResource[]): string[] => {
+			for (const resource of resources) metadataByPath.set(resource.path, resource.metadata);
+			return resources.filter((resource) => resource.enabled).map((resource) => resource.path);
+		};
+		for (const resource of cliExtensionPaths.extensions) {
+			metadataByPath.set(resource.path, resource.metadata);
+		}
+		const enabledExtensions = enabledPaths(resolvedPaths.extensions);
+		const cliEnabledExtensions = enabledPaths(cliExtensionPaths.extensions);
+		return {
+			paths: this.noExtensions ? cliEnabledExtensions : this.mergePaths(cliEnabledExtensions, enabledExtensions),
+			metadataByPath,
+		};
+	}
+
+	private async loadExtensionState(): Promise<{
+		result: LoadExtensionsResult;
+		metadataByPath: Map<string, PathMetadata>;
+	}> {
+		const { paths, metadataByPath } = await this.resolveExtensionPaths();
+		const result = await this.loadFinalExtensionSet(paths, undefined);
+		for (const extensionPath of this.additionalExtensionPaths) {
+			if (isLocalPath(extensionPath)) {
+				const resolved = this.resolveResourcePath(extensionPath);
+				if (!existsSync(resolved)) {
+					result.errors.push({ path: resolved, error: `Extension path does not exist: ${resolved}` });
+				}
+			}
+		}
+		const extensionsResult = this.extensionsOverride ? this.extensionsOverride(result) : result;
+		this.applyExtensionSourceInfo(extensionsResult.extensions, metadataByPath);
+		return { result: extensionsResult, metadataByPath };
+	}
+
+	async prepareExtensionsReload(): Promise<ResourceLoadTransaction> {
+		const previousState = this.captureState();
+		const previousResult = previousState.extensionsResult;
+		const { result: nextResult, metadataByPath } = await this.loadExtensionState();
+		for (const [name, value] of previousResult.runtime.flagValues) {
+			nextResult.runtime.flagValues.set(name, value);
+		}
+		const transaction = new AtomicTransaction();
+		transaction.stage(
+			() => {
+				this.extensionsResult = nextResult;
+				this.resourceMetadataByPath = metadataByPath;
+				this.resetExtensionResources();
+			},
+			async () => {
+				this.restoreState(previousState);
+				if (nextResult !== previousResult) await this.disposeExtensions(nextResult.extensions);
+			},
+		);
+		transaction.stage(
+			async () => {
+				if (nextResult !== previousResult) await this.disposeExtensions(previousResult.extensions);
+			},
+			() => undefined,
+		);
+		return {
+			commit: () => transaction.commit(),
+			rollback: () => transaction.rollback(),
+		};
+	}
+
+	async prepareUnload(): Promise<ResourceLoadTransaction> {
+		const previousState = this.captureState();
+		const transaction = new AtomicTransaction();
+		transaction.stage(
+			async () => {
+				await this.disposeStateExtensions(previousState);
+				this.clearState();
+			},
+			() => {
+				this.restoreState(previousState);
+			},
+		);
+		return {
+			commit: () => transaction.commit(),
+			rollback: () => transaction.rollback(),
+		};
+	}
+
+	async unload(): Promise<void> {
+		const transaction = await this.prepareUnload();
+		await transaction.commit();
+	}
+
+	async prepareReload(options?: ResourceLoaderReloadOptions): Promise<ResourceLoadTransaction> {
+		const previousState = this.captureState();
+		const { candidate, state: nextState } = await this.prepareLoadedState(options);
+		const transaction = new AtomicTransaction();
+		transaction.stage(
+			() => {
+				this.restoreState(nextState);
+			},
+			async () => {
+				this.restoreState(previousState);
+				await candidate.disposeStateExtensions(nextState);
+			},
+		);
+		transaction.stage(
+			async () => {
+				await this.disposeStateExtensions(previousState);
+			},
+			() => undefined,
+		);
+		return {
+			commit: () => transaction.commit(),
+			rollback: () => transaction.rollback(),
+		};
+	}
+
+	async reload(options?: ResourceLoaderReloadOptions): Promise<void> {
+		const transaction = await this.prepareReload(options);
+		await transaction.commit();
+	}
+
+	private async loadState(options?: ResourceLoaderReloadOptions): Promise<void> {
+		resetTimings("extensions");
 
 		let preTrustExtensions: LoadExtensionsResult | undefined;
 		if (options?.resolveProjectTrust) {
@@ -469,6 +927,8 @@ export class DefaultResourceLoader implements ResourceLoader {
 			: this.mergePaths([...cliEnabledSkills, ...enabledSkills], this.additionalSkillPaths);
 
 		this.lastSkillPaths = skillPaths;
+		this.baseSkillPaths = [...skillPaths];
+		this.extensionSkillPaths = new Set();
 		this.updateSkillsFromPaths(skillPaths, metadataByPath);
 		for (const p of this.additionalSkillPaths) {
 			if (isLocalPath(p)) {
@@ -484,6 +944,8 @@ export class DefaultResourceLoader implements ResourceLoader {
 			: this.mergePaths([...cliEnabledPrompts, ...enabledPrompts], this.additionalPromptTemplatePaths);
 
 		this.lastPromptPaths = promptPaths;
+		this.basePromptPaths = [...promptPaths];
+		this.extensionPromptPaths = new Set();
 		this.updatePromptsFromPaths(promptPaths, metadataByPath);
 		for (const p of this.additionalPromptTemplatePaths) {
 			if (isLocalPath(p)) {
@@ -503,6 +965,8 @@ export class DefaultResourceLoader implements ResourceLoader {
 			: this.mergePaths([...cliEnabledThemes, ...enabledThemes], this.additionalThemePaths);
 
 		this.lastThemePaths = themePaths;
+		this.baseThemePaths = [...themePaths];
+		this.extensionThemePaths = new Set();
 		this.updateThemesFromPaths(themePaths, metadataByPath);
 		for (const p of this.additionalThemePaths) {
 			const resolved = this.resolveResourcePath(p);

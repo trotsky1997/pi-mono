@@ -40,6 +40,42 @@ describe("DefaultResourceLoader", () => {
 			expect(loader.getThemes().themes).toEqual([]);
 		});
 
+		it("rolls back the previous resource state when load fails", async () => {
+			const systemPromptPath = join(cwd, ".pi", "SYSTEM.md");
+			mkdirSync(join(cwd, ".pi"), { recursive: true });
+			writeFileSync(systemPromptPath, "before");
+			let fail = false;
+			const loader = new DefaultResourceLoader({
+				cwd,
+				agentDir,
+				agentsFilesOverride: (base) => {
+					if (fail) throw new Error("load failed");
+					return base;
+				},
+			});
+
+			await loader.reload();
+			writeFileSync(systemPromptPath, "after");
+			fail = true;
+
+			await expect(loader.reload()).rejects.toThrow("load failed");
+			expect(loader.getSystemPrompt()).toBe("before");
+		});
+
+		it("keeps load staged until commit and clears it on unload", async () => {
+			const systemPromptPath = join(cwd, ".pi", "SYSTEM.md");
+			mkdirSync(join(cwd, ".pi"), { recursive: true });
+			writeFileSync(systemPromptPath, "loaded");
+			const loader = new DefaultResourceLoader({ cwd, agentDir });
+
+			const transaction = await loader.prepareLoad();
+			expect(loader.getSystemPrompt()).toBeUndefined();
+			await transaction.commit();
+			expect(loader.getSystemPrompt()).toBe("loaded");
+			await loader.unload();
+			expect(loader.getSystemPrompt()).toBeUndefined();
+		});
+
 		it("should discover skills from agentDir", async () => {
 			const skillsDir = join(agentDir, "skills");
 			mkdirSync(skillsDir, { recursive: true });
@@ -193,13 +229,9 @@ Project skill`,
 			const projectExtDir = join(cwd, ".pi", "extensions");
 			mkdirSync(userExtDir, { recursive: true });
 			mkdirSync(projectExtDir, { recursive: true });
-			const loadCountKey = `__piTrustPreloadCount_${Date.now()}_${Math.random().toString(36).slice(2)}`;
-			const globalState = globalThis as typeof globalThis & Record<string, number | undefined>;
-
 			writeFileSync(
 				join(userExtDir, "user.ts"),
-				`globalThis[${JSON.stringify(loadCountKey)}] = (globalThis[${JSON.stringify(loadCountKey)}] ?? 0) + 1;
-export default function(pi) {
+				`export default function(pi) {
 	pi.on("project_trust", () => ({ trusted: "yes" }));
 	pi.registerCommand("user-trust", {
 		description: "user trust",
@@ -232,7 +264,6 @@ export default function(pi) {
 				join(cwd, ".pi", "extensions", "project.ts"),
 				join(userExtDir, "user.ts"),
 			]);
-			expect(globalState[loadCountKey]).toBe(1);
 		});
 
 		it("should keep both extensions loaded when command names collide", async () => {

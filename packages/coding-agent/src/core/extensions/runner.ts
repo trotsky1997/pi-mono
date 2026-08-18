@@ -546,6 +546,7 @@ export class ExtensionRunner {
 		if (!this.staleMessage) {
 			this.staleMessage = message;
 			this.runtime.invalidate(message);
+			for (const extension of this.extensions) void extension.dispose?.();
 		}
 	}
 
@@ -1056,12 +1057,15 @@ export class ExtensionRunner {
 
 			for (const handler of handlers) {
 				try {
-					// Handlers mutate `headers` in place; the return value is ignored.
+					// Handlers may mutate headers locally or return a serialized replacement from a child process.
 					const event: BeforeProviderHeadersEvent = {
 						type: "before_provider_headers",
 						headers,
 					};
-					await handler(event, ctx);
+					const result = await handler(event, ctx);
+					if (result && typeof result === "object") {
+						Object.assign(headers, result as ProviderHeaders);
+					}
 				} catch (err) {
 					const message = err instanceof Error ? err.message : String(err);
 					const stack = err instanceof Error ? err.stack : undefined;

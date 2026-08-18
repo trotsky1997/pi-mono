@@ -2727,6 +2727,44 @@ export class AgentSession {
 		}
 	}
 
+	async reloadExtensions(): Promise<void> {
+		const oldRunner = this._extensionRunner;
+		const previousFlagValues = oldRunner.getFlagValues();
+		const activeToolNames = this.getActiveToolNames();
+		const transaction = this._resourceLoader.prepareExtensionsReload
+			? await this._resourceLoader.prepareExtensionsReload()
+			: undefined;
+
+		if (!transaction) {
+			await this.reload();
+			return;
+		}
+
+		try {
+			await emitSessionShutdownEvent(oldRunner, { type: "session_shutdown", reason: "reload" });
+			oldRunner.invalidate();
+			await transaction.commit();
+			this._buildRuntime({
+				activeToolNames,
+				flagValues: previousFlagValues,
+				includeAllExtensionTools: true,
+			});
+
+			const hasBindings =
+				this._extensionUIContext ||
+				this._extensionCommandContextActions ||
+				this._extensionShutdownHandler ||
+				this._extensionErrorListener;
+			if (hasBindings) {
+				await this._extensionRunner.emit({ type: "session_start", reason: "reload" });
+				await this.extendResourcesFromExtensions("reload");
+			}
+		} catch (error) {
+			await transaction.rollback();
+			throw error;
+		}
+	}
+
 	// =========================================================================
 	// Auto-Retry
 	// =========================================================================
