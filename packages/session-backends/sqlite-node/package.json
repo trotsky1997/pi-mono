@@ -28,16 +28,17 @@
 		"build": "tsgo -p tsconfig.build.json && node ./scripts/prepare-dist.mjs copy-sqlite-migrations",
 		"test": "vp test --run",
 		"coverage": "vp test --run --coverage",
-		"prepublishOnly": "npm run clean && npm run build"
+		"prepublishOnly": "pnpm run clean && pnpm run build"
 	},
 	"dependencies": {
-		"@earendil-works/pi-agent-core": "^0.84.2",
-		"@earendil-works/pi-ai": "^0.84.2"
+		"@earendil-works/pi-agent-core": "workspace:^",
+		"@earendil-works/pi-ai": "workspace:^"
 	},
 	"devDependencies": {
-		"@vitest/coverage-v8": "4.1.10",
-		"vite-plus": "0.2.7",
-		"vitest": "4.1.10"
+		"@vitest/coverage-v8": "catalog:",
+		"vite": "catalog:",
+		"vite-plus": "catalog:",
+		"vitest": "catalog:"
 	},
 	"engines": {
 		"node": ">=22.19.0"

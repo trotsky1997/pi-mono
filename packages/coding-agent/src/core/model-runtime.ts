@@ -597,7 +597,13 @@ export class ModelRuntime implements Models {
 				: undefined;
 		return {
 			provider,
-			model: resolution.auth.baseUrl ? { ...model, baseUrl: resolution.auth.baseUrl } : model,
+			model: {
+				...model,
+				baseUrl: (resolution.auth.baseUrl ?? model.baseUrl).replace(
+					/\{([A-Z0-9_]+)\}/g,
+					(placeholder, name) => env?.[name] ?? placeholder,
+				),
+			},
 			options: {
 				...providerOptions,
 				apiKey: providerOptions.apiKey ?? resolution.auth.apiKey,

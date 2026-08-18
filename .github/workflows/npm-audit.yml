@@ -1,4 +1,4 @@
-name: npm audit
+name: pnpm audit
 
 on:
    schedule:
@@ -19,13 +19,17 @@ jobs:
            uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
            with:
               node-version: 22
-              cache: npm
+              cache: pnpm
+              cache-dependency-path: pnpm-lock.yaml
+
+         - name: Install pnpm
+           run: npm install --global pnpm@11.22.0 --ignore-scripts
 
          - name: Install dependencies without lifecycle scripts
-           run: npm ci --ignore-scripts --no-audit --no-fund
+           run: pnpm install --frozen-lockfile --ignore-scripts
 
          - name: Audit production vulnerabilities
-           run: npm audit --omit=dev --audit-level=moderate
+           run: pnpm audit --prod --audit-level=moderate
 
          - name: Verify registry signatures
-           run: npm audit signatures --omit=dev
+           run: pnpm audit signatures --prod

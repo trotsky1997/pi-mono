@@ -5,6 +5,19 @@ const dependencySections = ["dependencies", "devDependencies", "optionalDependen
 const exactVersionPattern = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 const ignoredDirectories = new Set([".git", "dist", "node_modules"]);
 const packageJsonFiles = [];
+const catalog = new Map();
+let readingCatalog = false;
+
+for (const line of readFileSync("pnpm-workspace.yaml", "utf8").split("\n")) {
+	if (line === "catalog:") {
+		readingCatalog = true;
+		continue;
+	}
+	if (readingCatalog && !line.startsWith("   ")) break;
+	if (!readingCatalog) continue;
+	const match = line.match(/^   ["']?([^:"']+)["']?: (.+)$/);
+	if (match) catalog.set(match[1], match[2]);
+}
 
 function collectPackageJsonFiles(directory) {
 	for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -50,7 +63,8 @@ for (const file of packageJsonFiles.sort()) {
 
 		for (const [name, specifier] of Object.entries(dependencies)) {
 			if (isInternalWorkspaceDependency(name) || isNonRegistrySpecifier(specifier)) continue;
-			if (exactVersionPattern.test(getVersionSpecifier(specifier))) continue;
+			const resolvedSpecifier = specifier === "catalog:" ? catalog.get(name) : specifier;
+			if (resolvedSpecifier && exactVersionPattern.test(getVersionSpecifier(resolvedSpecifier))) continue;
 			failures.push(`${file}: ${section}.${name} must be pinned, found ${specifier}`);
 		}
 	}

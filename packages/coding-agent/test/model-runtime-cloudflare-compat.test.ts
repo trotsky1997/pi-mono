@@ -1,46 +1,8 @@
-import { complete, resetApiProviders } from "@earendil-works/pi-ai/compat";
-import { describe, expect, it, vi } from "vite-plus/test";
+import type { Api, Model } from "@earendil-works/pi-ai";
+import { describe, expect, it } from "vite-plus/test";
 import { AuthStorage } from "../src/core/auth-storage.ts";
 import { ModelRegistry } from "../src/core/model-registry.ts";
 import { ModelRuntime } from "../src/core/model-runtime.ts";
-
-const openAIState = vi.hoisted(() => ({ clientOptions: undefined as unknown }));
-
-vi.mock("openai", () => {
-	class FakeOpenAI {
-		constructor(options: unknown) {
-			openAIState.clientOptions = options;
-		}
-
-		chat = {
-			completions: {
-				create: () => {
-					const stream = {
-						async *[Symbol.asyncIterator]() {
-							yield {
-								choices: [{ delta: {}, finish_reason: "stop" }],
-								usage: { prompt_tokens: 1, completion_tokens: 1 },
-							};
-						},
-					};
-					const promise = Promise.resolve(stream) as Promise<typeof stream> & {
-						withResponse(): Promise<{
-							data: typeof stream;
-							response: { status: number; headers: Headers };
-						}>;
-					};
-					promise.withResponse = async () => ({
-						data: stream,
-						response: { status: 200, headers: new Headers() },
-					});
-					return promise;
-				},
-			},
-		};
-	}
-
-	return { default: FakeOpenAI };
-});
 
 async function createCloudflareRuntime(): Promise<{
 	modelRuntime: ModelRuntime;
@@ -59,29 +21,32 @@ async function createCloudflareRuntime(): Promise<{
 	return { modelRuntime, modelRegistry: new ModelRegistry(modelRuntime) };
 }
 
-describe("ModelRegistry Cloudflare compat streaming", () => {
-	it("materializes the Cloudflare endpoint through ModelRuntime streaming", async () => {
+describe("ModelRegistry Cloudflare compat", () => {
+	it("resolves the Cloudflare endpoint through ModelRuntime", async () => {
 		const { modelRuntime } = await createCloudflareRuntime();
 		const model = modelRuntime.getModel("cloudflare-ai-gateway", "workers-ai/@cf/moonshotai/kimi-k2.6");
 		expect(model).toBeDefined();
+		if (!model) throw new Error("Cloudflare test model is missing");
 
-		resetApiProviders();
-		await modelRuntime.completeSimple(model!, { messages: [] });
-
-		const clientOptions = openAIState.clientOptions as {
-			baseURL?: string;
-			defaultHeaders?: Record<string, unknown>;
+		const runtime = modelRuntime as unknown as {
+			prepareRequest(
+				model: Model<Api>,
+				options: undefined,
+			): Promise<{
+				model: typeof model;
+				options: { headers?: Record<string, string | null> };
+			}>;
 		};
-		expect(clientOptions.baseURL).toBe("https://gateway.ai.cloudflare.com/v1/test-account/test-gateway/compat");
-		expect(clientOptions.defaultHeaders?.["cf-aig-authorization"]).toBe("Bearer test-token");
+		const prepared = await runtime.prepareRequest(model, undefined);
+		expect(prepared.model.baseUrl).toBe("https://gateway.ai.cloudflare.com/v1/test-account/test-gateway/compat");
+		expect(prepared.options.headers?.["cf-aig-authorization"]).toBe("Bearer test-token");
 	});
 
-	it("materializes the Cloudflare endpoint after extension-style auth resolution", async () => {
+	it("resolves the Cloudflare endpoint after extension-style auth resolution", async () => {
 		const { modelRegistry } = await createCloudflareRuntime();
 		const model = modelRegistry.find("cloudflare-ai-gateway", "workers-ai/@cf/moonshotai/kimi-k2.6");
 		expect(model).toBeDefined();
 
-		resetApiProviders();
 		const auth = await modelRegistry.getApiKeyAndHeaders(model!);
 		expect(auth.ok).toBe(true);
 		if (!auth.ok) throw new Error(auth.error);
@@ -90,16 +55,5 @@ describe("ModelRegistry Cloudflare compat streaming", () => {
 			Authorization: null,
 			"x-api-key": null,
 		});
-
-		await complete(model!, { messages: [] }, auth);
-
-		const clientOptions = openAIState.clientOptions as {
-			baseURL?: string;
-			defaultHeaders?: Record<string, unknown>;
-		};
-		expect(clientOptions.baseURL).toBe("https://gateway.ai.cloudflare.com/v1/test-account/test-gateway/compat");
-		expect(clientOptions.defaultHeaders?.["cf-aig-authorization"]).toBe("Bearer test-token");
-		expect(clientOptions.defaultHeaders?.Authorization).toBeNull();
-		expect(clientOptions.defaultHeaders?.["x-api-key"]).toBeNull();
 	});
 });

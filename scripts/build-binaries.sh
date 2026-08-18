@@ -7,7 +7,7 @@
 #   ./scripts/build-binaries.sh [--skip-install] [--skip-deps] [--skip-build] [--offline-model-data] [--platform <platform>] [--out <dir>]
 #
 # Options:
-#   --skip-install       Skip npm ci
+#   --skip-install       Skip pnpm install
 #   --skip-deps          Skip installing cross-platform dependencies
 #   --skip-build         Skip the package build
 #   --offline-model-data Build with bundled model data instead of refreshing it
@@ -89,17 +89,17 @@ fi
 
 if [[ "$SKIP_INSTALL" == "false" ]]; then
     echo "==> Installing dependencies..."
-    npm ci --ignore-scripts
+    pnpm install --frozen-lockfile --ignore-scripts
 else
-    echo "==> Skipping npm ci (--skip-install)"
+    echo "==> Skipping pnpm install (--skip-install)"
 fi
 
 if [[ "$SKIP_DEPS" == "false" ]]; then
     echo "==> Installing cross-platform native bindings..."
     CLIPBOARD_VERSION=$(node -p "require('./packages/coding-agent/package.json').optionalDependencies['@mariozechner/clipboard']")
-    # npm ci only installs optional deps for the current platform. Install the
-    # cross-platform packages in isolation so npm does not re-resolve and mutate
-    # the workspace dependency graph, which can trigger npm/arborist failures.
+    # pnpm installs optional deps only for the current platform. Install the
+    # cross-platform packages in isolation so it does not mutate the workspace
+    # dependency graph.
     NATIVE_DEPS_DIR=$(mktemp -d)
     cleanup_native_deps() {
         rm -rf "$NATIVE_DEPS_DIR"
@@ -107,7 +107,7 @@ if [[ "$SKIP_DEPS" == "false" ]]; then
     trap cleanup_native_deps EXIT
     printf '%s\n' '{"private":true}' > "$NATIVE_DEPS_DIR/package.json"
     # Use --force to bypass platform checks (os/cpu restrictions in package.json).
-    npm install --prefix "$NATIVE_DEPS_DIR" --include=optional --no-save --package-lock=false --force --ignore-scripts \
+    pnpm --dir "$NATIVE_DEPS_DIR" add --prod --no-save --force --ignore-scripts \
         @mariozechner/clipboard@"$CLIPBOARD_VERSION" \
         @mariozechner/clipboard-darwin-arm64@"$CLIPBOARD_VERSION" \
         @mariozechner/clipboard-darwin-x64@"$CLIPBOARD_VERSION" \
@@ -136,10 +136,10 @@ fi
 if [[ "$SKIP_BUILD" == "false" ]]; then
     if [[ "$OFFLINE_MODEL_DATA" == "true" ]]; then
         echo "==> Building all packages with bundled model data..."
-        npm run build:offline
+        pnpm run build:offline
     else
         echo "==> Building all packages..."
-        npm run build
+        pnpm run build
     fi
 else
     echo "==> Skipping package build (--skip-build)"

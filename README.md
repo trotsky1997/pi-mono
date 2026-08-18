@@ -52,10 +52,11 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines and [AGENTS.m
 ## Development
 
 ```bash
-npm install --ignore-scripts  # Install all dependencies without running lifecycle scripts
-npm run build         # Refresh model data, then build all packages
-npm run build:offline # Rebuild using existing model data without network access
-npm run check         # Lint, format, and type check
+npm install --global pnpm@11.22.0 --ignore-scripts
+pnpm install --ignore-scripts  # Install all dependencies without running lifecycle scripts
+pnpm run build         # Refresh model data, then build all packages
+pnpm run build:offline # Rebuild using existing model data without network access
+pnpm run check         # Lint, format, and type check
 ./test.sh            # Run tests (skips LLM-dependent tests without API keys)
 ./pi-test.sh         # Run pi from sources (can be run from any directory)
 ```
@@ -78,13 +79,12 @@ The source archive includes the generated provider model data used for the relea
 We treat npm dependency changes as reviewed code changes.
 
 - Direct external dependencies are pinned to exact versions. Internal workspace packages remain version-ranged.
-- `.npmrc` sets `save-exact=true` and `min-release-age=2` to avoid same-day dependency releases during npm resolution.
-- `package-lock.json` is the dependency ground truth. Pre-commit blocks accidental lockfile commits unless `PI_ALLOW_LOCKFILE_CHANGE=1` is set.
-- `npm run check` verifies pinned direct deps, native TypeScript import compatibility, and the generated coding-agent shrinkwrap.
-- The published CLI package includes `packages/coding-agent/npm-shrinkwrap.json`, generated from the root lockfile, to pin transitive deps for npm users.
-- Release smoke tests use `npm run release:local` to build, pack, and create isolated npm and Bun installs outside the repo before tagging a release.
-- Local release installs, documented npm installs, and `pi update --self` use `--ignore-scripts` where supported.
-- CI installs with `npm ci --ignore-scripts`, and a scheduled GitHub workflow runs `npm audit --omit=dev` plus `npm audit signatures --omit=dev`.
+- `pnpm-workspace.yaml` sets exact versions and a two-day minimum release age.
+- `pnpm-lock.yaml` is the development dependency ground truth. Pre-commit blocks accidental lockfile commits unless `PI_ALLOW_LOCKFILE_CHANGE=1` is set.
+- `pnpm run check` verifies pinned direct deps and native TypeScript import compatibility.
+- Release smoke tests use `pnpm run release:local` to build, pack, and create isolated pnpm and Bun installs outside the repo before tagging a release.
+- Local release installs and documented pnpm installs use `--ignore-scripts` where supported.
+- CI installs with `pnpm install --frozen-lockfile --ignore-scripts`, and a scheduled pnpm workflow audits production dependencies and registry signatures.
 - Shrinkwrap generation has an explicit allowlist for dependency lifecycle scripts; new lifecycle-script deps fail checks until reviewed.
 
 ## Share your OSS coding agent sessions

@@ -46,11 +46,11 @@
 		"test": "vp test --run",
 		"test:harness": "vp test --run --config vitest.harness.config.ts",
 		"coverage:harness": "vp test --run --config vitest.harness.config.ts --coverage",
-		"prepublishOnly": "npm run build"
+		"prepublishOnly": "pnpm run build"
 	},
 	"dependencies": {
-		"@earendil-works/pi-ai": "^0.84.2",
-		"@earendil-works/pi-telemetry": "^0.84.2",
+		"@earendil-works/pi-ai": "workspace:^",
+		"@earendil-works/pi-telemetry": "workspace:^",
 		"diff": "8.0.4",
 		"ignore": "7.0.5",
 		"typebox": "1.3.7",
@@ -58,10 +58,11 @@
 	},
 	"devDependencies": {
 		"@types/node": "24.12.4",
-		"@vitest/coverage-v8": "4.1.10",
+		"@vitest/coverage-v8": "catalog:",
 		"typescript": "5.9.3",
-		"vite-plus": "0.2.7",
-		"vitest": "4.1.10"
+		"vite": "catalog:",
+		"vite-plus": "catalog:",
+		"vitest": "catalog:"
 	},
 	"engines": {
 		"node": ">=22.19.0"

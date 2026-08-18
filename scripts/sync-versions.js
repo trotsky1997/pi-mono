@@ -30,9 +30,9 @@ const versions = new Set(publishedPackages.map((pkg) => pkg.data.version));
 if (versions.size > 1) {
 	console.error("\nERROR: Not all non-private packages have the same version.");
 	console.error("Expected lockstep versioning. Run one of:");
-	console.error("  npm run version:patch");
-	console.error("  npm run version:minor");
-	console.error("  npm run version:major");
+	console.error("  pnpm run version:patch");
+	console.error("  pnpm run version:minor");
+	console.error("  pnpm run version:major");
 	process.exit(1);
 }
 
@@ -48,6 +48,7 @@ for (const pkg of workspacePackages) {
 		}
 
 		for (const [dependencyName, currentSpecifier] of Object.entries(dependencies)) {
+			if (currentSpecifier.startsWith("workspace:")) continue;
 			// Registry aliases such as `npm:@earendil-works/pi-ai@0.1.2` are never workspace-linked,
 			// so lockstep bumping them would point at a version that is not published yet.
 			const version = versionMap.get(dependencyName);

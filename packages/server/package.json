@@ -41,16 +41,17 @@
 		"build": "tsgo -p tsconfig.build.json",
 		"test": "vp test --run",
 		"typecheck": "tsgo -p tsconfig.test.json",
-		"prepublishOnly": "npm run clean && npm run build"
+		"prepublishOnly": "pnpm run clean && pnpm run build"
 	},
 	"dependencies": {
-		"@earendil-works/pi-ai": "^0.84.2",
-		"@earendil-works/pi-protocol": "^0.84.2"
+		"@earendil-works/pi-ai": "workspace:^",
+		"@earendil-works/pi-protocol": "workspace:^"
 	},
 	"devDependencies": {
 		"shx": "0.4.0",
-		"vite-plus": "0.2.7",
-		"vitest": "4.1.10"
+		"vite": "catalog:",
+		"vite-plus": "catalog:",
+		"vitest": "catalog:"
 	},
 	"engines": {
 		"node": ">=22.19.0"

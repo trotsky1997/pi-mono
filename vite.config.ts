@@ -3,7 +3,7 @@ import { defineConfig } from "vite-plus";
 export default defineConfig({
 	fmt: {
 		ignorePatterns: [
-			"packages/coding-agent/npm-shrinkwrap.json",
+			"packages/agent/docs/telemetry-schema.md",
 			"packages/coding-agent/src/core/export-html/template.css",
 		],
 		printWidth: 120,

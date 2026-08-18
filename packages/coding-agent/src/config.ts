@@ -1,4 +1,4 @@
-import { accessSync, constants, existsSync, readFileSync, realpathSync } from "fs";
+import { accessSync, constants, existsSync, readFileSync, realpathSync, statSync } from "fs";
 import { homedir } from "os";
 import { basename, dirname, join, resolve, sep, win32 } from "path";
 import { fileURLToPath } from "url";
@@ -293,6 +293,9 @@ function getEntrypointPackageDir(): string | undefined {
 function isSelfUpdatePathWritable(): boolean {
 	const packageDir = getPackageDir();
 	try {
+		if ((statSync(packageDir).mode & 0o222) === 0 || (statSync(dirname(packageDir)).mode & 0o222) === 0) {
+			return false;
+		}
 		accessSync(packageDir, constants.W_OK);
 		accessSync(dirname(packageDir), constants.W_OK);
 		return true;

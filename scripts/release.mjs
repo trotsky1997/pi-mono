@@ -8,8 +8,8 @@
  *
  * Steps:
  * 1. Check for uncommitted changes
- * 2. Verify every public workspace package is registered on npm
- * 3. Bump version via npm run version:xxx or set an explicit version
+ * 2. Verify every public workspace package is registered
+ * 3. Bump version via pnpm run version:xxx or set an explicit version
  * 4. Update CHANGELOG.md files: [Unreleased] -> [version] - date
  * 5. Regenerate release artifacts
  * 6. Run checks and tests
@@ -52,14 +52,14 @@ function getVersion() {
 	return pkg.version;
 }
 
-function assertPackagesAreRegisteredWithNpm() {
+function assertPackagesAreRegistered() {
 	const packageNames = getPublicWorkspacePackages().map((pkg) => pkg.name);
 	const unregisteredPackages = [];
 
-	console.log("Checking npm package registration...");
+	console.log("Checking package registration...");
 	for (const packageName of packageNames) {
 		const result = spawnSync(
-			process.platform === "win32" ? "npm.cmd" : "npm",
+			process.platform === "win32" ? "pnpm.cmd" : "pnpm",
 			["view", packageName, "version", "--json"],
 			{
 				encoding: "utf8",
@@ -80,18 +80,18 @@ function assertPackagesAreRegisteredWithNpm() {
 
 		throw new Error(
 			output
-				? `Failed to query npm registration for ${packageName}\n${output}`
-				: `Failed to query npm registration for ${packageName}`,
+				? `Failed to query package registration for ${packageName}\n${output}`
+				: `Failed to query package registration for ${packageName}`,
 		);
 	}
 
 	if (unregisteredPackages.length > 0) {
 		throw new Error(
-			`The following public workspace packages are not registered on npm:\n${unregisteredPackages.map((packageName) => `  ${packageName}`).join("\n")}\nRegister them before running a release.`,
+			`The following public workspace packages are not registered:\n${unregisteredPackages.map((packageName) => `  ${packageName}`).join("\n")}\nRegister them before running a release.`,
 		);
 	}
 
-	console.log("  All public workspace packages are registered on npm\n");
+	console.log("  All public workspace packages are registered\n");
 }
 
 function compareVersions(a, b) {
@@ -110,31 +110,6 @@ function compareVersions(a, b) {
 
 function shellQuote(value) {
 	return `'${value.replace(/'/g, `'\\''`)}'`;
-}
-
-function removeStaleWorkspaceLockEntries() {
-	const workspaceVersions = new Map(getPublicWorkspacePackages().map((pkg) => [pkg.name, pkg.version]));
-	const lockPath = "package-lock.json";
-	const lock = JSON.parse(readFileSync(lockPath, "utf8"));
-	let removed = 0;
-
-	for (const [path, pkg] of Object.entries(lock.packages)) {
-		if (!path.startsWith("packages/") || pkg.link === true) {
-			continue;
-		}
-		for (const [name, version] of workspaceVersions) {
-			if (path.endsWith(`/node_modules/${name}`) && pkg.version !== version) {
-				delete lock.packages[path];
-				removed++;
-				break;
-			}
-		}
-	}
-
-	if (removed > 0) {
-		writeFileSync(lockPath, `${JSON.stringify(lock, null, "\t")}\n`);
-		console.log(`Removed ${removed} stale workspace package lock ${removed === 1 ? "entry" : "entries"}.`);
-	}
 }
 
 function stageChangedFiles() {
@@ -159,7 +134,7 @@ function bumpOrSetVersion(target) {
 
 	if (BUMP_TYPES.has(target)) {
 		console.log(`Bumping version (${target})...`);
-		run(`npm run version:${target}`);
+		run(`pnpm run version:${target}`);
 	} else {
 		if (compareVersions(target, currentVersion) <= 0) {
 			console.error(`Error: explicit version ${target} must be greater than current version ${currentVersion}.`);
@@ -168,16 +143,12 @@ function bumpOrSetVersion(target) {
 
 		console.log(`Setting explicit version (${target})...`);
 		run(
-			`npm version ${target} --workspaces --no-git-tag-version --no-workspaces-update && node scripts/sync-versions.js && npm install --package-lock-only --ignore-scripts`,
+			`pnpm --filter '!pi-monorepo' version --recursive ${target} && node scripts/sync-versions.js && pnpm install --lockfile-only --ignore-scripts`,
 		);
 	}
 
-	// npm version can temporarily install the previous workspace versions before
-	// sync-versions updates inter-package ranges. Remove those stale lock entries,
-	// refresh the lockfile, then hydrate from the final dependency graph.
-	removeStaleWorkspaceLockEntries();
-	run("npm install --package-lock-only --ignore-scripts");
-	run("npm ci --ignore-scripts");
+	run("pnpm install --lockfile-only --ignore-scripts");
+	run("pnpm install --frozen-lockfile --ignore-scripts");
 	return getVersion();
 }
 
@@ -232,8 +203,8 @@ if (status && status.trim()) {
 }
 console.log("  Working directory clean\n");
 
-// 2. Verify npm package registration before modifying the worktree.
-assertPackagesAreRegisteredWithNpm();
+// 2. Verify package registration before modifying the worktree.
+assertPackagesAreRegistered();
 
 // 3. Bump or set version
 const version = bumpOrSetVersion(RELEASE_TARGET);
@@ -246,19 +217,17 @@ console.log();
 
 // 5. Regenerate release artifacts
 console.log("Regenerating release artifacts...");
-run("npm run generate:models");
-run("npm run check:model-data");
-run("npm run shrinkwrap:coding-agent");
-run("npm run install-lock:coding-agent");
+run("pnpm run generate:models");
+run("pnpm run check:model-data");
 console.log();
 
 // 6. Run checks and tests
 console.log("Running checks...");
-run("npm run check");
+run("pnpm run check");
 console.log();
 
 console.log("Building packages for tests...");
-run("npm run build:offline");
+run("pnpm run build:offline");
 console.log();
 
 console.log("Running tests...");

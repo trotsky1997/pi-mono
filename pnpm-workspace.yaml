@@ -1,0 +1,36 @@
+packages:
+   - packages/*
+   - packages/session-backends/*
+   - packages/coding-agent/examples/extensions/with-deps
+   - packages/coding-agent/examples/extensions/custom-provider-anthropic
+   - packages/coding-agent/examples/extensions/custom-provider-gitlab-duo
+   - packages/coding-agent/examples/extensions/gondolin
+saveExact: true
+linkWorkspacePackages: true
+minimumReleaseAge: 2
+catalog:
+   vite: npm:@voidzero-dev/vite-plus-core@0.2.7
+   vitest: 4.1.10
+   vite-plus: 0.2.7
+   "@vitest/coverage-v8": 4.1.10
+overrides:
+   vite: "catalog:"
+   vitest: "catalog:"
+peerDependencyRules:
+   allowAny:
+      - vite
+      - vitest
+   allowedVersions:
+      vite: "*"
+      vitest: "*"
+minimumReleaseAgeExclude:
+   - vite-plus
+   - "@voidzero-dev/*"
+   - oxlint
+   - "@oxlint/*"
+   - oxlint-tsgolint
+   - "@oxlint-tsgolint/*"
+   - oxfmt
+   - "@oxfmt/*"
+   - vitest
+   - "@vitest/*"

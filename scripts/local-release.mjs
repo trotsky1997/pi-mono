@@ -26,7 +26,7 @@ isolated directory outside the repository for local release testing.
 Options:
   --out <dir>          Output directory. Defaults to a new directory under ${tmpdir()}
   --force              Remove --out first if it already exists
-  --skip-check         Do not run npm run check before building
+  --skip-check         Do not run pnpm run check before building
   --skip-test          Do not run ./test.sh before building
   --skip-install       Only create tarballs; do not create isolated installs
   --skip-bun-install   Do not create the isolated Bun install
@@ -191,14 +191,12 @@ function packPackage(pkg, tarballDirectory) {
 		throw new Error(`${pkg.directory}/package.json has name ${packageJson.name}, expected ${pkg.name}`);
 	}
 
-	const output = run("npm", ["pack", "--json", "--pack-destination", tarballDirectory], {
+	const output = run("pnpm", ["pack", "--json", "--pack-destination", tarballDirectory], {
 		capture: true,
 		cwd: pkg.directory,
 	});
-	// npm <11.6 returns an array; newer npm returns an object keyed by package name.
 	const parsed = JSON.parse(output);
-	const packed = Array.isArray(parsed) ? parsed[0] : Object.values(parsed)[0];
-	return join(tarballDirectory, packed.filename);
+	return join(tarballDirectory, parsed.filename);
 }
 
 const options = parseArgs();
@@ -218,15 +216,15 @@ mkdirSync(tarballDirectory, { recursive: true });
 
 // Release artifacts always use a freshly generated, strictly validated catalog,
 // including when checks or tests are explicitly skipped.
-run("npm", ["run", "generate:models"], { cwd: repoRoot });
+run("pnpm", ["run", "generate:models"], { cwd: repoRoot });
 
 if (!options.skipCheck) {
-	run("npm", ["run", "check"], { cwd: repoRoot });
+	run("pnpm", ["run", "check"], { cwd: repoRoot });
 }
 
 for (const pkg of packages) {
-	run("npm", ["run", "clean"], { cwd: pkg.directory });
-	run("npm", ["run", pkg.directory === "packages/ai" ? "build:offline" : "build"], { cwd: pkg.directory });
+	run("pnpm", ["run", "clean"], { cwd: pkg.directory });
+	run("pnpm", ["run", pkg.directory === "packages/ai" ? "build:offline" : "build"], { cwd: pkg.directory });
 }
 
 if (!options.skipTest) {
@@ -247,10 +245,10 @@ if (!options.skipInstall) {
 	const dependencies = Object.fromEntries(
 		packages.map((pkg) => [pkg.name, fileSpecifier(nodeInstallDirectory, tarballs.get(pkg.name))]),
 	);
-	const installPackageJson = `${JSON.stringify({ private: true, dependencies, overrides: dependencies }, undefined, "\t")}\n`;
+	const installPackageJson = `${JSON.stringify({ private: true, dependencies }, undefined, "\t")}\n`;
 	writeFileSync(join(nodeInstallDirectory, "package.json"), installPackageJson);
 
-	run("npm", ["install", "--omit=dev", "--ignore-scripts"], { cwd: nodeInstallDirectory });
+	run("pnpm", ["install", "--prod", "--ignore-scripts"], { cwd: nodeInstallDirectory });
 	createPiShim(nodeInstallDirectory);
 
 	if (!options.skipBunInstall) {
@@ -286,9 +284,9 @@ if (!options.skipInstall) {
 	console.log("\nRun the local Bun binary release from outside the repository:");
 	console.log(`  ${join(binaryDirectory, String(binaryPlatform).startsWith("windows-") ? "pi.exe" : "pi")} --help`);
 
-	console.log("\nIsolated npm install:");
+	console.log("\nIsolated pnpm install:");
 	console.log(`  ${nodeInstallDirectory}`);
-	console.log("\nRun the locally packed npm CLI from outside the repository:");
+	console.log("\nRun the locally packed pnpm CLI from outside the repository:");
 	console.log(`  ${join(nodeInstallDirectory, process.platform === "win32" ? "pi.cmd" : "pi")} --help`);
 
 	if (!options.skipBunInstall) {

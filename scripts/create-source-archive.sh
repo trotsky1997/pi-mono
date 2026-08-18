@@ -2,7 +2,7 @@
 # Create the deterministic source archive uploaded with GitHub releases.
 #
 # Usage:
-#   npm run hydrate:model-data
+#   pnpm run hydrate:model-data
 #   ./scripts/create-source-archive.sh --version <version> --ref <git-ref> --out <archive.tar.gz>
 
 set -euo pipefail
@@ -81,7 +81,7 @@ output="$(cd "$(dirname "$output")" && pwd)/$(basename "$output")"
 
 model_data_dir="packages/ai/src/providers/data"
 if [[ ! -f "${model_data_dir}/.manifest.json" ]]; then
-    echo "Generated model data is missing. Run npm run hydrate:model-data first." >&2
+    echo "Generated model data is missing. Run pnpm run hydrate:model-data first." >&2
     exit 1
 fi
 
@@ -115,7 +115,8 @@ tar -tzf "$temporary_archive" > "$manifest"
 
 required_paths=(
     "package.json"
-    "package-lock.json"
+    "pnpm-lock.yaml"
+    "pnpm-workspace.yaml"
     "scripts/build-binaries.sh"
     "packages/ai/src/models.generated.ts"
     "packages/ai/src/image-models.generated.ts"
