@@ -7,7 +7,7 @@ import {
 	ProtocolValidationError,
 	type ServerSnapshot,
 } from "@earendil-works/pi-protocol";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { type ByteTransportFactory, PiClient, PiDisconnectedError } from "../src/index.ts";
 import {
 	attachSession,
@@ -263,7 +263,10 @@ describe("PiClient", () => {
 		const pending = client.listSessions();
 		server.error(new Error("read failed"));
 
-		await expect(pending).rejects.toMatchObject({ name: "PiDisconnectedError", message: "read failed" });
+		await expect(pending).rejects.toMatchObject({
+			name: "PiDisconnectedError",
+			message: "read failed",
+		});
 		expect(client.connectionState).toBe("disconnected");
 	});
 

@@ -1,4 +1,4 @@
-import { defineConfig, mergeConfig } from "vitest/config";
+import { defineConfig, mergeConfig } from "vite-plus";
 import baseConfig, { workspaceSourcePaths } from "../../vitest.base.ts";
 
 export default mergeConfig(
@@ -14,7 +14,12 @@ export default mergeConfig(
 			reporters: ["vitest-evals/reporter", "./src/vitest-evals/reporter.ts"],
 		},
 		resolve: {
-			alias: [{ find: /^@earendil-works\/pi-coding-agent$/, replacement: workspaceSourcePaths.codingAgentIndex }],
+			alias: [
+				{
+					find: /^@earendil-works\/pi-coding-agent$/,
+					replacement: workspaceSourcePaths.codingAgentIndex,
+				},
+			],
 		},
 	}),
 );

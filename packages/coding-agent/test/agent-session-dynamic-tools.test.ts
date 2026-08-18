@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getModel } from "@earendil-works/pi-ai/compat";
 import { Type } from "typebox";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { DefaultResourceLoader } from "../src/core/resource-loader.ts";
 import { createAgentSession } from "../src/core/sdk.ts";
 import { SessionManager } from "../src/core/session-manager.ts";
@@ -28,7 +28,9 @@ describe("AgentSession dynamic tool registration", () => {
 
 	it("exposes session state before custom bash spawn hooks and supports opting out", async () => {
 		const settingsManager = SettingsManager.create(tempDir, agentDir);
-		const sessionManager = SessionManager.create(tempDir, join(agentDir, "sessions"), { id: "bash-env-test" });
+		const sessionManager = SessionManager.create(tempDir, join(agentDir, "sessions"), {
+			id: "bash-env-test",
+		});
 		let sessionEnv: NodeJS.ProcessEnv | undefined;
 		let optedOutEnv: NodeJS.ProcessEnv | undefined;
 		const resourceLoader = new DefaultResourceLoader({

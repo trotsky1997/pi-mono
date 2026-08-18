@@ -1,7 +1,7 @@
 import { homedir } from "node:os";
 import * as path from "node:path";
 import { type AutocompleteProvider, CombinedAutocompleteProvider } from "@earendil-works/pi-tui";
-import { beforeAll, describe, expect, test, vi } from "vitest";
+import { beforeAll, describe, expect, test, vi } from "vite-plus/test";
 import { type Component, Container, type Focusable, type TUI } from "../../tui/src/tui.ts";
 import { TuiMainScreen } from "../../tui/src/tui-main-screen.ts";
 import { VirtualTerminal } from "../../tui/test/virtual-terminal.ts";
@@ -419,7 +419,9 @@ describe("InteractiveMode.createBaseAutocompleteProvider", () => {
 
 		const createBaseAutocompleteProvider = (
 			InteractiveMode as unknown as {
-				prototype: { createBaseAutocompleteProvider(this: FakeInteractiveMode): AutocompleteProvider };
+				prototype: {
+					createBaseAutocompleteProvider(this: FakeInteractiveMode): AutocompleteProvider;
+				};
 			}
 		).prototype.createBaseAutocompleteProvider;
 		const models = [
@@ -470,7 +472,9 @@ describe("InteractiveMode.createBaseAutocompleteProvider", () => {
 
 		const createBaseAutocompleteProvider = (
 			InteractiveMode as unknown as {
-				prototype: { createBaseAutocompleteProvider(this: FakeInteractiveMode): AutocompleteProvider };
+				prototype: {
+					createBaseAutocompleteProvider(this: FakeInteractiveMode): AutocompleteProvider;
+				};
 			}
 		).prototype.createBaseAutocompleteProvider;
 		const fakeThis: FakeInteractiveMode = {

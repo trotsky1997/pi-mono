@@ -69,7 +69,7 @@ Example:
 
 ```json
 {
-  "npmCommand": ["mise", "exec", "node@20", "--", "npm"]
+	"npmCommand": ["mise", "exec", "node@20", "--", "npm"]
 }
 ```
 
@@ -93,6 +93,7 @@ ssh://git@github.com/user/repo@v1
 - When reconciliation changes the checkout, pi resets and cleans the clone, then runs `npm install` if `package.json` exists.
 
 **SSH examples:**
+
 ```bash
 # git@host:path shorthand (requires git: prefix)
 pi install git:git@github.com:user/repo
@@ -119,14 +120,14 @@ Add a `pi` manifest to `package.json` or use conventional directories. Include t
 
 ```json
 {
-  "name": "my-package",
-  "keywords": ["pi-package"],
-  "pi": {
-    "extensions": ["./extensions"],
-    "skills": ["./skills"],
-    "prompts": ["./prompts"],
-    "themes": ["./themes"]
-  }
+	"name": "my-package",
+	"keywords": ["pi-package"],
+	"pi": {
+		"extensions": ["./extensions"],
+		"skills": ["./skills"],
+		"prompts": ["./prompts"],
+		"themes": ["./themes"]
+	}
 }
 ```
 
@@ -138,13 +139,13 @@ The [package gallery](https://pi.dev/packages) displays packages tagged with `pi
 
 ```json
 {
-  "name": "my-package",
-  "keywords": ["pi-package"],
-  "pi": {
-    "extensions": ["./extensions"],
-    "video": "https://example.com/demo.mp4",
-    "image": "https://example.com/screenshot.png"
-  }
+	"name": "my-package",
+	"keywords": ["pi-package"],
+	"pi": {
+		"extensions": ["./extensions"],
+		"video": "https://example.com/demo.mp4",
+		"image": "https://example.com/screenshot.png"
+	}
 }
 ```
 
@@ -176,14 +177,14 @@ Example:
 
 ```json
 {
-  "dependencies": {
-    "shitty-extensions": "^1.0.1"
-  },
-  "bundledDependencies": ["shitty-extensions"],
-  "pi": {
-    "extensions": ["extensions", "node_modules/shitty-extensions/extensions"],
-    "skills": ["skills", "node_modules/shitty-extensions/skills"]
-  }
+	"dependencies": {
+		"shitty-extensions": "^1.0.1"
+	},
+	"bundledDependencies": ["shitty-extensions"],
+	"pi": {
+		"extensions": ["extensions", "node_modules/shitty-extensions/extensions"],
+		"skills": ["skills", "node_modules/shitty-extensions/skills"]
+	}
 }
 ```
 
@@ -193,16 +194,16 @@ Filter what a package loads using the object form in settings:
 
 ```json
 {
-  "packages": [
-    "npm:simple-pkg",
-    {
-      "source": "npm:my-package",
-      "extensions": ["extensions/*.ts", "!extensions/legacy.ts"],
-      "skills": [],
-      "prompts": ["prompts/review.md"],
-      "themes": ["+themes/legacy.json"]
-    }
-  ]
+	"packages": [
+		"npm:simple-pkg",
+		{
+			"source": "npm:my-package",
+			"extensions": ["extensions/*.ts", "!extensions/legacy.ts"],
+			"skills": [],
+			"prompts": ["prompts/review.md"],
+			"themes": ["+themes/legacy.json"]
+		}
+	]
 }
 ```
 

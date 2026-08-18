@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
 	type AiGatewayUniversalRequestLike,
 	CLOUDFLARE_GATEWAY_BINDING_AUTH_SENTINEL,
@@ -31,7 +31,11 @@ function fakeBinding(response?: Response) {
 describe("createGatewayBindingFetch", () => {
 	it("derives provider and endpoint from gateway passthrough URLs", async () => {
 		const { binding, runs } = fakeBinding();
-		const fetchFn = createGatewayBindingFetch({ binding, baseUrl: BASE_URL, gateway: "my-gateway" });
+		const fetchFn = createGatewayBindingFetch({
+			binding,
+			baseUrl: BASE_URL,
+			gateway: "my-gateway",
+		});
 
 		await fetchFn(`${BASE_URL}/anthropic/v1/messages`, {
 			method: "POST",
@@ -57,7 +61,11 @@ describe("createGatewayBindingFetch", () => {
 
 	it("keeps the query string in the endpoint", async () => {
 		const { binding, runs } = fakeBinding();
-		const fetchFn = createGatewayBindingFetch({ binding, baseUrl: BASE_URL, gateway: "my-gateway" });
+		const fetchFn = createGatewayBindingFetch({
+			binding,
+			baseUrl: BASE_URL,
+			gateway: "my-gateway",
+		});
 
 		await fetchFn(`${BASE_URL}/openai/responses?beta=true`, {
 			method: "POST",
@@ -69,7 +77,11 @@ describe("createGatewayBindingFetch", () => {
 
 	it("lowercases header names so case-variant duplicates collapse", async () => {
 		const { binding, runs } = fakeBinding();
-		const fetchFn = createGatewayBindingFetch({ binding, baseUrl: BASE_URL, gateway: "my-gateway" });
+		const fetchFn = createGatewayBindingFetch({
+			binding,
+			baseUrl: BASE_URL,
+			gateway: "my-gateway",
+		});
 
 		await fetchFn(`${BASE_URL}/anthropic/v1/messages`, {
 			method: "POST",
@@ -82,7 +94,11 @@ describe("createGatewayBindingFetch", () => {
 
 	it("lets init headers replace a Request input's headers, per the fetch spec", async () => {
 		const { binding, runs } = fakeBinding();
-		const fetchFn = createGatewayBindingFetch({ binding, baseUrl: BASE_URL, gateway: "my-gateway" });
+		const fetchFn = createGatewayBindingFetch({
+			binding,
+			baseUrl: BASE_URL,
+			gateway: "my-gateway",
+		});
 
 		await fetchFn(
 			new Request(`${BASE_URL}/anthropic/v1/messages`, {
@@ -99,7 +115,11 @@ describe("createGatewayBindingFetch", () => {
 
 	it("strips gateway auth and derived headers, forwards the rest", async () => {
 		const { binding, runs } = fakeBinding();
-		const fetchFn = createGatewayBindingFetch({ binding, baseUrl: BASE_URL, gateway: "my-gateway" });
+		const fetchFn = createGatewayBindingFetch({
+			binding,
+			baseUrl: BASE_URL,
+			gateway: "my-gateway",
+		});
 
 		await fetchFn(`${BASE_URL}/anthropic/v1/messages`, {
 			method: "POST",
@@ -127,7 +147,11 @@ describe("createGatewayBindingFetch", () => {
 
 	it("accepts Request inputs and forwards their headers and body", async () => {
 		const { binding, runs } = fakeBinding();
-		const fetchFn = createGatewayBindingFetch({ binding, baseUrl: BASE_URL, gateway: "my-gateway" });
+		const fetchFn = createGatewayBindingFetch({
+			binding,
+			baseUrl: BASE_URL,
+			gateway: "my-gateway",
+		});
 
 		await fetchFn(
 			new Request(`${BASE_URL}/openai/chat/completions`, {
@@ -146,7 +170,11 @@ describe("createGatewayBindingFetch", () => {
 
 	it("forwards the abort signal", async () => {
 		const { binding, runs } = fakeBinding();
-		const fetchFn = createGatewayBindingFetch({ binding, baseUrl: BASE_URL, gateway: "my-gateway" });
+		const fetchFn = createGatewayBindingFetch({
+			binding,
+			baseUrl: BASE_URL,
+			gateway: "my-gateway",
+		});
 		const controller = new AbortController();
 
 		await fetchFn(`${BASE_URL}/anthropic/v1/messages`, {
@@ -160,7 +188,11 @@ describe("createGatewayBindingFetch", () => {
 
 	it("lets an explicit `signal: null` in init clear a Request input's signal, per the fetch spec", async () => {
 		const { binding, runs } = fakeBinding();
-		const fetchFn = createGatewayBindingFetch({ binding, baseUrl: BASE_URL, gateway: "my-gateway" });
+		const fetchFn = createGatewayBindingFetch({
+			binding,
+			baseUrl: BASE_URL,
+			gateway: "my-gateway",
+		});
 		const controller = new AbortController();
 
 		await fetchFn(
@@ -188,7 +220,11 @@ describe("createGatewayBindingFetch", () => {
 			headers: { "content-type": "text/event-stream", "cf-aig-log-id": "log-1" },
 		});
 		const { binding } = fakeBinding(bindingResponse);
-		const fetchFn = createGatewayBindingFetch({ binding, baseUrl: BASE_URL, gateway: "my-gateway" });
+		const fetchFn = createGatewayBindingFetch({
+			binding,
+			baseUrl: BASE_URL,
+			gateway: "my-gateway",
+		});
 
 		const response = await fetchFn(`${BASE_URL}/workers-ai/v1/chat/completions`, {
 			method: "POST",
@@ -202,7 +238,11 @@ describe("createGatewayBindingFetch", () => {
 
 	it("rejects in-prefix requests the universal endpoint cannot express", async () => {
 		const { binding, runs } = fakeBinding();
-		const fetchFn = createGatewayBindingFetch({ binding, baseUrl: BASE_URL, gateway: "my-gateway" });
+		const fetchFn = createGatewayBindingFetch({
+			binding,
+			baseUrl: BASE_URL,
+			gateway: "my-gateway",
+		});
 
 		await expect(fetchFn(`${BASE_URL}/anthropic/v1/messages`, { method: "GET" })).rejects.toThrow(
 			"cannot express GET",
@@ -220,7 +260,11 @@ describe("createGatewayBindingFetch", () => {
 		// Silent passthrough would ship the auth sentinel to whatever host the URL names; a
 		// misconfigured baseUrl must fail loudly instead.
 		const { binding, runs } = fakeBinding();
-		const fetchFn = createGatewayBindingFetch({ binding, baseUrl: BASE_URL, gateway: "my-gateway" });
+		const fetchFn = createGatewayBindingFetch({
+			binding,
+			baseUrl: BASE_URL,
+			gateway: "my-gateway",
+		});
 
 		await expect(
 			fetchFn("https://api.openai.com/v1/chat/completions", { method: "POST", body: "{}" }),
@@ -237,7 +281,11 @@ describe("createGatewayBindingFetch", () => {
 
 	it("matches and splits on the URL-normalized path, as real fetch would send it", async () => {
 		const { binding, runs } = fakeBinding();
-		const fetchFn = createGatewayBindingFetch({ binding, baseUrl: BASE_URL, gateway: "my-gateway" });
+		const fetchFn = createGatewayBindingFetch({
+			binding,
+			baseUrl: BASE_URL,
+			gateway: "my-gateway",
+		});
 
 		// Dot segments normalize away before the provider/endpoint split, so a lexical variant
 		// routes exactly like its normal form (raw string prefixing would split it differently).
@@ -257,7 +305,11 @@ describe("createGatewayBindingFetch", () => {
 
 	it("consumes a one-shot stream body for the JSON probe", async () => {
 		const { binding, runs } = fakeBinding();
-		const fetchFn = createGatewayBindingFetch({ binding, baseUrl: BASE_URL, gateway: "my-gateway" });
+		const fetchFn = createGatewayBindingFetch({
+			binding,
+			baseUrl: BASE_URL,
+			gateway: "my-gateway",
+		});
 		const streamOf = (text: string) =>
 			new ReadableStream<Uint8Array>({
 				start(controller) {
@@ -293,7 +345,11 @@ describe("createGatewayBindingFetch", () => {
 		const { binding, runs } = fakeBinding(
 			Response.json({ error: { type: "bad_request", message: "stubbed" } }, { status: 400 }),
 		);
-		const fetchFn = createGatewayBindingFetch({ binding, baseUrl: BASE_URL, gateway: "my-gateway" });
+		const fetchFn = createGatewayBindingFetch({
+			binding,
+			baseUrl: BASE_URL,
+			gateway: "my-gateway",
+		});
 		const model: Model<"openai-completions"> = {
 			id: "test-model",
 			name: "Test Model",

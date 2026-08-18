@@ -60,62 +60,62 @@
 - Required provider login, API-key check/resolution, and OAuth refresh implementations to accept a concrete abort signal; public auth and credential operations remain unbounded when callers omit their optional signal.
 - Replaced raw `RefreshModelsContext.store` access with the read-only `context.stored` snapshot and generation-checked `context.publish()` transaction.
 
-  **`createProvider({ fetchModels })`:** no catalog-publication migration is required. Before and after, return the fetched list; `createProvider()` restores stored models and publishes and persists refreshed models itself. `signal` is now guaranteed to be present.
+   **`createProvider({ fetchModels })`:** no catalog-publication migration is required. Before and after, return the fetched list; `createProvider()` restores stored models and publishes and persists refreshed models itself. `signal` is now guaranteed to be present.
 
-  ```ts
-  // Before
-  const beforeProvider = createProvider({
-    // ...
-    fetchModels: async ({ signal }) => {
-      const response = await fetch(catalogUrl, { signal });
-      return parseModels(await response.json());
-    },
-  });
+   ```ts
+   // Before
+   const beforeProvider = createProvider({
+   	// ...
+   	fetchModels: async ({ signal }) => {
+   		const response = await fetch(catalogUrl, { signal });
+   		return parseModels(await response.json());
+   	},
+   });
 
-  // After: unchanged
-  const afterProvider = createProvider({
-    // ...
-    fetchModels: async ({ signal }) => {
-      const response = await fetch(catalogUrl, { signal });
-      return parseModels(await response.json());
-    },
-  });
-  ```
+   // After: unchanged
+   const afterProvider = createProvider({
+   	// ...
+   	fetchModels: async ({ signal }) => {
+   		const response = await fetch(catalogUrl, { signal });
+   		return parseModels(await response.json());
+   	},
+   });
+   ```
 
-  **Handwritten `Provider.refreshModels()`:** replace direct store access and pre-publication mutation with generation-guarded publications.
+   **Handwritten `Provider.refreshModels()`:** replace direct store access and pre-publication mutation with generation-guarded publications.
 
-  ```ts
-  // Before
-  refreshModels: async (context) => {
-    const stored = await context.store.read();
-    if (stored) currentModels = stored.models;
-    if (!context.allowNetwork) return;
+   ```ts
+   // Before
+   refreshModels: async (context) => {
+     const stored = await context.store.read();
+     if (stored) currentModels = stored.models;
+     if (!context.allowNetwork) return;
 
-    const refreshed = await fetchModels(context.signal);
-    currentModels = refreshed;
-    await context.store.write({ models: refreshed, checkedAt: Date.now() });
-  },
+     const refreshed = await fetchModels(context.signal);
+     currentModels = refreshed;
+     await context.store.write({ models: refreshed, checkedAt: Date.now() });
+   },
 
-  // After
-  refreshModels: async (context) => {
-    if (context.stored) {
-      const restored = context.stored.models;
-      if (!(await context.publish({
-        update: () => { currentModels = restored; },
-      }))) return;
-    }
-    if (!context.allowNetwork) return;
+   // After
+   refreshModels: async (context) => {
+     if (context.stored) {
+       const restored = context.stored.models;
+       if (!(await context.publish({
+         update: () => { currentModels = restored; },
+       }))) return;
+     }
+     if (!context.allowNetwork) return;
 
-    const refreshed = await fetchModels(context.signal);
-    if (context.signal.aborted) return;
-    await context.publish({
-      persist: { models: refreshed, checkedAt: Date.now() },
-      update: () => { currentModels = refreshed; },
-    });
-  },
-  ```
+     const refreshed = await fetchModels(context.signal);
+     if (context.signal.aborted) return;
+     await context.publish({
+       persist: { models: refreshed, checkedAt: Date.now() },
+       update: () => { currentModels = refreshed; },
+     });
+   },
+   ```
 
-  In `publish()`, omit `persist` to leave storage unchanged, pass a `ModelsStoreEntry` to write it, or pass `persist: null` to delete it. Omit `update` for metadata-only persistence; omit `persist` for an ephemeral in-memory publication.
+   In `publish()`, omit `persist` to leave storage unchanged, pass a `ModelsStoreEntry` to write it, or pass `persist: null` to delete it. Omit `update` for metadata-only persistence; omit `persist` for an ephemeral in-memory publication.
 
 ### Added
 
@@ -344,6 +344,7 @@
 ## [0.80.6] - 2026-07-09
 
 ### Added
+
 - Added a separate opt-in `max` thinking level, including native `xhigh` and `max` support for GPT-5.6 and Anthropic adaptive-thinking effort metadata matching Anthropic's documentation: `max` on all adaptive Claude models, native `xhigh` on Opus 4.7/4.8, Sonnet 5, and Fable 5 only.
 - Added request-wide input-token pricing tiers to model cost metadata and usage cost calculation.
 
@@ -444,45 +445,45 @@ Migration guide:
 - To keep the old global API temporarily, change imports from `@earendil-works/pi-ai` to `@earendil-works/pi-ai/compat`. The compat entrypoint preserves `stream`/`complete`, generated catalog reads, API registry helpers, env API-key helpers, lazy API wrappers, and image globals, but it will be removed in a future release.
 - To migrate to the new runtime, create a `Models` collection and call methods on it:
 
-  ```ts
-  import { builtinModels } from "@earendil-works/pi-ai/providers/all";
+   ```ts
+   import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 
-  const models = builtinModels();
-  const model = models.getModel("anthropic", "claude-haiku-4-5");
-  if (!model) throw new Error("model not found");
+   const models = builtinModels();
+   const model = models.getModel("anthropic", "claude-haiku-4-5");
+   if (!model) throw new Error("model not found");
 
-  const message = await models.complete(model, {
-    messages: [{ role: "user", content: "Hello", timestamp: Date.now() }],
-  });
-  ```
+   const message = await models.complete(model, {
+   	messages: [{ role: "user", content: "Hello", timestamp: Date.now() }],
+   });
+   ```
 
 - For an isolated provider set, register provider factories explicitly:
 
-  ```ts
-  import { createModels } from "@earendil-works/pi-ai";
-  import { anthropicProvider } from "@earendil-works/pi-ai/providers/anthropic";
+   ```ts
+   import { createModels } from "@earendil-works/pi-ai";
+   import { anthropicProvider } from "@earendil-works/pi-ai/providers/anthropic";
 
-  const models = createModels();
-  models.setProvider(anthropicProvider());
-  ```
+   const models = createModels();
+   models.setProvider(anthropicProvider());
+   ```
 
 - To call a raw API implementation directly, import from `@earendil-works/pi-ai/api/*` and pass a compatible model plus auth/options yourself. Raw API modules export `stream` and `streamSimple`; use `.result()` on the returned stream for `complete`/`completeSimple` behavior:
 
-  ```ts
-  import { streamSimple } from "@earendil-works/pi-ai/api/anthropic-messages";
-  import { getBuiltinModel } from "@earendil-works/pi-ai/providers/all";
+   ```ts
+   import { streamSimple } from "@earendil-works/pi-ai/api/anthropic-messages";
+   import { getBuiltinModel } from "@earendil-works/pi-ai/providers/all";
 
-  const model = getBuiltinModel("anthropic", "claude-haiku-4-5");
-  const stream = streamSimple(
-    model,
-    { messages: [{ role: "user", content: "Hello", timestamp: Date.now() }] },
-    { apiKey: process.env.ANTHROPIC_API_KEY },
-  );
+   const model = getBuiltinModel("anthropic", "claude-haiku-4-5");
+   const stream = streamSimple(
+   	model,
+   	{ messages: [{ role: "user", content: "Hello", timestamp: Date.now() }] },
+   	{ apiKey: process.env.ANTHROPIC_API_KEY },
+   );
 
-  const message = await stream.result();
-  ```
+   const message = await stream.result();
+   ```
 
-  Custom raw models must set the matching `api` value (for example `"anthropic-messages"` for `api/anthropic-messages`) and any required provider compatibility metadata in `model.compat`.
+   Custom raw models must set the matching `api` value (for example `"anthropic-messages"` for `api/anthropic-messages`) and any required provider compatibility metadata in `model.compat`.
 
 ### Added
 
@@ -792,13 +793,13 @@ Migration guide:
 ### Breaking Changes
 
 - Replaced `OpenAICompletionsCompat.reasoningEffortMap` with top-level `Model.thinkingLevelMap` for model-specific thinking controls ([#3208](https://github.com/badlogic/pi-mono/issues/3208)). Migration: move mappings from `model.compat.reasoningEffortMap` to `model.thinkingLevelMap`. See `packages/ai/README.md#custom-models` and `packages/coding-agent/docs/models.md#thinking-level-map`. Map values keep the same provider-specific string semantics, and `null` marks a pi thinking level unsupported. Example:
-  ```ts
-  // Before
-  compat: { reasoningEffortMap: { high: "high", xhigh: "max" } }
+   ```ts
+   // Before
+   compat: { reasoningEffortMap: { high: "high", xhigh: "max" } }
 
-  // After
-  thinkingLevelMap: { minimal: null, low: null, medium: null, high: "high", xhigh: "max" }
-  ```
+   // After
+   thinkingLevelMap: { minimal: null, low: null, medium: null, high: "high", xhigh: "max" }
+   ```
 - Removed `supportsXhigh()`. Migration: use `getSupportedThinkingLevels(model).includes("xhigh")` or `clampThinkingLevel(model, requestedLevel)` instead ([#3208](https://github.com/badlogic/pi-mono/issues/3208)).
 
 ### Added
@@ -1986,10 +1987,10 @@ _Dedicated to Peter's shoulder ([@steipete](https://twitter.com/steipete))_
 - **OpenAI Token Counting**: Fixed `usage.input` to exclude cached tokens for OpenAI providers. Previously, `input` included cached tokens, causing double-counting when calculating total context size via `input + cacheRead`. Now `input` represents non-cached input tokens across all providers, making `input + output + cacheRead + cacheWrite` the correct formula for total context size.
 
 - **Fixed Claude Opus 4.5 cache pricing** (was 3x too expensive)
-  - Corrected cache_read: $1.50 → $0.50 per MTok
-  - Corrected cache_write: $18.75 → $6.25 per MTok
-  - Added manual override in `scripts/generate-models.ts` until upstream fix is merged
-  - Submitted PR to models.dev: https://github.com/sst/models.dev/pull/439
+   - Corrected cache_read: $1.50 → $0.50 per MTok
+   - Corrected cache_write: $18.75 → $6.25 per MTok
+   - Added manual override in `scripts/generate-models.ts` until upstream fix is merged
+   - Submitted PR to models.dev: https://github.com/sst/models.dev/pull/439
 
 ## [0.9.4] - 2025-11-26
 

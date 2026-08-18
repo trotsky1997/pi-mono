@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { resolveModelSelection } from "../src/pi-harness.ts";
 
 describe("resolveModelSelection", () => {
@@ -12,7 +12,12 @@ describe("resolveModelSelection", () => {
 	});
 
 	it("uses trimmed environment defaults when the harness has no explicit model", () => {
-		expect(resolveModelSelection(undefined, { PI_PROVIDER: " openai-codex ", PI_MODEL: " gpt-5.6-sol " })).toEqual({
+		expect(
+			resolveModelSelection(undefined, {
+				PI_PROVIDER: " openai-codex ",
+				PI_MODEL: " gpt-5.6-sol ",
+			}),
+		).toEqual({
 			provider: "openai-codex",
 			id: "gpt-5.6-sol",
 		});

@@ -2,14 +2,38 @@
 	"name": "@earendil-works/pi-ai",
 	"version": "0.84.2",
 	"description": "Unified LLM API with automatic model discovery and provider configuration",
+	"keywords": [
+		"ai",
+		"anthropic",
+		"api",
+		"bedrock",
+		"gemini",
+		"llm",
+		"openai",
+		"unified"
+	],
+	"license": "MIT",
+	"author": "Mario Zechner",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/earendil-works/pi.git",
+		"directory": "packages/ai"
+	},
+	"bin": {
+		"pi-ai": "dist/cli.js"
+	},
+	"files": [
+		"dist",
+		"README.md"
+	],
 	"type": "module",
-	"main": "./dist/index.js",
-	"types": "./dist/index.d.ts",
 	"sideEffects": [
 		"./dist/compat.js",
 		"./dist/images.js",
 		"./dist/providers/images/register-builtins.js"
 	],
+	"main": "./dist/index.js",
+	"types": "./dist/index.d.ts",
 	"exports": {
 		".": {
 			"types": "./dist/index.d.ts",
@@ -40,13 +64,6 @@
 			"import": "./dist/bun-oauth.js"
 		}
 	},
-	"bin": {
-		"pi-ai": "dist/cli.js"
-	},
-	"files": [
-		"dist",
-		"README.md"
-	],
 	"scripts": {
 		"clean": "shx rm -rf dist",
 		"generate-models": "node scripts/generate-models.ts --strict",
@@ -56,7 +73,7 @@
 		"check:model-data": "node scripts/check-model-data.ts",
 		"build": "npm run generate-models && npm run build:offline",
 		"build:offline": "npm run check:model-data && tsgo -p tsconfig.build.json && shx rm -rf dist/providers/data && shx cp -r src/providers/data dist/providers/data",
-		"test": "vitest --run",
+		"test": "vp test --run",
 		"prepublishOnly": "npm run clean && npm run build"
 	},
 	"dependencies": {
@@ -71,29 +88,13 @@
 		"partial-json": "0.1.7",
 		"typebox": "1.3.7"
 	},
-	"keywords": [
-		"ai",
-		"llm",
-		"openai",
-		"anthropic",
-		"gemini",
-		"bedrock",
-		"unified",
-		"api"
-	],
-	"author": "Mario Zechner",
-	"license": "MIT",
-	"repository": {
-		"type": "git",
-		"url": "git+https://github.com/earendil-works/pi.git",
-		"directory": "packages/ai"
-	},
-	"engines": {
-		"node": ">=22.19.0"
-	},
 	"devDependencies": {
 		"@types/node": "24.12.4",
 		"canvas": "3.2.3",
-		"vitest": "4.1.9"
+		"vite-plus": "0.2.7",
+		"vitest": "4.1.10"
+	},
+	"engines": {
+		"node": ">=22.19.0"
 	}
 }

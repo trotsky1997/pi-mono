@@ -1,6 +1,6 @@
 import { createModels, type Usage } from "@earendil-works/pi-ai";
 import { getModel } from "@earendil-works/pi-ai/compat";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
 	AgentHarness,
 	HarnessClosed,
@@ -112,10 +112,20 @@ describe("AgentHarness v2 scaffold", () => {
 			promptTemplates: [{ name: "template", content: "body" }],
 		};
 		await harness.setResources(resources);
-		resources.skills?.push({ name: "mutated", description: "desc", content: "body", filePath: "/tmp/OTHER.md" });
+		resources.skills?.push({
+			name: "mutated",
+			description: "desc",
+			content: "body",
+			filePath: "/tmp/OTHER.md",
+		});
 		expect((await harness.getResources()).skills?.map((skill) => skill.name)).toEqual(["skill"]);
 		const readResources = await harness.getResources();
-		readResources.skills?.push({ name: "mutated", description: "desc", content: "body", filePath: "/tmp/OTHER.md" });
+		readResources.skills?.push({
+			name: "mutated",
+			description: "desc",
+			content: "body",
+			filePath: "/tmp/OTHER.md",
+		});
 		expect((await harness.getResources()).skills?.map((skill) => skill.name)).toEqual(["skill"]);
 
 		const streamOptions = { maxTokens: 10 };
@@ -129,12 +139,20 @@ describe("AgentHarness v2 scaffold", () => {
 		const retryPolicy = { enabled: true, maxRetries: 2, baseDelayMs: 10 };
 		await harness.setRetryPolicy(retryPolicy);
 		retryPolicy.maxRetries = 99;
-		expect(await harness.getRetryPolicy()).toEqual({ enabled: true, maxRetries: 2, baseDelayMs: 10 });
+		expect(await harness.getRetryPolicy()).toEqual({
+			enabled: true,
+			maxRetries: 2,
+			baseDelayMs: 10,
+		});
 
 		const compactionSettings = { enabled: false, reserveTokens: 1, keepRecentTokens: 2 };
 		await harness.setCompactionSettings(compactionSettings);
 		compactionSettings.reserveTokens = 99;
-		expect(await harness.getCompactionSettings()).toEqual({ enabled: false, reserveTokens: 1, keepRecentTokens: 2 });
+		expect(await harness.getCompactionSettings()).toEqual({
+			enabled: false,
+			reserveTokens: 1,
+			keepRecentTokens: 2,
+		});
 
 		await harness.setSteeringMode("all");
 		expect(await harness.getSteeringMode()).toBe("all");

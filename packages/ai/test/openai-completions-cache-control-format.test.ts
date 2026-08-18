@@ -1,5 +1,5 @@
 import { Type } from "typebox";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { stream as streamOpenAICompletions } from "../src/api/openai-completions.ts";
 import { getModel } from "../src/compat.ts";
 import type { Message, Model } from "../src/types.ts";
@@ -111,7 +111,9 @@ function expectAnthropicCacheMarkers(params: CapturedParams): void {
 	const instructionMessage = getInstructionMessage(params);
 	expect(instructionMessage).toBeDefined();
 	expect(Array.isArray(instructionMessage?.content)).toBe(true);
-	expect((instructionMessage?.content as TextPart[])[0]?.cache_control).toEqual({ type: "ephemeral" });
+	expect((instructionMessage?.content as TextPart[])[0]?.cache_control).toEqual({
+		type: "ephemeral",
+	});
 
 	expect(params.tools).toHaveLength(1);
 	expect(params.tools?.[0]?.cache_control).toEqual({ type: "ephemeral" });

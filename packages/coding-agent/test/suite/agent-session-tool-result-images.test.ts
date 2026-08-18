@@ -1,7 +1,7 @@
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
 import { Type } from "typebox";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { createHarness, type Harness } from "./harness.ts";
 
 const normalizeToolResultImages = vi.hoisted(() => vi.fn(async (content: unknown[]) => content));
@@ -47,6 +47,8 @@ describe("AgentSession tool result images", () => {
 
 		await harness.session.prompt("take a screenshot");
 
-		expect(normalizeToolResultImages).toHaveBeenCalledWith(expect.any(Array), { autoResizeImages: false });
+		expect(normalizeToolResultImages).toHaveBeenCalledWith(expect.any(Array), {
+			autoResizeImages: false,
+		});
 	});
 });

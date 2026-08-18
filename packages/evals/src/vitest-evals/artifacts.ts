@@ -7,7 +7,7 @@ import {
 	type TestArtifact,
 	type TestArtifactBase,
 	type TestAttachment,
-} from "vitest";
+} from "vite-plus/test";
 import type { HarnessRun } from "vitest-evals/harness";
 
 export const PI_SESSION_SNAPSHOT_ARTIFACT = "piSessionJsonl";

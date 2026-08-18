@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ModelMetadata, SessionSnapshot, TranscriptProgress } from "@earendil-works/pi-protocol";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test } from "vite-plus/test";
 import type { CreateSessionOptions, PiServer, PiSessionRuntime } from "../src/index.ts";
 import {
 	connectUnixTestClient,
@@ -141,10 +141,16 @@ describe("PiServer Unix integration", () => {
 			},
 		]);
 		const detached = await client.request({ command: "detach", sessionId: createdId });
-		expect(detached).toMatchObject({ ok: true, result: { command: "detach", sessionId: createdId } });
+		expect(detached).toMatchObject({
+			ok: true,
+			result: { command: "detach", sessionId: createdId },
+		});
 		expect(service.latestRuntime(createdId).disposeCount).toBe(1);
 		const detachedAgain = await client.request({ command: "detach", sessionId: createdId });
-		expect(detachedAgain).toMatchObject({ ok: true, result: { command: "detach", sessionId: createdId } });
+		expect(detachedAgain).toMatchObject({
+			ok: true,
+			result: { command: "detach", sessionId: createdId },
+		});
 
 		const attached = await attach(client, createdId);
 		expect(attached.id).toBe(service.lastCreatedId);
@@ -200,7 +206,10 @@ describe("PiServer Unix integration", () => {
 			sessionId: "second",
 			thinkingLevel: "medium",
 		});
-		expect(response).toMatchObject({ ok: true, result: { session: { id: "second", thinkingLevel: "medium" } } });
+		expect(response).toMatchObject({
+			ok: true,
+			result: { session: { id: "second", thinkingLevel: "medium" } },
+		});
 	});
 
 	test("broadcasts full snapshots and progress only to clients attached to that session", async () => {
@@ -245,7 +254,10 @@ describe("PiServer Unix integration", () => {
 		);
 		expect(snapshotMessage).toMatchObject({
 			type: "event",
-			event: { type: "session_snapshot", snapshot: { id: "session-1", attached: true, locked: true } },
+			event: {
+				type: "session_snapshot",
+				snapshot: { id: "session-1", attached: true, locked: true },
+			},
 		});
 		expect(
 			unattachedClient.messages.some(
@@ -282,7 +294,10 @@ describe("PiServer Unix integration", () => {
 			sessionId: "session-1",
 			model: { provider: "test", id: "large" },
 		});
-		expect(modelResponse).toMatchObject({ ok: true, result: { session: { model: { id: "large" } } } });
+		expect(modelResponse).toMatchObject({
+			ok: true,
+			result: { session: { model: { id: "large" } } },
+		});
 		await first.next(
 			(message) =>
 				message.type === "event" &&
@@ -294,7 +309,10 @@ describe("PiServer Unix integration", () => {
 			sessionId: "session-1",
 			thinkingLevel: "high",
 		});
-		expect(thinkingResponse).toMatchObject({ ok: true, result: { session: { thinkingLevel: "high" } } });
+		expect(thinkingResponse).toMatchObject({
+			ok: true,
+			result: { session: { thinkingLevel: "high" } },
+		});
 	});
 
 	test("does not queue prompts and processes steer and abort while a prompt response is pending", async () => {
@@ -312,15 +330,26 @@ describe("PiServer Unix integration", () => {
 				message.event.type === "session_snapshot" &&
 				message.event.snapshot.phase === "turn",
 		);
-		const busy = await client.request({ command: "prompt", sessionId: "session-1", text: "second" });
+		const busy = await client.request({
+			command: "prompt",
+			sessionId: "session-1",
+			text: "second",
+		});
 		expect(busy).toMatchObject({ ok: false, error: { code: "busy" } });
 
-		const steer = await client.request({ command: "steer", sessionId: "session-1", text: "adjust" });
+		const steer = await client.request({
+			command: "steer",
+			sessionId: "session-1",
+			text: "adjust",
+		});
 		expect(steer).toMatchObject({ ok: true, result: { command: "steer" } });
 		expect(service.latestRuntime("session-1").steers).toEqual([{ text: "adjust" }]);
 		const abort = await client.request({ command: "abort", sessionId: "session-1" });
 		expect(abort).toMatchObject({ ok: true, result: { command: "abort" } });
-		expect(await prompt).toMatchObject({ ok: true, result: { command: "prompt", session: { phase: "idle" } } });
+		expect(await prompt).toMatchObject({
+			ok: true,
+			result: { command: "prompt", session: { phase: "idle" } },
+		});
 	});
 
 	test("returns operation attachment state relative to the requesting connection", async () => {
@@ -376,7 +405,10 @@ describe("PiServer Unix integration", () => {
 		await reconnect.hello();
 		const snapshot = await attach(reconnect, "session-1");
 		expect(snapshot.transcript).toHaveLength(2);
-		expect(snapshot.transcript[1]).toMatchObject({ role: "assistant", content: [{ text: "reply:survive" }] });
+		expect(snapshot.transcript[1]).toMatchObject({
+			role: "assistant",
+			content: [{ text: "reply:survive" }],
+		});
 	});
 
 	test("restores persisted sessions lazily after a server restart", async () => {
@@ -386,7 +418,11 @@ describe("PiServer Unix integration", () => {
 		const firstClient = await connect(firstServer);
 		await firstClient.hello();
 		await attach(firstClient, "session-1");
-		await firstClient.request({ command: "set_thinking", sessionId: "session-1", thinkingLevel: "high" });
+		await firstClient.request({
+			command: "set_thinking",
+			sessionId: "session-1",
+			thinkingLevel: "high",
+		});
 		await firstClient.close();
 		await firstServer.close();
 

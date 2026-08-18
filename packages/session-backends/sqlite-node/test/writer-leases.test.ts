@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { NodeExecutionEnv } from "@earendil-works/pi-agent-core/node";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { createNodeSqliteFactory, type SqliteSessionMetadata, SqliteSessionRepository } from "../src/index.ts";
 import { createTempDir, createUserMessage } from "./test-utils.ts";
 
@@ -68,7 +68,10 @@ describe("SQLite session writer leases", () => {
 		await first.setName("Review session");
 		await second.setName("Write session");
 		const [firstMetadata, secondMetadata] = await Promise.all([first.getMetadata(), second.getMetadata()]);
-		expect(firstMetadata).toMatchObject({ name: "Review session", metadata: { profile: "reviewer" } });
+		expect(firstMetadata).toMatchObject({
+			name: "Review session",
+			metadata: { profile: "reviewer" },
+		});
 		expect(secondMetadata).toMatchObject({
 			name: "Write session",
 			metadata: { profile: "writer", name: "application-owned name" },
@@ -76,7 +79,12 @@ describe("SQLite session writer leases", () => {
 		const expected = [firstMetadata, secondMetadata];
 		const sqlite = createNodeSqliteFactory();
 		const inspection = await sqlite.open(databasePath);
-		let leasesBefore: { session_id: string; owner_id: string; fence: number; expires_at_ms: number }[];
+		let leasesBefore: {
+			session_id: string;
+			owner_id: string;
+			fence: number;
+			expires_at_ms: number;
+		}[];
 		try {
 			leasesBefore = await inspection
 				.prepare("SELECT session_id, owner_id, fence, expires_at_ms FROM writer_leases ORDER BY session_id")
@@ -192,7 +200,10 @@ describe("SQLite session writer leases", () => {
 		vi.setSystemTime(new Date("2026-01-01T00:00:00.000Z"));
 		const root = createTempDir();
 		const databasePath = join(root, "sessions.sqlite");
-		await using repository = createRepository(root, databasePath, { ttlMs: 30_000, heartbeatIntervalMs: 10_000 });
+		await using repository = createRepository(root, databasePath, {
+			ttlMs: 30_000,
+			heartbeatIntervalMs: 10_000,
+		});
 		const session = await repository.create({ cwd: root, id: "session-1" });
 		const metadata = (await session.getMetadata()) as SqliteSessionMetadata;
 		const sqlite = createNodeSqliteFactory();

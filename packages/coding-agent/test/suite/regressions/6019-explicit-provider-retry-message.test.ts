@@ -1,5 +1,5 @@
 import { fauxAssistantMessage } from "@earendil-works/pi-ai";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { createHarness } from "../harness.ts";
 
 const openAIExplicitRetryMessage =
@@ -12,7 +12,9 @@ describe("regression: issue 6019 explicit provider retry messages", () => {
 		["openai", openAIExplicitRetryMessage],
 		["bedrock", bedrockExplicitRetryMessage],
 	])("retries %s explicit retry guidance", async (_provider, errorMessage) => {
-		const harness = await createHarness({ settings: { retry: { enabled: true, maxRetries: 3, baseDelayMs: 1 } } });
+		const harness = await createHarness({
+			settings: { retry: { enabled: true, maxRetries: 3, baseDelayMs: 1 } },
+		});
 		try {
 			harness.setResponses([
 				fauxAssistantMessage("", { stopReason: "error", errorMessage }),

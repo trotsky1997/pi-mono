@@ -1,6 +1,6 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import planModeExtension from "../examples/extensions/plan-mode/index.ts";
 import type { ExtensionAPI, ExtensionContext } from "../src/core/extensions/index.ts";
 
@@ -110,16 +110,8 @@ describe("plan-mode example extension", () => {
 
 		await runCommand("plan");
 
-		expect(activeTools()).toEqual(["read", "bash", "echo_tool", "grep", "find", "ls", "questionnaire"]);
-		expect(setActiveTools).toHaveBeenLastCalledWith([
-			"read",
-			"bash",
-			"echo_tool",
-			"grep",
-			"find",
-			"ls",
-			"questionnaire",
-		]);
+		expect(activeTools()).toEqual(["read", "bash", "echo_tool", "questionnaire"]);
+		expect(setActiveTools).toHaveBeenLastCalledWith(["read", "bash", "echo_tool", "questionnaire"]);
 
 		await runCommand("plan");
 

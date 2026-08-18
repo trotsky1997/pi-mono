@@ -33,7 +33,7 @@ Select a theme via `/settings` or in `settings.json`:
 
 ```json
 {
-  "theme": "my-theme"
+	"theme": "my-theme"
 }
 ```
 
@@ -69,69 +69,69 @@ vim ~/.pi/agent/themes/my-theme.json
 
 ```json
 {
-  "$schema": "https://raw.githubusercontent.com/earendil-works/pi/main/packages/coding-agent/src/modes/interactive/theme/theme-schema.json",
-  "name": "my-theme",
-  "vars": {
-    "primary": "#00aaff",
-    "secondary": 242
-  },
-  "colors": {
-    "accent": "primary",
-    "border": "primary",
-    "borderAccent": "#00ffff",
-    "borderMuted": "secondary",
-    "success": "#00ff00",
-    "error": "#ff0000",
-    "warning": "#ffff00",
-    "muted": "secondary",
-    "dim": 240,
-    "text": "",
-    "thinkingText": "secondary",
-    "selectedBg": "#2d2d30",
-    "scrollbarThumb": "#555566",
-    "searchMatchBg": "#2d2d30",
-    "searchMatchText": "",
-    "userMessageBg": "#2d2d30",
-    "userMessageText": "",
-    "customMessageBg": "#2d2d30",
-    "customMessageText": "",
-    "customMessageLabel": "primary",
-    "toolPendingBg": "#1e1e2e",
-    "toolSuccessBg": "#1e2e1e",
-    "toolErrorBg": "#2e1e1e",
-    "toolTitle": "primary",
-    "toolOutput": "",
-    "mdHeading": "#ffaa00",
-    "mdLink": "primary",
-    "mdLinkUrl": "secondary",
-    "mdCode": "#00ffff",
-    "mdCodeBlock": "",
-    "mdCodeBlockBorder": "secondary",
-    "mdQuote": "secondary",
-    "mdQuoteBorder": "secondary",
-    "mdHr": "secondary",
-    "mdListBullet": "#00ffff",
-    "toolDiffAdded": "#00ff00",
-    "toolDiffRemoved": "#ff0000",
-    "toolDiffContext": "secondary",
-    "syntaxComment": "secondary",
-    "syntaxKeyword": "primary",
-    "syntaxFunction": "#00aaff",
-    "syntaxVariable": "#ffaa00",
-    "syntaxString": "#00ff00",
-    "syntaxNumber": "#ff00ff",
-    "syntaxType": "#00aaff",
-    "syntaxOperator": "primary",
-    "syntaxPunctuation": "secondary",
-    "thinkingOff": "secondary",
-    "thinkingMinimal": "primary",
-    "thinkingLow": "#00aaff",
-    "thinkingMedium": "#00ffff",
-    "thinkingHigh": "#ff00ff",
-    "thinkingXhigh": "#ff0000",
-    "thinkingMax": "#ff0088",
-    "bashMode": "#ffaa00"
-  }
+	"$schema": "https://raw.githubusercontent.com/earendil-works/pi/main/packages/coding-agent/src/modes/interactive/theme/theme-schema.json",
+	"name": "my-theme",
+	"vars": {
+		"primary": "#00aaff",
+		"secondary": 242
+	},
+	"colors": {
+		"accent": "primary",
+		"border": "primary",
+		"borderAccent": "#00ffff",
+		"borderMuted": "secondary",
+		"success": "#00ff00",
+		"error": "#ff0000",
+		"warning": "#ffff00",
+		"muted": "secondary",
+		"dim": 240,
+		"text": "",
+		"thinkingText": "secondary",
+		"selectedBg": "#2d2d30",
+		"scrollbarThumb": "#555566",
+		"searchMatchBg": "#2d2d30",
+		"searchMatchText": "",
+		"userMessageBg": "#2d2d30",
+		"userMessageText": "",
+		"customMessageBg": "#2d2d30",
+		"customMessageText": "",
+		"customMessageLabel": "primary",
+		"toolPendingBg": "#1e1e2e",
+		"toolSuccessBg": "#1e2e1e",
+		"toolErrorBg": "#2e1e1e",
+		"toolTitle": "primary",
+		"toolOutput": "",
+		"mdHeading": "#ffaa00",
+		"mdLink": "primary",
+		"mdLinkUrl": "secondary",
+		"mdCode": "#00ffff",
+		"mdCodeBlock": "",
+		"mdCodeBlockBorder": "secondary",
+		"mdQuote": "secondary",
+		"mdQuoteBorder": "secondary",
+		"mdHr": "secondary",
+		"mdListBullet": "#00ffff",
+		"toolDiffAdded": "#00ff00",
+		"toolDiffRemoved": "#ff0000",
+		"toolDiffContext": "secondary",
+		"syntaxComment": "secondary",
+		"syntaxKeyword": "primary",
+		"syntaxFunction": "#00aaff",
+		"syntaxVariable": "#ffaa00",
+		"syntaxString": "#00ff00",
+		"syntaxNumber": "#ff00ff",
+		"syntaxType": "#00aaff",
+		"syntaxOperator": "primary",
+		"syntaxPunctuation": "secondary",
+		"thinkingOff": "secondary",
+		"thinkingMinimal": "primary",
+		"thinkingLow": "#00aaff",
+		"thinkingMedium": "#00ffff",
+		"thinkingHigh": "#ff00ff",
+		"thinkingXhigh": "#ff0000",
+		"thinkingMax": "#ff0088",
+		"bashMode": "#ffaa00"
+	}
 }
 ```
 
@@ -170,94 +170,94 @@ Every theme must define all 51 required color tokens. The optional tokens preser
 
 ### Core UI (11 colors)
 
-| Token | Purpose |
-|-------|---------|
-| `accent` | Primary accent (logo, selected items, cursor) |
-| `border` | Normal borders |
-| `borderAccent` | Highlighted borders |
-| `borderMuted` | Subtle borders (editor) |
-| `success` | Success states |
-| `error` | Error states |
-| `warning` | Warning states |
-| `muted` | Secondary text |
-| `dim` | Tertiary text |
-| `text` | Default text (usually `""`) |
-| `thinkingText` | Thinking block text |
+| Token          | Purpose                                       |
+| -------------- | --------------------------------------------- |
+| `accent`       | Primary accent (logo, selected items, cursor) |
+| `border`       | Normal borders                                |
+| `borderAccent` | Highlighted borders                           |
+| `borderMuted`  | Subtle borders (editor)                       |
+| `success`      | Success states                                |
+| `error`        | Error states                                  |
+| `warning`      | Warning states                                |
+| `muted`        | Secondary text                                |
+| `dim`          | Tertiary text                                 |
+| `text`         | Default text (usually `""`)                   |
+| `thinkingText` | Thinking block text                           |
 
 ### Backgrounds & Content (11 required, 3 optional)
 
-| Token | Purpose |
-|-------|---------|
-| `selectedBg` | Selected line background |
-| `scrollbarThumb` | Fullscreen scrollbar thumb background; optional, falls back to `selectedBg` |
-| `searchMatchBg` | Transcript search match background and current-match text; optional, falls back to `selectedBg` |
-| `searchMatchText` | Transcript search match text and current-match background; optional, falls back to `text` |
-| `userMessageBg` | User message background |
-| `userMessageText` | User message text |
-| `customMessageBg` | Extension message background |
-| `customMessageText` | Extension message text |
-| `customMessageLabel` | Extension message label |
-| `toolPendingBg` | Tool box (pending) |
-| `toolSuccessBg` | Tool box (success) |
-| `toolErrorBg` | Tool box (error) |
-| `toolTitle` | Tool title |
-| `toolOutput` | Tool output text |
+| Token                | Purpose                                                                                         |
+| -------------------- | ----------------------------------------------------------------------------------------------- |
+| `selectedBg`         | Selected line background                                                                        |
+| `scrollbarThumb`     | Fullscreen scrollbar thumb background; optional, falls back to `selectedBg`                     |
+| `searchMatchBg`      | Transcript search match background and current-match text; optional, falls back to `selectedBg` |
+| `searchMatchText`    | Transcript search match text and current-match background; optional, falls back to `text`       |
+| `userMessageBg`      | User message background                                                                         |
+| `userMessageText`    | User message text                                                                               |
+| `customMessageBg`    | Extension message background                                                                    |
+| `customMessageText`  | Extension message text                                                                          |
+| `customMessageLabel` | Extension message label                                                                         |
+| `toolPendingBg`      | Tool box (pending)                                                                              |
+| `toolSuccessBg`      | Tool box (success)                                                                              |
+| `toolErrorBg`        | Tool box (error)                                                                                |
+| `toolTitle`          | Tool title                                                                                      |
+| `toolOutput`         | Tool output text                                                                                |
 
 ### Markdown (10 colors)
 
-| Token | Purpose |
-|-------|---------|
-| `mdHeading` | Headings |
-| `mdLink` | Link text |
-| `mdLinkUrl` | Link URL |
-| `mdCode` | Inline code |
-| `mdCodeBlock` | Code block content |
-| `mdCodeBlockBorder` | Code block fences |
-| `mdQuote` | Blockquote text |
-| `mdQuoteBorder` | Blockquote border |
-| `mdHr` | Horizontal rule |
-| `mdListBullet` | List bullets |
+| Token               | Purpose            |
+| ------------------- | ------------------ |
+| `mdHeading`         | Headings           |
+| `mdLink`            | Link text          |
+| `mdLinkUrl`         | Link URL           |
+| `mdCode`            | Inline code        |
+| `mdCodeBlock`       | Code block content |
+| `mdCodeBlockBorder` | Code block fences  |
+| `mdQuote`           | Blockquote text    |
+| `mdQuoteBorder`     | Blockquote border  |
+| `mdHr`              | Horizontal rule    |
+| `mdListBullet`      | List bullets       |
 
 ### Tool Diffs (3 colors)
 
-| Token | Purpose |
-|-------|---------|
-| `toolDiffAdded` | Added lines |
+| Token             | Purpose       |
+| ----------------- | ------------- |
+| `toolDiffAdded`   | Added lines   |
 | `toolDiffRemoved` | Removed lines |
 | `toolDiffContext` | Context lines |
 
 ### Syntax Highlighting (9 colors)
 
-| Token | Purpose |
-|-------|---------|
-| `syntaxComment` | Comments |
-| `syntaxKeyword` | Keywords |
-| `syntaxFunction` | Function names |
-| `syntaxVariable` | Variables |
-| `syntaxString` | Strings |
-| `syntaxNumber` | Numbers |
-| `syntaxType` | Types |
-| `syntaxOperator` | Operators |
-| `syntaxPunctuation` | Punctuation |
+| Token               | Purpose        |
+| ------------------- | -------------- |
+| `syntaxComment`     | Comments       |
+| `syntaxKeyword`     | Keywords       |
+| `syntaxFunction`    | Function names |
+| `syntaxVariable`    | Variables      |
+| `syntaxString`      | Strings        |
+| `syntaxNumber`      | Numbers        |
+| `syntaxType`        | Types          |
+| `syntaxOperator`    | Operators      |
+| `syntaxPunctuation` | Punctuation    |
 
 ### Thinking Level Borders (6 required, 1 optional)
 
 Editor border colors indicating thinking level (visual hierarchy from subtle to prominent):
 
-| Token | Purpose |
-|-------|---------|
-| `thinkingOff` | Thinking off |
-| `thinkingMinimal` | Minimal thinking |
-| `thinkingLow` | Low thinking |
-| `thinkingMedium` | Medium thinking |
-| `thinkingHigh` | High thinking |
-| `thinkingXhigh` | Extra high thinking |
-| `thinkingMax` | Maximum thinking; optional, falls back to `thinkingXhigh` |
+| Token             | Purpose                                                   |
+| ----------------- | --------------------------------------------------------- |
+| `thinkingOff`     | Thinking off                                              |
+| `thinkingMinimal` | Minimal thinking                                          |
+| `thinkingLow`     | Low thinking                                              |
+| `thinkingMedium`  | Medium thinking                                           |
+| `thinkingHigh`    | High thinking                                             |
+| `thinkingXhigh`   | Extra high thinking                                       |
+| `thinkingMax`     | Maximum thinking; optional, falls back to `thinkingXhigh` |
 
 ### Bash Mode (1 color)
 
-| Token | Purpose |
-|-------|---------|
+| Token      | Purpose                                 |
+| ---------- | --------------------------------------- |
 | `bashMode` | Editor border in bash mode (`!` prefix) |
 
 ### HTML Export (optional)
@@ -266,11 +266,11 @@ The `export` section controls colors for `/export` HTML output. If omitted, colo
 
 ```json
 {
-  "export": {
-    "pageBg": "#18181e",
-    "cardBg": "#1e1e24",
-    "infoBg": "#3c3728"
-  }
+	"export": {
+		"pageBg": "#18181e",
+		"cardBg": "#1e1e24",
+		"infoBg": "#3c3728"
+	}
 }
 ```
 
@@ -278,12 +278,12 @@ The `export` section controls colors for `/export` HTML output. If omitted, colo
 
 Four formats are supported:
 
-| Format | Example | Description |
-|--------|---------|-------------|
-| Hex | `"#ff0000"` | 6-digit hex RGB |
-| 256-color | `39` | xterm 256-color palette index (0-255) |
-| Variable | `"primary"` | Reference to a `vars` entry |
-| Default | `""` | Terminal's default color |
+| Format    | Example     | Description                           |
+| --------- | ----------- | ------------------------------------- |
+| Hex       | `"#ff0000"` | 6-digit hex RGB                       |
+| 256-color | `39`        | xterm 256-color palette index (0-255) |
+| Variable  | `"primary"` | Reference to a `vars` entry           |
+| Default   | `""`        | Terminal's default color              |
 
 ### 256-Color Palette
 
@@ -316,5 +316,6 @@ echo $COLORTERM  # Should output "truecolor" or "24bit"
 ## Examples
 
 See the built-in themes:
+
 - [dark.json](../src/modes/interactive/theme/dark.json)
 - [light.json](../src/modes/interactive/theme/light.json)

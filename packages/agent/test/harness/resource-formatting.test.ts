@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { formatPromptTemplateInvocation } from "../../src/harness/prompt-templates.ts";
 import { formatSkillInvocation } from "../../src/harness/skills.ts";
 

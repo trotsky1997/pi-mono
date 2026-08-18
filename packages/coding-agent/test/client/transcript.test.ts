@@ -1,5 +1,5 @@
 import type { SessionSnapshot } from "@earendil-works/pi-protocol";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import {
 	applyTranscriptProgress,
 	applyTranscriptSnapshot,
@@ -45,8 +45,12 @@ describe("remote transcript projection", () => {
 			delta: " response",
 		});
 
-		expect(state.snapshot.transcript[0]).toMatchObject({ content: [{ type: "text", text: "saved" }] });
-		expect(selectTranscript(state)[0]).toMatchObject({ content: [{ type: "text", text: "saved response" }] });
+		expect(state.snapshot.transcript[0]).toMatchObject({
+			content: [{ type: "text", text: "saved" }],
+		});
+		expect(selectTranscript(state)[0]).toMatchObject({
+			content: [{ type: "text", text: "saved response" }],
+		});
 	});
 
 	test("applies streamed tool-call argument deltas", () => {

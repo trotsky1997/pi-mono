@@ -1,5 +1,5 @@
 import { arch, platform, release } from "node:os";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { stream as streamAnthropic } from "../src/api/anthropic-messages.ts";
 import { ANTHROPIC_AUTH_TOKEN_ENV, ANTHROPIC_OAUTH_TOKEN_ENV } from "../src/env-api-keys.ts";
 import { createModels } from "../src/models.ts";
@@ -187,7 +187,9 @@ describe("Anthropic auth token env", () => {
 		models.setProvider(anthropicProvider());
 
 		await models
-			.streamSimple(anthropicModel, context, { headers: { Authorization: "Bearer explicit-token" } })
+			.streamSimple(anthropicModel, context, {
+				headers: { Authorization: "Bearer explicit-token" },
+			})
 			.result();
 
 		const headers = mockState.constructorOpts?.defaultHeaders as Record<string, string>;

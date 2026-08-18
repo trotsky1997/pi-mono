@@ -10,7 +10,7 @@ import {
 	type Models,
 	type Usage,
 } from "@earendil-works/pi-ai";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 import {
 	type CompactionPreparation,
 	type CompactionSettings,
@@ -541,7 +541,10 @@ describe("harness compaction", () => {
 		const { faux: abortedFaux, model: abortedModel } = createFauxModel(false);
 		abortedFaux.setResponses([fauxAssistantMessage("", { stopReason: "aborted", errorMessage: "stopped" })]);
 		const abortedResult = await generateSummary(messages, models, abortedModel, 2000);
-		expect(abortedResult).toMatchObject({ ok: false, error: { code: "aborted", message: "stopped" } });
+		expect(abortedResult).toMatchObject({
+			ok: false,
+			error: { code: "aborted", message: "stopped" },
+		});
 	});
 
 	it("clamps compaction summary maxTokens to the model output cap", async () => {
@@ -660,7 +663,10 @@ describe("harness compaction", () => {
 
 		expect(await compact(preparation, models, model)).toMatchObject({
 			ok: false,
-			error: { code: "summarization_failed", message: "Turn prefix summarization failed: prefix failed" },
+			error: {
+				code: "summarization_failed",
+				message: "Turn prefix summarization failed: prefix failed",
+			},
 		});
 
 		const { faux: abortedFaux, model: abortedModel } = createFauxModel(false);

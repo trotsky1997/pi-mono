@@ -2,6 +2,7 @@
 description: Update a GitHub security advisory for publication
 argument-hint: "<advisory-url-or-draft-path>"
 ---
+
 Update a GitHub security advisory for publication: $ARGUMENTS
 
 Use `gh` for all GitHub operations. Do not publish the advisory, change its state, or request a CVE unless the user explicitly agrees or the draft markdown explicitly says `request_cve: true`.
@@ -65,13 +66,13 @@ severity: <proposed/confirmed low|medium|high|critical>
 cvss_vector: <proposed/confirmed CVSS:3.1/...>
 cvss_score: <proposed/confirmed number>
 cwe_ids:
-  - CWE-...
+   - CWE-...
 vulnerabilities:
-  - package:
-      ecosystem: npm
-      name: <package-name>
-    vulnerable_version_range: <range>
-    patched_versions: <range-or-version>
+   - package:
+        ecosystem: npm
+        name: <package-name>
+     vulnerable_version_range: <range>
+     patched_versions: <range-or-version>
 request_cve: false
 ---
 

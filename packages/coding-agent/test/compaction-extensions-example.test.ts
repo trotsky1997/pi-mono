@@ -2,7 +2,7 @@
  * Verify the documentation example from extensions.md compiles and works.
  */
 
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import type { ExtensionAPI, SessionBeforeCompactEvent, SessionCompactEvent } from "../src/core/extensions/index.ts";
 
 vi.mock("@earendil-works/pi-coding-agent", () => ({
@@ -96,7 +96,11 @@ describe("Documentation example", () => {
 			{
 				preparation: {
 					messagesToSummarize: [
-						{ role: "user", content: [{ type: "text", text: "please remember this" }], timestamp: Date.now() },
+						{
+							role: "user",
+							content: [{ type: "text", text: "please remember this" }],
+							timestamp: Date.now(),
+						},
 					],
 					turnPrefixMessages: [],
 					tokensBefore: 42,

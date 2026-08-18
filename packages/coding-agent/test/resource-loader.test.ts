@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { AuthStorage } from "../src/core/auth-storage.ts";
 import { ExtensionRunner } from "../src/core/extensions/runner.ts";
 import { DefaultResourceLoader, loadProjectContextFiles } from "../src/core/resource-loader.ts";
@@ -499,7 +499,11 @@ Project skill content`,
 		});
 
 		it("does not expose literal system prompt text as a source", async () => {
-			const loader = new DefaultResourceLoader({ cwd, agentDir, systemPrompt: "Literal system prompt." });
+			const loader = new DefaultResourceLoader({
+				cwd,
+				agentDir,
+				systemPrompt: "Literal system prompt.",
+			});
 			await loader.reload();
 
 			expect(loader.getSystemPrompt()).toBe("Literal system prompt.");
@@ -531,7 +535,11 @@ Project skill content`,
 		});
 
 		it("does not expose literal append system prompt text as a source", async () => {
-			const loader = new DefaultResourceLoader({ cwd, agentDir, appendSystemPrompt: ["Literal append prompt."] });
+			const loader = new DefaultResourceLoader({
+				cwd,
+				agentDir,
+				appendSystemPrompt: ["Literal append prompt."],
+			});
 			await loader.reload();
 
 			expect(loader.getAppendSystemPrompt()).toEqual(["Literal append prompt."]);

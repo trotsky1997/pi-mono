@@ -1,5 +1,5 @@
 import { type RgbColor, resetCapabilitiesCache, setCapabilities } from "@earendil-works/pi-tui";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import {
 	detectTerminalBackgroundFromEnv,
 	detectTerminalBackgroundTheme,

@@ -12,6 +12,6 @@ For most users, [Git for Windows](https://git-scm.com/download/win) is sufficien
 
 ```json
 {
-  "shellPath": "C:\\cygwin64\\bin\\bash.exe"
+	"shellPath": "C:\\cygwin64\\bin\\bash.exe"
 }
 ```

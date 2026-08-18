@@ -2,7 +2,7 @@ import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { createHarness, getAssistantTexts, getMessageText, getUserTexts, type Harness } from "./harness.ts";
 
 async function createWaitingHarness(
@@ -313,7 +313,12 @@ describe("AgentSession queue characterization", () => {
 
 		await waitForToolStart;
 		await harness.session.sendCustomMessage(
-			{ customType: "queue-test", content: "follow-up custom", display: true, details: { value: 1 } },
+			{
+				customType: "queue-test",
+				content: "follow-up custom",
+				display: true,
+				details: { value: 1 },
+			},
 			{ deliverAs: "followUp" },
 		);
 		releaseToolExecution();

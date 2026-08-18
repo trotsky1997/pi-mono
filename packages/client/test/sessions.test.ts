@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { PiSessionDetachedError, PiSessionOwnershipError } from "../src/index.ts";
 import { connectClient, MemoryByteServer, sessionSnapshot } from "./support.ts";
 

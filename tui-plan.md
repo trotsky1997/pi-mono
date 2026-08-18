@@ -21,7 +21,7 @@ This document is an implementation handoff. It records the decisions made during
 7. Rely on existing leaf render caches, especially `Markdown`, `Text`, `Image`, and `Box`. Do not introduce a second framework-level render cache initially.
 8. `Editor` does not currently cache its rendered lines, but it is small and active; this is not expected to be the dominant cost.
 9. Keep `interactive-mode.ts` changes declarative and minimal. Layout, clipping, scrolling, hit testing, and event routing belong in `packages/tui`.
-10. Mouse wheel support is an enhancement. Configurable keyboard scrolling must always remain available.
+10.   Mouse wheel support is an enhancement. Configurable keyboard scrolling must always remain available.
 
 ## Why main-screen and alternate-screen layouts differ
 
@@ -237,10 +237,10 @@ Behavior:
 - In constrained layout, the child is measured/rendered at unbounded height and clipped to the allocated viewport.
 - In public unbounded `render(width)`, render the complete child. This is needed for final-document output and debugging, not to emulate viewport behavior in main-screen mode.
 - `follow: "end"` behaves like current `TuiAltScreen.stickToBottom`:
-  - start in follow mode
-  - content growth keeps the view at the end
-  - scrolling away from the end disables follow mode
-  - reaching or explicitly scrolling to the end enables follow mode
+   - start in follow mode
+   - content growth keeps the view at the end
+   - scrolling away from the end disables follow mode
+   - reaching or explicitly scrolling to the end enables follow mode
 - Scrolling must request a render.
 - Preserve `scrollTop` when viewport height changes, unless following the end.
 
@@ -976,11 +976,11 @@ After implementation changes:
 7. Integrate explicit and implicit layout roots into `TuiAltScreen`.
 8. Move current global alt scrolling behavior behind the implicit primary `ScrollView` compatibility path.
 9. Preserve selection, hyperlinks, cursor, overlays, and image handling one subsystem at a time, running existing tests after each step.
-10. Add coding-agent grouping containers and the two small composition branches.
-11. Refactor custom footer replacement to use `footerContainer`.
-12. Add integration tests, docs, and changelog entries.
-13. Run focused tests and `npm run check`.
-14. Perform tmux/manual smoke tests in both modes.
+10.   Add coding-agent grouping containers and the two small composition branches.
+11.   Refactor custom footer replacement to use `footerContainer`.
+12.   Add integration tests, docs, and changelog entries.
+13.   Run focused tests and `npm run check`.
+14.   Perform tmux/manual smoke tests in both modes.
 
 ## Acceptance criteria
 

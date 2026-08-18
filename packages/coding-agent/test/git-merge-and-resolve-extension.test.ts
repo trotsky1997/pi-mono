@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import mergeAndResolve from "../examples/extensions/git-merge-and-resolve.ts";
 import type { ExecResult, ExtensionAPI, ExtensionContext } from "../src/core/extensions/index.ts";
 
@@ -15,7 +15,10 @@ function withUpstream(results: Map<string, ExecResult>): Map<string, ExecResult>
 	results.set("git rev-parse --git-dir", ok);
 	results.set("git rev-parse MERGE_HEAD", fail);
 	results.set("git status --porcelain", ok);
-	results.set("git rev-parse --abbrev-ref --symbolic-full-name @{u}", { ...ok, stdout: "origin/main\n" });
+	results.set("git rev-parse --abbrev-ref --symbolic-full-name @{u}", {
+		...ok,
+		stdout: "origin/main\n",
+	});
 	results.set("git fetch origin", ok);
 	return results;
 }

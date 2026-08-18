@@ -13,22 +13,22 @@ import type { PiServerService } from "@earendil-works/pi-server";
 import { createUnixServer } from "@earendil-works/pi-server/unix";
 
 const service: PiServerService = {
-  async listSessions() {
-    return storage.listSessions();
-  },
-  async listModels() {
-    return modelRegistry.listModels();
-  },
-  async createSession(options) {
-    return storage.createAndOpen(options);
-  },
-  async openSession(sessionId) {
-    return storage.open(sessionId);
-  },
+	async listSessions() {
+		return storage.listSessions();
+	},
+	async listModels() {
+		return modelRegistry.listModels();
+	},
+	async createSession(options) {
+		return storage.createAndOpen(options);
+	},
+	async openSession(sessionId) {
+		return storage.open(sessionId);
+	},
 };
 
 const server = createUnixServer(service, {
-  path: "/tmp/pi/server.sock",
+	path: "/tmp/pi/server.sock",
 });
 await server.start();
 ```

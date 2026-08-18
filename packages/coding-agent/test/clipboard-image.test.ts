@@ -1,6 +1,6 @@
 import type { SpawnSyncReturns } from "child_process";
 import { writeFileSync } from "fs";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => {
 	return {
@@ -102,7 +102,10 @@ describe("readClipboardImage", () => {
 		});
 
 		const { readClipboardImage } = await import("../src/utils/clipboard-image.ts");
-		const result = await readClipboardImage({ platform: "linux", env: { XDG_SESSION_TYPE: "wayland" } });
+		const result = await readClipboardImage({
+			platform: "linux",
+			env: { XDG_SESSION_TYPE: "wayland" },
+		});
 		expect(result).not.toBeNull();
 		expect(result?.mimeType).toBe("image/png");
 		expect(Array.from(result?.bytes ?? [])).toEqual([9, 8]);
@@ -139,7 +142,10 @@ describe("readClipboardImage", () => {
 		});
 
 		const { readClipboardImage } = await import("../src/utils/clipboard-image.ts");
-		const result = await readClipboardImage({ platform: "linux", env: { WSL_DISTRO_NAME: "Ubuntu" } });
+		const result = await readClipboardImage({
+			platform: "linux",
+			env: { WSL_DISTRO_NAME: "Ubuntu" },
+		});
 		expect(result).not.toBeNull();
 		expect(result?.mimeType).toBe("image/png");
 		expect(Array.from(result?.bytes ?? [])).toEqual([4, 5, 6]);

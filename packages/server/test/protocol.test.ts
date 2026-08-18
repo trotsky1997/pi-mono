@@ -1,6 +1,6 @@
 import type { Api, AssistantMessage, Model, ToolCall, ToolResultMessage, UserMessage } from "@earendil-works/pi-ai";
 import { encodeServerMessage, PROTOCOL_VERSION } from "@earendil-works/pi-protocol";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import {
 	sanitizeProtocolDetails,
 	toProtocolAssistantMessage,
@@ -252,7 +252,11 @@ describe("pi-ai protocol bridge", () => {
 			{ ...message, errorMessage: "failed" },
 			{ id: "message-error" },
 		);
-		expect(resultWithMessage).toMatchObject({ status: "error", stopReason: "error", errorMessage: "failed" });
+		expect(resultWithMessage).toMatchObject({
+			status: "error",
+			stopReason: "error",
+			errorMessage: "failed",
+		});
 		assertValidServerPayload(resultWithMessage);
 	});
 

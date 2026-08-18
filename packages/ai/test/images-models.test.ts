@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { AuthContext } from "../src/auth/types.ts";
 import { createImagesModels, createImagesProvider, type ImagesProvider } from "../src/images-models.ts";
 import { builtinImagesModels } from "../src/providers/all.ts";
@@ -196,7 +196,9 @@ describe("ImagesModels", () => {
 	});
 
 	it("builtinImagesModels registers the openrouter provider with its catalog", async () => {
-		const models = builtinImagesModels({ authContext: fakeAuthContext({ OPENROUTER_API_KEY: "or-key" }) });
+		const models = builtinImagesModels({
+			authContext: fakeAuthContext({ OPENROUTER_API_KEY: "or-key" }),
+		});
 		const providers = models.getProviders();
 		expect(providers.map((p) => p.id)).toEqual(["openrouter"]);
 

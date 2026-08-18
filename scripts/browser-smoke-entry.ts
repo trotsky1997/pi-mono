@@ -32,7 +32,12 @@ const repo = new InMemorySessionRepo();
 const result = getOrThrow(ok({ value: 1 }));
 const customMessage = createCustomMessage("note", "hello", true, undefined, "2026-01-01T00:00:00.000Z");
 const llmMessages = convertToLlm([customMessage]);
-const skill = { name: "browser-safe", description: "Smoke test", content: "Use browser APIs.", filePath: "/skills/browser-safe/SKILL.md" };
+const skill = {
+	name: "browser-safe",
+	description: "Smoke test",
+	content: "Use browser APIs.",
+	filePath: "/skills/browser-safe/SKILL.md",
+};
 
 console.log(
 	model.id,

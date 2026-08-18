@@ -8,7 +8,7 @@ import {
 	PROTOCOL_VERSION,
 	type ServerSnapshot,
 } from "@earendil-works/pi-protocol";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { PiClient } from "../src/index.ts";
 import { createUnixTransportFactory } from "../src/unix.ts";
 
@@ -135,7 +135,10 @@ describe.runIf(process.platform !== "win32")("Unix-domain sockets", () => {
 		const closed = new Promise<void>((resolve) => {
 			resolveClosed = resolve;
 		});
-		const transport = await createUnixTransportFactory({ path: socketPath, maxPendingBytes: expectedLength })({
+		const transport = await createUnixTransportFactory({
+			path: socketPath,
+			maxPendingBytes: expectedLength,
+		})({
 			onData: (chunk) => inbound.push(...chunk),
 			onClose: () => {
 				closeCount += 1;
@@ -196,7 +199,9 @@ describe.runIf(process.platform !== "win32")("Unix-domain sockets", () => {
 
 		try {
 			await client.connect();
-			await expect(client.listSessions()).rejects.toMatchObject({ name: "ProtocolValidationError" });
+			await expect(client.listSessions()).rejects.toMatchObject({
+				name: "ProtocolValidationError",
+			});
 			expect(client.connectionState).toBe("disconnected");
 		} finally {
 			client.disconnect();

@@ -4,7 +4,7 @@ import { access, chmod, realpath, symlink } from "node:fs/promises";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { NodeExecutionEnv } from "../../src/harness/env/nodejs.ts";
 import { FileError, getOrThrow } from "../../src/harness/types.ts";
 import { executeShellWithCapture } from "../../src/harness/utils/shell-output.ts";
@@ -438,7 +438,10 @@ describe("NodeExecutionEnv", () => {
 
 		expect(result).toMatchObject({
 			ok: false,
-			error: { code: "spawn_error", message: expect.stringContaining("Working directory does not exist") },
+			error: {
+				code: "spawn_error",
+				message: expect.stringContaining("Working directory does not exist"),
+			},
 		});
 	});
 
@@ -471,7 +474,10 @@ describe("NodeExecutionEnv", () => {
 
 	it("returns shell unavailable and spawn errors", async () => {
 		const root = createTempDir();
-		const missingShellEnv = new NodeExecutionEnv({ cwd: root, shellPath: join(root, "missing-shell") });
+		const missingShellEnv = new NodeExecutionEnv({
+			cwd: root,
+			shellPath: join(root, "missing-shell"),
+		});
 		const missingShell = await missingShellEnv.exec("printf ok");
 		expect(missingShell.ok).toBe(false);
 		if (!missingShell.ok) expect(missingShell.error).toMatchObject({ code: "shell_unavailable" });

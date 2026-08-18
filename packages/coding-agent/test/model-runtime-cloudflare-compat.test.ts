@@ -1,5 +1,5 @@
 import { complete, resetApiProviders } from "@earendil-works/pi-ai/compat";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { AuthStorage } from "../src/core/auth-storage.ts";
 import { ModelRegistry } from "../src/core/model-registry.ts";
 import { ModelRuntime } from "../src/core/model-runtime.ts";
@@ -42,7 +42,10 @@ vi.mock("openai", () => {
 	return { default: FakeOpenAI };
 });
 
-async function createCloudflareRuntime(): Promise<{ modelRuntime: ModelRuntime; modelRegistry: ModelRegistry }> {
+async function createCloudflareRuntime(): Promise<{
+	modelRuntime: ModelRuntime;
+	modelRegistry: ModelRegistry;
+}> {
 	const authStorage = AuthStorage.inMemory();
 	await authStorage.modify("cloudflare-ai-gateway", async () => ({
 		type: "api_key",

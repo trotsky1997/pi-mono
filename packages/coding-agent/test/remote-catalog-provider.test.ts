@@ -7,7 +7,7 @@ import {
 	type Provider,
 	type RefreshModelsContext,
 } from "@earendil-works/pi-ai";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { VERSION } from "../src/config.ts";
 import { withRemoteCatalog } from "../src/core/remote-catalog-provider.ts";
 
@@ -236,6 +236,9 @@ describe("remote catalog provider", () => {
 
 		await expect(refreshProvider(provider, store)).resolves.toBeUndefined();
 		expect(provider.getModels().map((entry) => entry.id)).toEqual(["static"]);
-		expect(await store.read(provider.id)).toMatchObject({ models: [], checkedAt: expect.any(Number) });
+		expect(await store.read(provider.id)).toMatchObject({
+			models: [],
+			checkedAt: expect.any(Number),
+		});
 	});
 });

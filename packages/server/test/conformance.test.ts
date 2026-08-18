@@ -2,7 +2,7 @@ import { lstat, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { encodeClientMessage, encodeFrame, PROTOCOL_VERSION } from "@earendil-works/pi-protocol";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test } from "vite-plus/test";
 import { InternalServerError, NotImplementedError, type PiServer, PiServerError } from "../src/index.ts";
 import { connectUnixTestClient, Deferred, type ProtocolTestClient, TestServerService } from "../src/testing/index.ts";
 import { createUnixServer, type UnixServerOptions } from "../src/transports/unix/index.ts";
@@ -62,15 +62,25 @@ describe("Unix transport conformance", () => {
 
 		const requestFirst = await connect(server);
 		const firstError = requestFirst.next((message) => message.type === "hello_error");
-		await requestFirst.sendMessage({ type: "request", id: "too-early", request: { command: "list" } });
-		expect(await firstError).toMatchObject({ type: "hello_error", error: { code: "invalid_request" } });
+		await requestFirst.sendMessage({
+			type: "request",
+			id: "too-early",
+			request: { command: "list" },
+		});
+		expect(await firstError).toMatchObject({
+			type: "hello_error",
+			error: { code: "invalid_request" },
+		});
 		await requestFirst.waitForClose();
 
 		const duplicate = await connect(server);
 		expect(await duplicate.hello()).toMatchObject({ type: "hello" });
 		const duplicateError = duplicate.next((message) => message.type === "hello_error");
 		await duplicate.sendMessage({ type: "hello", version: PROTOCOL_VERSION });
-		expect(await duplicateError).toMatchObject({ type: "hello_error", error: { code: "invalid_request" } });
+		expect(await duplicateError).toMatchObject({
+			type: "hello_error",
+			error: { code: "invalid_request" },
+		});
 		await duplicate.waitForClose();
 	});
 
@@ -79,7 +89,10 @@ describe("Unix transport conformance", () => {
 		const client = await connect(server);
 		await client.waitForClose();
 		expect(client.messages).toContainEqual(
-			expect.objectContaining({ type: "hello_error", error: expect.objectContaining({ code: "invalid_request" }) }),
+			expect.objectContaining({
+				type: "hello_error",
+				error: expect.objectContaining({ code: "invalid_request" }),
+			}),
 		);
 	});
 
@@ -93,7 +106,10 @@ describe("Unix transport conformance", () => {
 		await client.waitForClose();
 		delay.release.resolve(undefined);
 		expect(client.messages).toContainEqual(
-			expect.objectContaining({ type: "hello_error", error: expect.objectContaining({ code: "invalid_request" }) }),
+			expect.objectContaining({
+				type: "hello_error",
+				error: expect.objectContaining({ code: "invalid_request" }),
+			}),
 		);
 	});
 
@@ -306,7 +322,9 @@ describe("Unix transport conformance", () => {
 			}
 		}
 		const errors: Error[] = [];
-		const { server } = await startServer(new WrappedFailureService(), { onError: (error) => errors.push(error) });
+		const { server } = await startServer(new WrappedFailureService(), {
+			onError: (error) => errors.push(error),
+		});
 		const client = await connect(server);
 		await client.hello();
 		const response = await client.request({ command: "list" });
@@ -366,7 +384,11 @@ test("Unix socket decodes multiple framed requests from one raw chunk", async ()
 	const client = await connect(server);
 	await client.hello();
 	const first = encodeClientMessage({ type: "request", id: "first", request: { command: "list" } });
-	const second = encodeClientMessage({ type: "request", id: "second", request: { command: "list" } });
+	const second = encodeClientMessage({
+		type: "request",
+		id: "second",
+		request: { command: "list" },
+	});
 	const combined = new Uint8Array(first.byteLength + second.byteLength);
 	combined.set(first);
 	combined.set(second, first.byteLength);

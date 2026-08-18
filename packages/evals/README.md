@@ -115,14 +115,11 @@ const TargetTaskJudge = createJudge<string, string>("TargetTaskJudge", ({ output
 	score: output === "expected result" ? 1 : 0,
 }));
 
-const harnessTable = evalHarnessTable(
-	"target skill effectiveness",
-	{
-		baseline: withoutTargetSkillHarness,
-		candidate: withTargetSkillHarness,
-		repetitions: 6,
-	},
-);
+const harnessTable = evalHarnessTable("target skill effectiveness", {
+	baseline: withoutTargetSkillHarness,
+	candidate: withTargetSkillHarness,
+	repetitions: 6,
+});
 
 describe.for(harnessTable)("$name repetition $repetition", ({ harness }) => {
 	describeEval("target skill effectiveness", { harness, judges: [TargetTaskJudge], judgeThreshold: null }, (it) => {

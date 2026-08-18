@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { collectRequests, connectClient, MemoryServer, openRemoteSession, sessionSnapshot } from "./support.ts";
 
 describe("RemoteSession operations", () => {
@@ -84,14 +84,21 @@ describe("RemoteSession operations", () => {
 
 		const prompting = remoteSession.submit("  first prompt  ");
 		const request = requests.at(-1);
-		expect(request?.request).toEqual({ command: "prompt", sessionId: "session-1", text: "first prompt" });
+		expect(request?.request).toEqual({
+			command: "prompt",
+			sessionId: "session-1",
+			text: "first prompt",
+		});
 		expect(remoteSession.operation).toBe("submit");
 		if (!request) throw new Error("Missing prompt request");
 		server.send({
 			type: "response",
 			id: request.id,
 			ok: true,
-			result: { command: "prompt", session: sessionSnapshot("session-1", { revision: 2, phase: "turn" }) },
+			result: {
+				command: "prompt",
+				session: sessionSnapshot("session-1", { revision: 2, phase: "turn" }),
+			},
 		});
 		await prompting;
 
@@ -116,7 +123,10 @@ describe("RemoteSession operations", () => {
 			type: "response",
 			id: request.id,
 			ok: true,
-			result: { command: "steer", session: sessionSnapshot("session-1", { revision: 2, phase: "turn" }) },
+			result: {
+				command: "steer",
+				session: sessionSnapshot("session-1", { revision: 2, phase: "turn" }),
+			},
 		});
 		await steering;
 	});
@@ -131,7 +141,10 @@ describe("RemoteSession operations", () => {
 		if (!promptRequest) throw new Error("Missing prompt request");
 		server.send({
 			type: "event",
-			event: { type: "session_snapshot", snapshot: sessionSnapshot("session-1", { revision: 2, phase: "turn" }) },
+			event: {
+				type: "session_snapshot",
+				snapshot: sessionSnapshot("session-1", { revision: 2, phase: "turn" }),
+			},
 		});
 
 		const aborting = remoteSession.abort();
@@ -143,7 +156,10 @@ describe("RemoteSession operations", () => {
 			type: "response",
 			id: promptRequest.id,
 			ok: true,
-			result: { command: "prompt", session: sessionSnapshot("session-1", { revision: 3, phase: "turn" }) },
+			result: {
+				command: "prompt",
+				session: sessionSnapshot("session-1", { revision: 3, phase: "turn" }),
+			},
 		});
 		await prompting;
 		expect(remoteSession.operation).toBe("abort");
@@ -171,7 +187,10 @@ describe("RemoteSession operations", () => {
 			type: "response",
 			id: request.id,
 			ok: true,
-			result: { command: "prompt", session: sessionSnapshot("session-1", { revision: 2, phase: "turn" }) },
+			result: {
+				command: "prompt",
+				session: sessionSnapshot("session-1", { revision: 2, phase: "turn" }),
+			},
 		});
 		await prompting;
 	});

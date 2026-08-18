@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import type { ByteConnectionAcceptor } from "../src/connection.ts";
 import type { PiServerListener } from "../src/listener.ts";
 import { createTestServer } from "../src/testing/index.ts";

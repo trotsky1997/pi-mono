@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { NodeExecutionEnv } from "../../../src/harness/env/nodejs.ts";
 import { type JsonlSessionMetadata, JsonlSessionRepo, type SessionRepo } from "../../../src/harness/session/index.ts";
 import {
@@ -326,15 +326,27 @@ describe("JSONL v4 persistence", () => {
 		const root = createTempDir();
 		const repository = createRepository(root);
 		const source = await repository.create({ id: "source", cwd: root });
-		await source.appendMessage({ role: "user", content: [{ type: "text", text: "one" }], timestamp: 1 });
-		await source.appendMessage({ role: "user", content: [{ type: "text", text: "two" }], timestamp: 2 });
+		await source.appendMessage({
+			role: "user",
+			content: [{ type: "text", text: "one" }],
+			timestamp: 1,
+		});
+		await source.appendMessage({
+			role: "user",
+			content: [{ type: "text", text: "two" }],
+			timestamp: 2,
+		});
 		const fork = await repository.fork(await source.getMetadata(), { id: "fork", cwd: root });
 		const metadata = await fork.getMetadata();
 
 		const reopenedRepository = createRepository(root);
 		const reopened = await reopenedRepository.open(metadata);
 		expect((await reopened.getStats()).messageCount).toBe(2);
-		await reopened.appendMessage({ role: "user", content: [{ type: "text", text: "three" }], timestamp: 3 });
+		await reopened.appendMessage({
+			role: "user",
+			content: [{ type: "text", text: "three" }],
+			timestamp: 3,
+		});
 		expect((await reopened.getStats()).messageCount).toBe(3);
 
 		const verificationRepository = createRepository(root);
@@ -353,7 +365,11 @@ describe("JSONL v4 persistence", () => {
 		const threadId = threadEntry.id;
 		await source.setName("Source");
 		await source.setLabel(threadId, "tip");
-		const fork = await repository.fork(await source.getMetadata(), { scope: "tree", id: "fork", cwd: root });
+		const fork = await repository.fork(await source.getMetadata(), {
+			scope: "tree",
+			id: "fork",
+			cwd: root,
+		});
 		const metadata = await fork.getMetadata();
 
 		const importedEntryLines = readFileSync(metadata.path, "utf8")
@@ -384,8 +400,16 @@ describe("JSONL v4 persistence", () => {
 		const env = new NodeExecutionEnv({ cwd: root });
 		const repository = new JsonlSessionRepo({ fs: env, sessionsRoot: root });
 		const source = await repository.create({ id: "source", cwd: root });
-		await source.appendMessage({ role: "user", content: [{ type: "text", text: "one" }], timestamp: 1 });
-		await source.appendMessage({ role: "user", content: [{ type: "text", text: "two" }], timestamp: 2 });
+		await source.appendMessage({
+			role: "user",
+			content: [{ type: "text", text: "one" }],
+			timestamp: 1,
+		});
+		await source.appendMessage({
+			role: "user",
+			content: [{ type: "text", text: "two" }],
+			timestamp: 2,
+		});
 		const sourceMetadata = await source.getMetadata();
 		const appendFile = env.appendFile.bind(env);
 		vi.spyOn(env, "appendFile")
@@ -408,7 +432,11 @@ describe("JSONL v4 persistence", () => {
 		const env = new NodeExecutionEnv({ cwd: root });
 		const repository = new JsonlSessionRepo({ fs: env, sessionsRoot: root });
 		const source = await repository.create({ id: "source", cwd: root });
-		await source.appendMessage({ role: "user", content: [{ type: "text", text: "one" }], timestamp: 1 });
+		await source.appendMessage({
+			role: "user",
+			content: [{ type: "text", text: "one" }],
+			timestamp: 1,
+		});
 		const sourceMetadata = await source.getMetadata();
 		vi.spyOn(env, "renameFile").mockResolvedValueOnce({
 			ok: false,
@@ -491,7 +519,9 @@ describe("JSONL v4 persistence", () => {
 		const metadata = writeRawSession(root, "invalid-final-mutation", [{ kind: "unknown", seq: 1 }]);
 		const corrupted = readFileSync(metadata.path, "utf8");
 
-		await expect(createRepository(root).open(metadata)).rejects.toMatchObject({ code: "invalid_entry" });
+		await expect(createRepository(root).open(metadata)).rejects.toMatchObject({
+			code: "invalid_entry",
+		});
 		expect(readFileSync(metadata.path, "utf8")).toBe(corrupted);
 	});
 
@@ -507,7 +537,9 @@ describe("JSONL v4 persistence", () => {
 		writeFileSync(metadata.path, corrupted);
 
 		const reopenedRepository = createRepository(root);
-		await expect(reopenedRepository.open(metadata)).rejects.toMatchObject({ code: "invalid_entry" });
+		await expect(reopenedRepository.open(metadata)).rejects.toMatchObject({
+			code: "invalid_entry",
+		});
 		expect(readFileSync(metadata.path, "utf8")).toBe(corrupted);
 	});
 
@@ -602,7 +634,15 @@ describe("JSONL v4 persistence", () => {
 			name: "a non-consecutive sequence",
 			message: "non-consecutive seq",
 			mutations: [
-				{ kind: "entry", type: "custom", id: "entry", customType: "note", parentId: null, seq: 2, timestamp: 1 },
+				{
+					kind: "entry",
+					type: "custom",
+					id: "entry",
+					customType: "note",
+					parentId: null,
+					seq: 2,
+					timestamp: 1,
+				},
 			],
 		},
 		{
@@ -713,7 +753,9 @@ describe("JSONL v4 persistence", () => {
 		]);
 		const corrupted = readFileSync(metadata.path, "utf8");
 
-		await expect(createRepository(root).open(metadata)).rejects.toMatchObject({ code: "invalid_entry" });
+		await expect(createRepository(root).open(metadata)).rejects.toMatchObject({
+			code: "invalid_entry",
+		});
 		expect(readFileSync(metadata.path, "utf8")).toBe(corrupted);
 	});
 

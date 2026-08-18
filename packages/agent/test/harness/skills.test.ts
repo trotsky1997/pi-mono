@@ -1,6 +1,6 @@
 import { symlink } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { NodeExecutionEnv } from "../../src/harness/env/nodejs.ts";
 import { loadSkills, loadSourcedSkills } from "../../src/harness/skills.ts";
 import { createTempDir } from "./session-test-utils.ts";

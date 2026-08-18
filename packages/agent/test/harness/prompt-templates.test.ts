@@ -1,6 +1,6 @@
 import { symlink } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { NodeExecutionEnv } from "../../src/harness/env/nodejs.ts";
 import {
 	formatPromptTemplateInvocation,
@@ -24,7 +24,11 @@ describe("loadPromptTemplates", () => {
 		expect(diagnostics).toEqual([]);
 		expect(promptTemplates).toEqual([
 			{ name: "one", description: "One template", content: "Hello $1" },
-			{ name: "two", description: "First line description", content: "First line description\nBody" },
+			{
+				name: "two",
+				description: "First line description",
+				content: "First line description\nBody",
+			},
 		]);
 	});
 

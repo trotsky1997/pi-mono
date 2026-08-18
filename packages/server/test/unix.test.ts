@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { lstat, mkdtemp, readFile, rm, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test } from "vite-plus/test";
 import type { PiServer } from "../src/index.ts";
 import { connectUnixTestClient, type ProtocolTestClient, TestServerService } from "../src/testing/index.ts";
 import { createUnixServer } from "../src/transports/unix/index.ts";

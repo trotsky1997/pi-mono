@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { InMemoryModelsStore } from "@earendil-works/pi-ai";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { AuthStorage } from "../src/core/auth-storage.ts";
 import { ModelRuntime } from "../src/core/model-runtime.ts";
 import { RADIUS_PROVIDER_ID } from "../src/core/radius.ts";
@@ -132,7 +132,9 @@ describe("Radius provider", () => {
 		writeFileSync(
 			modelsPath,
 			JSON.stringify({
-				providers: { "radius-dev": { name: "Radius (dev)", baseUrl: "http://localhost:8788", oauth: "radius" } },
+				providers: {
+					"radius-dev": { name: "Radius (dev)", baseUrl: "http://localhost:8788", oauth: "radius" },
+				},
 			}),
 		);
 		const runtime = await ModelRuntime.create({

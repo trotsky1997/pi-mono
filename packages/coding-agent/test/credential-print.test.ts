@@ -1,5 +1,5 @@
 import { InMemoryModelsStore } from "@earendil-works/pi-ai";
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vite-plus/test";
 import { parseArgs } from "../src/cli/args.ts";
 import { AuthCommandError, isAuthCommandHelp, parseAuthCommand } from "../src/cli/auth-command.ts";
 import { resolveCredentialForPrint } from "../src/cli/credential-print.ts";
@@ -103,7 +103,9 @@ describe("credential print commands", () => {
 			credentials: false,
 			noRefresh: false,
 		});
-		expect(parseAuthCommand(["auth", "print-bearer-token"])).toMatchObject({ kind: "bearer_token" });
+		expect(parseAuthCommand(["auth", "print-bearer-token"])).toMatchObject({
+			kind: "bearer_token",
+		});
 		expect(parseAuthCommand(["auth", "print-bearer-token", "--min-expiry", "30m"])).toEqual({
 			kind: "bearer_token",
 			args: [],

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { formatSkillsForSystemPrompt } from "../../src/harness/system-prompt.ts";
 
 const visibleSkill = {

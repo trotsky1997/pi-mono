@@ -336,34 +336,34 @@
 ### Breaking Changes
 
 - `AgentState` has been reshaped:
-  - `streamMessage` was renamed to `streamingMessage`
-  - `error` was renamed to `errorMessage`
-  - `isStreaming`, `streamingMessage`, `pendingToolCalls`, and `errorMessage` are now readonly in the public API
-  - `pendingToolCalls` is now typed as `ReadonlySet<string>`
-  - `tools` and `messages` are now accessor properties, and assigning either field copies the provided top-level array instead of preserving array identity
+   - `streamMessage` was renamed to `streamingMessage`
+   - `error` was renamed to `errorMessage`
+   - `isStreaming`, `streamingMessage`, `pendingToolCalls`, and `errorMessage` are now readonly in the public API
+   - `pendingToolCalls` is now typed as `ReadonlySet<string>`
+   - `tools` and `messages` are now accessor properties, and assigning either field copies the provided top-level array instead of preserving array identity
 - `AgentOptions.initialState` no longer accepts runtime-owned fields. Remove `isStreaming`, `streamingMessage`, `pendingToolCalls`, and `errorMessage` from `initialState` values.
 - Removed `Agent` mutator methods in favor of direct property access:
-  - `agent.setSystemPrompt(value)` -> `agent.state.systemPrompt = value`
-  - `agent.setModel(model)` -> `agent.state.model = model`
-  - `agent.setThinkingLevel(level)` -> `agent.state.thinkingLevel = level`
-  - `agent.setTools(tools)` -> `agent.state.tools = tools`
-  - `agent.replaceMessages(messages)` -> `agent.state.messages = messages`
-  - `agent.appendMessage(message)` -> `agent.state.messages.push(message)`
-  - `agent.clearMessages()` -> `agent.state.messages = []`
-  - `agent.setToolExecution(mode)` -> `agent.toolExecution = mode`
-  - `agent.setBeforeToolCall(fn)` -> `agent.beforeToolCall = fn`
-  - `agent.setAfterToolCall(fn)` -> `agent.afterToolCall = fn`
-  - `agent.setTransport(transport)` -> `agent.transport = transport`
+   - `agent.setSystemPrompt(value)` -> `agent.state.systemPrompt = value`
+   - `agent.setModel(model)` -> `agent.state.model = model`
+   - `agent.setThinkingLevel(level)` -> `agent.state.thinkingLevel = level`
+   - `agent.setTools(tools)` -> `agent.state.tools = tools`
+   - `agent.replaceMessages(messages)` -> `agent.state.messages = messages`
+   - `agent.appendMessage(message)` -> `agent.state.messages.push(message)`
+   - `agent.clearMessages()` -> `agent.state.messages = []`
+   - `agent.setToolExecution(mode)` -> `agent.toolExecution = mode`
+   - `agent.setBeforeToolCall(fn)` -> `agent.beforeToolCall = fn`
+   - `agent.setAfterToolCall(fn)` -> `agent.afterToolCall = fn`
+   - `agent.setTransport(transport)` -> `agent.transport = transport`
 - Removed queue mode getter/setter methods in favor of properties:
-  - `agent.setSteeringMode(mode)` -> `agent.steeringMode = mode`
-  - `agent.getSteeringMode()` -> `agent.steeringMode`
-  - `agent.setFollowUpMode(mode)` -> `agent.followUpMode = mode`
-  - `agent.getFollowUpMode()` -> `agent.followUpMode`
+   - `agent.setSteeringMode(mode)` -> `agent.steeringMode = mode`
+   - `agent.getSteeringMode()` -> `agent.steeringMode`
+   - `agent.setFollowUpMode(mode)` -> `agent.followUpMode = mode`
+   - `agent.getFollowUpMode()` -> `agent.followUpMode`
 - `Agent.subscribe()` listeners are now awaited and receive the active `AbortSignal`:
-  - `agent.subscribe((event) => { ... })` -> `agent.subscribe(async (event, signal) => { ... })`
-  - `agent_end` is now the final emitted event for a run, but not the idle boundary
-  - `agent.waitForIdle()`, `agent.prompt(...)`, and `agent.continue()` now settle only after awaited `agent_end` listeners finish
-  - `agent.state.isStreaming` remains `true` until that settlement completes
+   - `agent.subscribe((event) => { ... })` -> `agent.subscribe(async (event, signal) => { ... })`
+   - `agent_end` is now the final emitted event for a run, but not the idle boundary
+   - `agent.waitForIdle()`, `agent.prompt(...)`, and `agent.continue()` now settle only after awaited `agent_end` listeners finish
+   - `agent.state.isStreaming` remains `true` until that settlement completes
 
 ## [0.64.0] - 2026-03-29
 
@@ -626,14 +626,14 @@
 ### Breaking Changes
 
 - **Queue API replaced with steer/followUp**: The `queueMessage()` method has been split into two methods with different delivery semantics ([#403](https://github.com/badlogic/pi-mono/issues/403)):
-  - `steer(msg)`: Interrupts the agent mid-run. Delivered after current tool execution, skips remaining tools.
-  - `followUp(msg)`: Waits until the agent finishes. Delivered only when there are no more tool calls or steering messages.
+   - `steer(msg)`: Interrupts the agent mid-run. Delivered after current tool execution, skips remaining tools.
+   - `followUp(msg)`: Waits until the agent finishes. Delivered only when there are no more tool calls or steering messages.
 - **Queue mode renamed**: `queueMode` option renamed to `steeringMode`. Added new `followUpMode` option. Both control whether messages are delivered one-at-a-time or all at once.
 - **AgentLoopConfig callbacks renamed**: `getQueuedMessages` split into `getSteeringMessages` and `getFollowUpMessages`.
 - **Agent methods renamed**:
-  - `queueMessage()` → `steer()` and `followUp()`
-  - `clearMessageQueue()` → `clearSteeringQueue()`, `clearFollowUpQueue()`, `clearAllQueues()`
-  - `setQueueMode()`/`getQueueMode()` → `setSteeringMode()`/`getSteeringMode()` and `setFollowUpMode()`/`getFollowUpMode()`
+   - `queueMessage()` → `steer()` and `followUp()`
+   - `clearMessageQueue()` → `clearSteeringQueue()`, `clearFollowUpQueue()`, `clearAllQueues()`
+   - `setQueueMode()`/`getQueueMode()` → `setSteeringMode()`/`getSteeringMode()` and `setFollowUpMode()`/`getFollowUpMode()`
 
 ### Fixed
 
@@ -648,9 +648,9 @@
 - **Transport abstraction removed**: `ProviderTransport`, `AppTransport`, and `AgentTransport` interface have been removed. Use the `streamFn` option directly for custom streaming implementations.
 
 - **Agent options renamed**:
-  - `transport` → removed (use `streamFn` instead)
-  - `messageTransformer` → `convertToLlm`
-  - `preprocessor` → `transformContext`
+   - `transport` → removed (use `streamFn` instead)
+   - `messageTransformer` → `convertToLlm`
+   - `preprocessor` → `transformContext`
 
 - **`AppMessage` renamed to `AgentMessage`**: All references to `AppMessage` have been renamed to `AgentMessage` for consistency.
 

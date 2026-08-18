@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { collectRequests, connectClient, MemoryByteServer, sessionSnapshot } from "./support.ts";
 
 describe("PiClient", () => {
@@ -63,6 +63,9 @@ describe("PiClient", () => {
 			ok: false,
 			error: { code: "session_locked", message: "Already attached" },
 		});
-		await expect(attaching).rejects.toMatchObject({ name: "PiServerError", code: "session_locked" });
+		await expect(attaching).rejects.toMatchObject({
+			name: "PiServerError",
+			code: "session_locked",
+		});
 	});
 });

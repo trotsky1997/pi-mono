@@ -6,13 +6,13 @@ Transport-neutral client for remote pi sessions. `PiClient` exchanges length-pre
 import { PiClient, type ByteTransportFactory } from "@earendil-works/pi-client";
 
 const transportFactory: ByteTransportFactory = async (handlers) => {
-  // Connect using WebSocket, Unix socket, or another ordered byte transport.
-  return {
-    async send(chunk) {
-      // Deliver chunks in invocation order and honor backpressure.
-    },
-    close() {},
-  };
+	// Connect using WebSocket, Unix socket, or another ordered byte transport.
+	return {
+		async send(chunk) {
+			// Deliver chunks in invocation order and honor backpressure.
+		},
+		close() {},
+	};
 };
 
 const client = new PiClient({ transportFactory });
@@ -50,9 +50,9 @@ import { PiClient } from "@earendil-works/pi-client";
 import { createUnixTransportFactory } from "@earendil-works/pi-client/unix";
 
 const client = new PiClient({
-  transportFactory: createUnixTransportFactory({
-    path: "/tmp/pi.sock",
-  }),
+	transportFactory: createUnixTransportFactory({
+		path: "/tmp/pi.sock",
+	}),
 });
 
 await client.connect();

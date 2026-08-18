@@ -17,22 +17,22 @@ Session lists contain `SessionMetadata`, the normalized durable metadata availab
 
 ```ts
 import {
-  PROTOCOL_VERSION,
-  createServerMessageDecoder,
-  encodeClientMessage,
-  type ClientHello,
+	PROTOCOL_VERSION,
+	createServerMessageDecoder,
+	encodeClientMessage,
+	type ClientHello,
 } from "@earendil-works/pi-protocol";
 
 const hello: ClientHello = {
-  type: "hello",
-  version: PROTOCOL_VERSION,
+	type: "hello",
+	version: PROTOCOL_VERSION,
 };
 
 transport.send(encodeClientMessage(hello));
 
 const decoder = createServerMessageDecoder({ maxFrameLength: 1024 * 1024 });
 for (const message of decoder.push(incomingChunk)) {
-  handleServerMessage(message);
+	handleServerMessage(message);
 }
 decoder.end(); // Call when the byte stream closes to detect truncation.
 ```

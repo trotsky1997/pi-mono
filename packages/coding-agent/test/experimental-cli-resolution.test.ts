@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vite-plus/test";
 import { experimentalCli } from "../src/cli/experimental/cli.ts";
 
 const UNSUPPORTED_SERVER_OPTIONS = "The experimental server command does not support existing CLI options yet";

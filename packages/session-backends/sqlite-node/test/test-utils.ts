@@ -10,7 +10,7 @@ import type {
 	MessageEntry,
 } from "@earendil-works/pi-agent-core";
 import type { Usage } from "@earendil-works/pi-ai";
-import { afterEach, vi } from "vitest";
+import { afterEach, vi } from "vite-plus/test";
 import type { SqliteDatabaseFactory, SqliteSessionMetadata } from "../src/index.ts";
 
 const tempDirs: string[] = [];

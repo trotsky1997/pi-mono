@@ -1,5 +1,5 @@
 import { Type } from "typebox";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 const bedrockMock = vi.hoisted(() => ({
 	constructorCalls: [] as Array<Record<string, unknown>>,
@@ -405,6 +405,10 @@ describe("bedrock convertMessages skips unknown content types", () => {
 				{ oldText: "second", newText: "updated second" },
 			],
 		});
-		expect(toolArguments.edits[1]).toEqual({ oldText: "second", newText: "updated second", "": "" });
+		expect(toolArguments.edits[1]).toEqual({
+			oldText: "second",
+			newText: "updated second",
+			"": "",
+		});
 	});
 });

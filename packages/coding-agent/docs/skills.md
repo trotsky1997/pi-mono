@@ -24,16 +24,17 @@ Pi implements the [Agent Skills standard](https://agentskills.io/specification),
 Pi loads skills from:
 
 - Global:
-  - `~/.pi/agent/skills/`
-  - `~/.agents/skills/`
+   - `~/.pi/agent/skills/`
+   - `~/.agents/skills/`
 - Project (only after the project is trusted):
-  - `.pi/skills/`
-  - `.agents/skills/` in `cwd` and ancestor directories (up to git repo root, or filesystem root when not in a repo)
+   - `.pi/skills/`
+   - `.agents/skills/` in `cwd` and ancestor directories (up to git repo root, or filesystem root when not in a repo)
 - Packages: `skills/` directories or `pi.skills` entries in `package.json`
 - Settings: `skills` array with files or directories
 - CLI: `--skill <path>` (repeatable, additive even with `--no-skills`)
 
 Discovery rules:
+
 - In `~/.pi/agent/skills/` and `.pi/skills/`, direct root `.md` files are discovered as individual skills when they have valid skill frontmatter with a non-empty `description`
 - In all skill locations, directories containing `SKILL.md` are discovered recursively
 - In `~/.agents/skills/` and project `.agents/skills/`, root `.md` files are ignored, but nested `.md` files in grouping folders are discovered when they declare skill frontmatter
@@ -47,10 +48,7 @@ To use skills from Claude Code or OpenAI Codex, add their directories to setting
 
 ```json
 {
-  "skills": [
-    "~/.claude/skills",
-    "~/.codex/skills"
-  ]
+	"skills": ["~/.claude/skills", "~/.codex/skills"]
 }
 ```
 
@@ -58,7 +56,7 @@ For project-level Claude Code skills, add to `.pi/settings.json`:
 
 ```json
 {
-  "skills": ["../.claude/skills"]
+	"skills": ["../.claude/skills"]
 }
 ```
 
@@ -86,7 +84,7 @@ Toggle skill commands via `/settings` in interactive mode or in `settings.json`:
 
 ```json
 {
-  "enableSkillCommands": true
+	"enableSkillCommands": true
 }
 ```
 
@@ -118,6 +116,7 @@ description: What this skill does and when to use it. Be specific.
 ## Setup
 
 Run once before first use:
+
 ```bash
 cd /path/to/skill && npm install
 ```
@@ -139,15 +138,15 @@ See [the reference guide](references/REFERENCE.md) for details.
 
 Per the [Agent Skills specification](https://agentskills.io/specification#frontmatter-required):
 
-| Field | Required | Description |
-|-------|----------|-------------|
-| `name` | Yes | Max 64 chars. Lowercase a-z, 0-9, hyphens. Unlike the standard, Pi does not require this to match the parent directory because that standard requirement is suboptimal for shared skill directories. |
-| `description` | Yes | Max 1024 chars. What the skill does and when to use it. |
-| `license` | No | License name or reference to bundled file. |
-| `compatibility` | No | Max 500 chars. Environment requirements. |
-| `metadata` | No | Arbitrary key-value mapping. |
-| `allowed-tools` | No | Space-delimited list of pre-approved tools (experimental). |
-| `disable-model-invocation` | No | When `true`, skill is hidden from system prompt. Users must use `/skill:name`. |
+| Field                      | Required | Description                                                                                                                                                                                          |
+| -------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                     | Yes      | Max 64 chars. Lowercase a-z, 0-9, hyphens. Unlike the standard, Pi does not require this to match the parent directory because that standard requirement is suboptimal for shared skill directories. |
+| `description`              | Yes      | Max 1024 chars. What the skill does and when to use it.                                                                                                                                              |
+| `license`                  | No       | License name or reference to bundled file.                                                                                                                                                           |
+| `compatibility`            | No       | Max 500 chars. Environment requirements.                                                                                                                                                             |
+| `metadata`                 | No       | Arbitrary key-value mapping.                                                                                                                                                                         |
+| `allowed-tools`            | No       | Space-delimited list of pre-approved tools (experimental).                                                                                                                                           |
+| `disable-model-invocation` | No       | When `true`, skill is hidden from system prompt. Users must use `/skill:name`.                                                                                                                       |
 
 ### Name Rules
 
@@ -155,7 +154,7 @@ Per the [Agent Skills specification](https://agentskills.io/specification#frontm
 - Lowercase letters, numbers, hyphens only
 - No leading/trailing hyphens
 - No consecutive hyphens
-Pi does not require the name to match the parent directory. The Agent Skills standard does, but that requirement is suboptimal for shared skill directories used by multiple tools.
+  Pi does not require the name to match the parent directory. The Agent Skills standard does, but that requirement is suboptimal for shared skill directories used by multiple tools.
 
 Valid: `pdf-processing`, `data-analysis`, `code-review`
 Invalid: `PDF-Processing`, `-pdf`, `pdf--processing`
@@ -165,11 +164,13 @@ Invalid: `PDF-Processing`, `-pdf`, `pdf--processing`
 The description determines when the agent loads the skill. Be specific.
 
 Good:
+
 ```yaml
 description: Extracts text and tables from PDF files, fills PDF forms, and merges multiple PDFs. Use when working with PDF documents.
 ```
 
 Poor:
+
 ```yaml
 description: Helps with PDFs.
 ```
@@ -198,6 +199,7 @@ brave-search/
 ```
 
 **SKILL.md:**
+
 ````markdown
 ---
 name: brave-search

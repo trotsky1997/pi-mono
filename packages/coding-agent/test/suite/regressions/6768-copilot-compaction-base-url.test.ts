@@ -5,7 +5,7 @@ import {
 	type Model,
 	type Provider,
 } from "@earendil-works/pi-ai";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { createHarness, type Harness } from "../harness.ts";
 
 const INDIVIDUAL_BASE_URL = "https://api.individual.githubcopilot.com";

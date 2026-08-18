@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { createNodeSqliteFactory } from "../src/index.ts";
 
 describe("node:sqlite adapter", () => {
@@ -30,7 +30,9 @@ describe("node:sqlite adapter", () => {
 				changes: 1,
 				lastInsertRowid: 2,
 			});
-			expect(db.prepare("SELECT value FROM values_table WHERE id = ?").get(1)).toEqual({ value: "positional" });
+			expect(db.prepare("SELECT value FROM values_table WHERE id = ?").get(1)).toEqual({
+				value: "positional",
+			});
 			expect(db.prepare("SELECT value FROM values_table WHERE id >= :id ORDER BY id").all({ id: 2 })).toEqual([
 				{ value: "named" },
 			]);

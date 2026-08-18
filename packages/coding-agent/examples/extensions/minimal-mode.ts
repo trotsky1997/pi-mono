@@ -17,15 +17,7 @@
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import {
-	createBashTool,
-	createEditTool,
-	createFindTool,
-	createGrepTool,
-	createLsTool,
-	createReadTool,
-	createWriteTool,
-} from "@earendil-works/pi-coding-agent";
+import { createBashTool, createEditTool, createReadTool, createWriteTool } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { homedir } from "os";
 
@@ -49,9 +41,6 @@ function createBuiltInTools(cwd: string) {
 		bash: createBashTool(cwd),
 		edit: createEditTool(cwd),
 		write: createWriteTool(cwd),
-		find: createFindTool(cwd),
-		grep: createGrepTool(cwd),
-		ls: createLsTool(cwd),
 	};
 }
 
@@ -248,9 +237,8 @@ export default function (pi: ExtensionAPI) {
 		},
 	});
 
-	// =========================================================================
-	// Find Tool
-	// =========================================================================
+	/*
+	// Removed built-in tools: find, grep, ls.
 	pi.registerTool({
 		name: "find",
 		label: "find",
@@ -423,4 +411,5 @@ export default function (pi: ExtensionAPI) {
 			return new Text(`\n${output}`, 0, 0);
 		},
 	});
+	*/
 }

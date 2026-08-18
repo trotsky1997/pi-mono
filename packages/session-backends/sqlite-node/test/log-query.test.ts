@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { NodeExecutionEnv } from "@earendil-works/pi-agent-core/node";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { createNodeSqliteFactory, SqliteSessionRepository } from "../src/index.ts";
 import { createTempDir, createUserMessage } from "./test-utils.ts";
 
@@ -26,7 +26,11 @@ describe("SQLite log queries", () => {
 		}
 
 		expect(await session.getLog({ limit: 1 })).toEqual([
-			expect.objectContaining({ kind: "entry", seq: 1, entry: expect.objectContaining({ id: rootId }) }),
+			expect.objectContaining({
+				kind: "entry",
+				seq: 1,
+				entry: expect.objectContaining({ id: rootId }),
+			}),
 		]);
 		expect(await session.getLog({ afterSeq: 1, limit: 1 })).toEqual([
 			expect.objectContaining({ kind: "fact", seq: 2, fact: "name", name: "name" }),

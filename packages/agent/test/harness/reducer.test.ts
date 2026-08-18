@@ -1,5 +1,5 @@
 import type { AssistantMessage, ToolResultMessage, Usage, UserMessage } from "@earendil-works/pi-ai";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
 	type EffectiveLaneConfiguration,
 	type LaneReductionInput,
@@ -55,7 +55,14 @@ function assistantMessage(
 		stopReason,
 		timestamp: 1,
 		...(stopReason === "deferred"
-			? { deferred: { provider: "openai", modelId: "test-model", api: "openai-responses", id: "deferred-1" } }
+			? {
+					deferred: {
+						provider: "openai",
+						modelId: "test-model",
+						api: "openai-responses",
+						id: "deferred-1",
+					},
+				}
 			: {}),
 	};
 }
@@ -155,7 +162,15 @@ function operationFinished(
 	runId = "run-1",
 	outcome: OperationFinishedRecord["outcome"] = "completed",
 ): OperationFinishedRecord {
-	return { type: "operation_finished", id: `finish-${seq}`, lane: "main", seq, timestamp: seq, runId, outcome };
+	return {
+		type: "operation_finished",
+		id: `finish-${seq}`,
+		lane: "main",
+		seq,
+		timestamp: seq,
+		runId,
+		outcome,
+	};
 }
 
 function toolStarted(
@@ -186,7 +201,14 @@ function queueEnqueued(
 	target: ProvisionedEntry = messageTarget("queue-1", userMessage("queued")),
 	queue: QueueEnqueuedRecord["queue"] = "steer",
 ): QueueEnqueuedRecord {
-	const base = { type: "queue_enqueued" as const, id: `queue-${seq}`, lane: "main", seq, timestamp: seq, target };
+	const base = {
+		type: "queue_enqueued" as const,
+		id: `queue-${seq}`,
+		lane: "main",
+		seq,
+		timestamp: seq,
+		target,
+	};
 	return queue === "nextRun" ? { ...base, queue } : { ...base, queue, runId: "run-1" };
 }
 
@@ -206,7 +228,15 @@ function writeDeferred(
 	seq: number,
 	target: ProvisionedEntry = messageTarget("write-1", userMessage("deferred write")),
 ): WriteDeferredRecord {
-	return { type: "write_deferred", id: `write-${seq}`, lane: "main", seq, timestamp: seq, runId: "run-1", target };
+	return {
+		type: "write_deferred",
+		id: `write-${seq}`,
+		lane: "main",
+		seq,
+		timestamp: seq,
+		runId: "run-1",
+		target,
+	};
 }
 
 function usageRecord(
@@ -349,7 +379,10 @@ const corruptionCases: CorruptionCase[] = [
 		reason: "invalid_compaction_reason",
 		input: recoverySlice([
 			runStarted(1),
-			{ ...attempt(2, "run-1", "assistant", 1, "assistant-1"), compactionReason: "manual" } as unknown as LaneRecord,
+			{
+				...attempt(2, "run-1", "assistant", 1, "assistant-1"),
+				compactionReason: "manual",
+			} as unknown as LaneRecord,
 		]),
 	},
 	{
@@ -431,7 +464,10 @@ const corruptionCases: CorruptionCase[] = [
 			[runStarted(1)],
 			[
 				persistedEntry(
-					messageTarget("assistant-deferred", { ...assistantMessage([], "deferred"), deferred: undefined }),
+					messageTarget("assistant-deferred", {
+						...assistantMessage([], "deferred"),
+						deferred: undefined,
+					}),
 					2,
 				),
 			],
@@ -514,7 +550,10 @@ const validPrefixCases = [
 		{ record: attempt(2, "run-1", "assistant", 1, "assistant-error") },
 		{
 			entry: persistedEntry(
-				messageTarget("assistant-error", { ...assistantMessage([], "error"), errorMessage: "failed" }),
+				messageTarget("assistant-error", {
+					...assistantMessage([], "error"),
+					errorMessage: "failed",
+				}),
 				3,
 			),
 		},
@@ -638,7 +677,9 @@ const validPrefixCases = [
 	...validPrefixes("deferred provider suspension and redemption", [
 		{ record: runStarted(1) },
 		{ record: attempt(2, "run-1", "assistant", 1, "assistant-deferred") },
-		{ entry: persistedEntry(messageTarget("assistant-deferred", assistantMessage([], "deferred")), 3) },
+		{
+			entry: persistedEntry(messageTarget("assistant-deferred", assistantMessage([], "deferred")), 3),
+		},
 		{
 			entry: persistedEntry(
 				messageTarget("assistant-redeemed", assistantMessage([{ type: "text", text: "ready" }])),
@@ -649,7 +690,9 @@ const validPrefixCases = [
 	...validPrefixes("abort of a deferred provider request", [
 		{ record: runStarted(1) },
 		{ record: attempt(2, "run-1", "assistant", 1, "assistant-deferred") },
-		{ entry: persistedEntry(messageTarget("assistant-deferred", assistantMessage([], "deferred")), 3) },
+		{
+			entry: persistedEntry(messageTarget("assistant-deferred", assistantMessage([], "deferred")), 3),
+		},
 		{ record: abortRequested(4) },
 	]),
 ];
@@ -879,7 +922,10 @@ describe("lane-state reduction", () => {
 	});
 
 	it.each([
-		{ name: "X1", records: [runStarted(1), attempt(2, "run-1", "assistant", 1, "assistant-tools")] },
+		{
+			name: "X1",
+			records: [runStarted(1), attempt(2, "run-1", "assistant", 1, "assistant-tools")],
+		},
 		{
 			name: "X3",
 			records: [runStarted(1), attempt(2, "run-1", "assistant", 1, "assistant-tools"), toolStarted(4)],
@@ -887,7 +933,10 @@ describe("lane-state reduction", () => {
 		{
 			name: "X5",
 			records: [runStarted(1), attempt(2, "run-1", "assistant", 1, "assistant-tools"), toolStarted(4)],
-			result: { ...persistedEntry(toolResultTarget, 5, assistantToolsEntry.id), terminate: true as const },
+			result: {
+				...persistedEntry(toolResultTarget, 5, assistantToolsEntry.id),
+				terminate: true as const,
+			},
 		},
 	])("reduces tool batch state at $name", ({ records, result }) => {
 		const ownEntries = result ? [assistantToolsEntry, result] : [assistantToolsEntry];
@@ -976,7 +1025,10 @@ describe("lane-state reduction", () => {
 		const result = reduceLaneState(
 			reductionInput([runStarted(1), attempt(2, "run-1", "assistant", 1, truncated.id)], [truncated]),
 		);
-		expect(result.laneState.operation?.toolBatch).toMatchObject({ truncated: true, unresolved: true });
+		expect(result.laneState.operation?.toolBatch).toMatchObject({
+			truncated: true,
+			unresolved: true,
+		});
 	});
 
 	it("detects an unredeemed deferred handle only at the operation tail", () => {
@@ -1007,7 +1059,10 @@ describe("lane-state reduction", () => {
 			records: [runStarted(1), attempt(2, "run-1", "assistant", 1, "assistant-error")],
 			ownEntries: [
 				persistedEntry(
-					messageTarget("assistant-error", { ...assistantMessage([], "error"), errorMessage: "failed" }),
+					messageTarget("assistant-error", {
+						...assistantMessage([], "error"),
+						errorMessage: "failed",
+					}),
 					3,
 				),
 			],
@@ -1019,7 +1074,10 @@ describe("lane-state reduction", () => {
 			ownEntries: [
 				persistedEntry(messageTarget("assistant-deferred", assistantMessage([], "deferred")), 3),
 				persistedEntry(
-					messageTarget("deferred-error", { ...assistantMessage([], "error"), errorMessage: "expired" }),
+					messageTarget("deferred-error", {
+						...assistantMessage([], "error"),
+						errorMessage: "expired",
+					}),
 					4,
 					"assistant-deferred",
 				),
@@ -1046,7 +1104,10 @@ describe("lane-state reduction", () => {
 			],
 			ownEntries: [
 				persistedEntry(
-					messageTarget("deferred-error", { ...assistantMessage([], "error"), errorMessage: "expired" }),
+					messageTarget("deferred-error", {
+						...assistantMessage([], "error"),
+						errorMessage: "expired",
+					}),
 					2,
 				),
 			],
@@ -1058,7 +1119,10 @@ describe("lane-state reduction", () => {
 	});
 
 	it("does not classify an error-shaped deferred write as terminal failure", () => {
-		const target = messageTarget("written-error", { ...assistantMessage([], "error"), errorMessage: "note" });
+		const target = messageTarget("written-error", {
+			...assistantMessage([], "error"),
+			errorMessage: "note",
+		});
 		const entry = persistedEntry(target, 3);
 		const result = reduceLaneState(reductionInput([runStarted(1), writeDeferred(2, target)], [entry]));
 		expect(result.terminalFailure).toBeNull();

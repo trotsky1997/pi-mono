@@ -1,7 +1,7 @@
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
 import { Type } from "typebox";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { createHarness, type Harness } from "../harness.ts";
 
 function createNoopTool(): AgentTool {
@@ -64,7 +64,9 @@ describe("issue #7253: manual compaction during an active response", () => {
 		await secondResponseStarted;
 
 		const compactPromise = harness.session.compact();
-		const compactExpectation = expect(compactPromise).resolves.toMatchObject({ summary: "manual summary" });
+		const compactExpectation = expect(compactPromise).resolves.toMatchObject({
+			summary: "manual summary",
+		});
 		releaseSecondResponse();
 		await Promise.all([promptPromise, compactExpectation]);
 

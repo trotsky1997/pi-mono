@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { getPiUserAgent } from "../src/utils/pi-user-agent.ts";
 
 describe("getPiUserAgent", () => {

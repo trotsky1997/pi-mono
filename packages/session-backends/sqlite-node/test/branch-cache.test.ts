@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { NodeExecutionEnv } from "@earendil-works/pi-agent-core/node";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { createNodeSqliteFactory, SqliteSessionRepository } from "../src/index.ts";
 import {
 	appendSqliteCompaction,
@@ -69,7 +69,11 @@ describe("SQLite branch cache", () => {
 		const root = createTempDir();
 		const databasePath = join(root, "sessions.sqlite");
 		const env = new NodeExecutionEnv({ cwd: root });
-		await using repo = new SqliteSessionRepository({ env, sqlite: createNodeSqliteFactory(), databasePath });
+		await using repo = new SqliteSessionRepository({
+			env,
+			sqlite: createNodeSqliteFactory(),
+			databasePath,
+		});
 		const session = await repo.create({ cwd: root, id: "session-1" });
 		await session.appendMessage(createUserMessage("root"));
 		await appendSqliteCompaction(session, "first summary", 100, undefined, undefined, []);

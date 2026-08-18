@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { InMemoryCredentialStore } from "../src/auth/credential-store.ts";
 import { githubCopilotOAuth } from "../src/auth/oauth/github-copilot.ts";
 import { createModels } from "../src/models.ts";
@@ -43,7 +43,11 @@ function loginGitHubCopilotForTest(options: {
 		signal: options.signal ?? neverAbortedSignal,
 		prompt: (prompt) => {
 			if (prompt.type !== "text") throw new Error(`Unexpected prompt: ${prompt.type}`);
-			return options.onPrompt({ message: prompt.message, placeholder: prompt.placeholder, allowEmpty: true });
+			return options.onPrompt({
+				message: prompt.message,
+				placeholder: prompt.placeholder,
+				allowEmpty: true,
+			});
 		},
 		notify: (event) => {
 			if (event.type === "device_code") {
@@ -332,7 +336,10 @@ describe("GitHub Copilot OAuth device flow", () => {
 			if (url.endsWith("/models")) {
 				modelsRequestCount += 1;
 				if (modelsRequestCount === 1) {
-					return new Response("too many requests", { status: 429, headers: { "retry-after": "1" } });
+					return new Response("too many requests", {
+						status: 429,
+						headers: { "retry-after": "1" },
+					});
 				}
 				return jsonResponse({ data: [{ id: "gpt-5.4", model_picker_enabled: true }] });
 			}

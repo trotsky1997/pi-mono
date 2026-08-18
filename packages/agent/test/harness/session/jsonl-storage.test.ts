@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Usage } from "@earendil-works/pi-ai";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { NodeExecutionEnv } from "../../../src/harness/env/nodejs.ts";
 import type {
 	Entry,
@@ -331,13 +331,22 @@ describe("JSONL v4 per-session storage", () => {
 			queue: "nextRun",
 			target: { type: "message", id: "next-message", message: userMessage("next") },
 		});
-		await append({ type: "queue_cancelled", id: "queue-cancelled", lane: "main", entryId: "next-message" });
+		await append({
+			type: "queue_cancelled",
+			id: "queue-cancelled",
+			lane: "main",
+			entryId: "next-message",
+		});
 		await append({
 			type: "operation_started",
 			id: "compaction",
 			lane: "main",
 			sourceLeafId: "anchor",
-			intent: { kind: "compaction", customInstructions: "short", resultEntryId: "compaction-result" },
+			intent: {
+				kind: "compaction",
+				customInstructions: "short",
+				resultEntryId: "compaction-result",
+			},
 		});
 		await append({
 			type: "step_attempt",
@@ -410,7 +419,10 @@ describe("JSONL v4 per-session storage", () => {
 			costTotal: 15,
 		});
 
-		const [started] = await restored.findRecords({ type: "operation_started", operationKind: "run" });
+		const [started] = await restored.findRecords({
+			type: "operation_started",
+			operationKind: "run",
+		});
 		if (started?.intent.kind !== "run") throw new Error("Expected restored run record");
 		started.intent.originalPrompt.push(userMessage("mutated"));
 		expect(await restored.findRecords({ order: "oldestFirst" })).toEqual(records);
@@ -447,7 +459,9 @@ describe("JSONL v4 per-session storage", () => {
 		const cyclic: { self?: unknown } = {};
 		cyclic.self = cyclic;
 
-		await expect(session.appendCustomEntry("invalid", cyclic)).rejects.toMatchObject({ code: "invalid_payload" });
+		await expect(session.appendCustomEntry("invalid", cyclic)).rejects.toMatchObject({
+			code: "invalid_payload",
+		});
 		// JSON.stringify would silently omit undefined, changing the effective arguments used during recovery.
 		await expect(
 			session.appendRecord({

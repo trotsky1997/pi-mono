@@ -1,5 +1,5 @@
 import { PiSessionOwnershipError } from "@earendil-works/pi-client";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { RemoteSession } from "../../src/client/remote-session.ts";
 import { collectRequests, connectClient, MemoryServer, sessionSnapshot } from "./support.ts";
 

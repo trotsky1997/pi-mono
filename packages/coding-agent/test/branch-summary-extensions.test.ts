@@ -1,5 +1,5 @@
 import type { Usage } from "@earendil-works/pi-ai/compat";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { createHarness, type Harness } from "./suite/harness.ts";
 import { assistantMsg, userMsg } from "./utilities.ts";
 
@@ -49,7 +49,13 @@ describe("Branch summary extensions", () => {
 		expect(summaryEntry?.usage).toEqual(usage);
 
 		const stats = harness.session.getSessionStats();
-		expect(stats.tokens).toEqual({ input: 12, output: 22, cacheRead: 30, cacheWrite: 40, total: 104 });
+		expect(stats.tokens).toEqual({
+			input: 12,
+			output: 22,
+			cacheRead: 30,
+			cacheWrite: 40,
+			total: 104,
+		});
 		expect(stats.cost).toBe(1);
 	});
 });

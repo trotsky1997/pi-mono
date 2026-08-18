@@ -1,6 +1,6 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { buildSessionContext } from "../../../src/harness/session/context.ts";
 import type { Entry } from "../../../src/harness/session/types.ts";
 
@@ -51,7 +51,16 @@ describe("v4 session context", () => {
 				},
 				2,
 			),
-			entry({ type: "model_change", id: "model", parentId: "compact", provider: "openai", modelId: "gpt-5" }, 3),
+			entry(
+				{
+					type: "model_change",
+					id: "model",
+					parentId: "compact",
+					provider: "openai",
+					modelId: "gpt-5",
+				},
+				3,
+			),
 			entry({ type: "thinking_level_change", id: "thinking", parentId: "model", thinkingLevel: "high" }, 4),
 			entry({ type: "message", id: "tail", parentId: "thinking", message: userMessage("tail") }, 5),
 		];
@@ -110,7 +119,16 @@ describe("v4 session context", () => {
 		const entries: Entry[] = [
 			entry({ type: "message", id: "user", parentId: null, message: userMessage("hello") }, 1),
 			entry({ type: "message", id: "deferred", parentId: "user", message: deferred }, 2),
-			entry({ type: "custom", id: "custom", parentId: "deferred", customType: "note", data: "project me" }, 3),
+			entry(
+				{
+					type: "custom",
+					id: "custom",
+					parentId: "deferred",
+					customType: "note",
+					data: "project me",
+				},
+				3,
+			),
 		];
 
 		const context = buildSessionContext(entries, {
@@ -119,6 +137,8 @@ describe("v4 session context", () => {
 			},
 		});
 		expect(context.messages.map((message) => message.role)).toEqual(["user", "user"]);
-		expect(context.messages[1]).toMatchObject({ content: [{ type: "text", text: "note: project me" }] });
+		expect(context.messages[1]).toMatchObject({
+			content: [{ type: "text", text: "note: project me" }],
+		});
 	});
 });

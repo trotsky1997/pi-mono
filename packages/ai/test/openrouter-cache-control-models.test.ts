@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { getModel } from "../src/compat.ts";
 
 const OPENROUTER_ANTHROPIC_LATEST_MODEL_IDS = [

@@ -1,4 +1,4 @@
-import { afterEach } from "vitest";
+import { afterEach } from "vite-plus/test";
 import type {} from "vitest-evals";
 import { recordEvalSessionArtifact } from "./artifacts.ts";
 

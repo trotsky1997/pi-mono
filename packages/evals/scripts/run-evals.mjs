@@ -8,11 +8,7 @@ import { fileURLToPath } from "node:url";
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const artifactDirectory = process.env.PI_EVAL_ARTIFACT_DIR
 	? resolve(packageRoot, process.env.PI_EVAL_ARTIFACT_DIR)
-	: resolve(
-			packageRoot,
-			".eval",
-			`${new Date().toISOString().replaceAll(":", "-")}_${randomUUID()}`,
-		);
+	: resolve(packageRoot, ".eval", `${new Date().toISOString().replaceAll(":", "-")}_${randomUUID()}`);
 const args = process.argv.slice(2);
 let provider;
 let model;
@@ -80,15 +76,11 @@ if (provider && model) {
 	delete childEnvironment.PI_PROVIDER;
 	delete childEnvironment.PI_MODEL;
 }
-const result = spawnSync(
-	process.execPath,
-	[vitestCliPath, "run", "--config", "vitest.config.ts", ...vitestArgs],
-	{
-		cwd: packageRoot,
-		stdio: "inherit",
-		env: childEnvironment,
-	},
-);
+const result = spawnSync(process.execPath, [vitestCliPath, "run", "--config", "vitest.config.ts", ...vitestArgs], {
+	cwd: packageRoot,
+	stdio: "inherit",
+	env: childEnvironment,
+});
 
 if (result.error) {
 	throw result.error;

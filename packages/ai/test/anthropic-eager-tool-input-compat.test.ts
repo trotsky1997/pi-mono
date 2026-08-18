@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { Type } from "typebox";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { stream as streamAnthropic } from "../src/api/anthropic-messages.ts";
 import type { Context, Model, Tool } from "../src/types.ts";
 
@@ -147,7 +147,10 @@ describe("Anthropic eager tool input streaming compatibility", () => {
 			{ supportsStrictTools: true },
 			createContext([schemaCompatibilityTool]),
 		);
-		const parameters = schemaCompatibilityTool.parameters as { properties?: unknown; required?: unknown };
+		const parameters = schemaCompatibilityTool.parameters as {
+			properties?: unknown;
+			required?: unknown;
+		};
 		expect(getFirstToolInputSchema(legacyRequest.body)).toEqual({
 			type: "object",
 			properties: parameters.properties,

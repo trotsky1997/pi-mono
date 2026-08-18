@@ -2,6 +2,18 @@
 	"name": "@earendil-works/pi-session-backend-sqlite-node",
 	"version": "0.84.2",
 	"description": "Node sqlite session backend for @earendil-works/pi-agent-core sessions",
+	"license": "MIT",
+	"author": "Earendil Works",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/earendil-works/pi.git",
+		"directory": "packages/session-backends/sqlite-node"
+	},
+	"files": [
+		"dist",
+		"README.md",
+		"CHANGELOG.md"
+	],
 	"type": "module",
 	"main": "./dist/index.js",
 	"types": "./dist/index.d.ts",
@@ -11,34 +23,23 @@
 			"import": "./dist/index.js"
 		}
 	},
-	"files": [
-		"dist",
-		"README.md",
-		"CHANGELOG.md"
-	],
 	"scripts": {
 		"clean": "node -e \"import('node:fs/promises').then(fs=>fs.rm('dist',{recursive:true,force:true}))\"",
 		"build": "tsgo -p tsconfig.build.json && node ./scripts/prepare-dist.mjs copy-sqlite-migrations",
-		"test": "vitest --run",
-		"coverage": "vitest --run --coverage",
+		"test": "vp test --run",
+		"coverage": "vp test --run --coverage",
 		"prepublishOnly": "npm run clean && npm run build"
 	},
-	"author": "Earendil Works",
-	"license": "MIT",
-	"repository": {
-		"type": "git",
-		"url": "git+https://github.com/earendil-works/pi.git",
-		"directory": "packages/session-backends/sqlite-node"
+	"dependencies": {
+		"@earendil-works/pi-agent-core": "^0.84.2",
+		"@earendil-works/pi-ai": "^0.84.2"
+	},
+	"devDependencies": {
+		"@vitest/coverage-v8": "4.1.10",
+		"vite-plus": "0.2.7",
+		"vitest": "4.1.10"
 	},
 	"engines": {
 		"node": ">=22.19.0"
-	},
-	"dependencies": {
-		"@earendil-works/pi-ai": "^0.84.2",
-		"@earendil-works/pi-agent-core": "^0.84.2"
-	},
-	"devDependencies": {
-		"@vitest/coverage-v8": "4.1.9",
-		"vitest": "4.1.9"
 	}
 }

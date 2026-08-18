@@ -1,6 +1,6 @@
 import { symlink } from "node:fs/promises";
 import { applyPatch } from "diff";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { NodeExecutionEnv } from "../../src/harness/env/nodejs.ts";
 import { type BashToolDetails, createBashTool } from "../../src/harness/tools/bash.ts";
 import { createEditTool } from "../../src/harness/tools/edit.ts";
@@ -248,7 +248,11 @@ describe("AgentHarness tools", () => {
 			expect(received).toMatchObject({ mimeType: "image/bmp", autoResizeImages: false });
 			expect(Array.from(received?.bytes ?? [])).toEqual(Array.from(bmp));
 			expect(textOutput(result)).toContain("[Image converted from image/bmp to image/png.]");
-			expect(result.content).toContainEqual({ type: "image", data: "converted", mimeType: "image/png" });
+			expect(result.content).toContainEqual({
+				type: "image",
+				data: "converted",
+				mimeType: "image/png",
+			});
 		});
 	});
 

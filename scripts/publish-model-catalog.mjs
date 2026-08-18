@@ -1,13 +1,7 @@
 #!/usr/bin/env node
 
 import { createHash } from "node:crypto";
-import {
-	mkdtempSync,
-	readFileSync,
-	readdirSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -112,7 +106,9 @@ function validateBundle(inputDir) {
 		}
 	}
 
-	const shardFiles = readdirSync(providersDir).filter((name) => name.endsWith(".json")).sort();
+	const shardFiles = readdirSync(providersDir)
+		.filter((name) => name.endsWith(".json"))
+		.sort();
 	const expectedShardFiles = providerIds.map((providerId) => `${providerId}.json`).sort();
 	if (!isDeepStrictEqual(shardFiles, expectedShardFiles)) {
 		throw new Error("Provider shard files do not match providers.json");
@@ -157,15 +153,7 @@ function aws(args, { allowNotFound = false } = {}) {
 
 function downloadIndex(bucket, endpoint, outputPath) {
 	return aws(
-		[
-			"s3",
-			"cp",
-			`s3://${bucket}/${CATALOG_INDEX_KEY}`,
-			outputPath,
-			"--endpoint-url",
-			endpoint,
-			"--only-show-errors",
-		],
+		["s3", "cp", `s3://${bucket}/${CATALOG_INDEX_KEY}`, outputPath, "--endpoint-url", endpoint, "--only-show-errors"],
 		{ allowNotFound: true },
 	);
 }
@@ -265,16 +253,20 @@ async function main() {
 		const currentIndexPath = join(temporaryDir, "index-current.json");
 		const hasCurrentIndex = downloadIndex(options.bucket, options.endpoint, currentIndexPath);
 		const currentIndex = hasCurrentIndex ? validateIndex(readJson(currentIndexPath)) : undefined;
-		const currentEntry = currentIndex?.catalogs.find(
-			(catalog) => catalog.minimumPiVersion === MINIMUM_PI_VERSION,
-		);
+		const currentEntry = currentIndex?.catalogs.find((catalog) => catalog.minimumPiVersion === MINIMUM_PI_VERSION);
 		if (currentIndex?.defaultRevision === bundle.revision && currentEntry?.revision === bundle.revision) {
 			console.log(`Model catalog ${bundle.revision} is already current; no objects uploaded.`);
 			return;
 		}
 
 		const revisionPrefix = `${CATALOG_PREFIX}/revisions/${bundle.revision}`;
-		uploadJson(options.bucket, options.endpoint, bundle.modelsPath, `${revisionPrefix}/models.json`, IMMUTABLE_CACHE_CONTROL);
+		uploadJson(
+			options.bucket,
+			options.endpoint,
+			bundle.modelsPath,
+			`${revisionPrefix}/models.json`,
+			IMMUTABLE_CACHE_CONTROL,
+		);
 		uploadJson(
 			options.bucket,
 			options.endpoint,

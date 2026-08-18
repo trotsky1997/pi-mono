@@ -6,26 +6,26 @@ Pi search is a small query interface over committed session entries. The shared 
 
 ```ts
 export interface SessionSearchHit {
-  /** Logical identifier of the session that owns the entry. */
-  readonly sessionId: string;
+	/** Logical identifier of the session that owns the entry. */
+	readonly sessionId: string;
 
-  /** Logical identifier of the entry within that session. */
-  readonly entryId: string;
+	/** Logical identifier of the entry within that session. */
+	readonly entryId: string;
 }
 
 export interface SessionSearchOptions {
-  /** Restrict results to specific canonical entry types. */
-  readonly entryTypes?: readonly Entry["type"][];
+	/** Restrict results to specific canonical entry types. */
+	readonly entryTypes?: readonly Entry["type"][];
 
-  /** Maximum number of hits to return. Backends may return fewer, not more. */
-  readonly limit?: number;
+	/** Maximum number of hits to return. Backends may return fewer, not more. */
+	readonly limit?: number;
 
-  /** Abort signal for cancellation, e.g. search-as-you-type. */
-  readonly signal?: AbortSignal;
+	/** Abort signal for cancellation, e.g. search-as-you-type. */
+	readonly signal?: AbortSignal;
 }
 
 export interface SessionSearch<T extends SessionSearchHit = SessionSearchHit> {
-  search(text: string, options?: SessionSearchOptions): AsyncIterable<T>;
+	search(text: string, options?: SessionSearchOptions): AsyncIterable<T>;
 }
 ```
 
@@ -39,17 +39,17 @@ The base hit is intentionally minimal: `(sessionId, entryId)` is the portable id
 let currentAbortController: AbortController | undefined;
 
 async function updateResults(query: string) {
-  currentAbortController?.abort();
-  const controller = new AbortController();
-  currentAbortController = controller;
+	currentAbortController?.abort();
+	const controller = new AbortController();
+	currentAbortController = controller;
 
-  try {
-    for await (const hit of search.search(query, { limit: 10, signal: controller.signal })) {
-      render(hit);
-    }
-  } catch (error) {
-    if (!(error instanceof Error) || error.name !== "AbortError") throw error;
-  }
+	try {
+		for await (const hit of search.search(query, { limit: 10, signal: controller.signal })) {
+			render(hit);
+		}
+	} catch (error) {
+		if (!(error instanceof Error) || error.name !== "AbortError") throw error;
+	}
 }
 ```
 
@@ -61,17 +61,17 @@ The reusable scanner adapts session-like readables (`getMetadata`, `findEntries`
 
 ```ts
 export interface SessionSearchCandidate {
-  readonly entryId: string;
-  readonly seq: number;
-  readonly type: Entry["type"];
-  readonly timestamp: number;
-  readonly text: string;
-  readonly fields?: Record<string, unknown>;
+	readonly entryId: string;
+	readonly seq: number;
+	readonly type: Entry["type"];
+	readonly timestamp: number;
+	readonly text: string;
+	readonly fields?: Record<string, unknown>;
 }
 
 export interface ScanningSessionSearchHit extends SessionSearchHit {
-  readonly timestamp: number;
-  readonly snippet: string;
+	readonly timestamp: number;
+	readonly snippet: string;
 }
 ```
 
@@ -83,9 +83,9 @@ Already-open sessions or storages can be scanned directly:
 const search = createScanningSessionSearch(sessions);
 
 for await (const hit of search.search("authentication", { limit: 10 })) {
-  const session = sessionsById.get(hit.sessionId)!;
-  const entry = await session.getEntry(hit.entryId);
-  console.log(entry);
+	const session = sessionsById.get(hit.sessionId)!;
+	const entry = await session.getEntry(hit.entryId);
+	console.log(entry);
 }
 ```
 
@@ -93,9 +93,9 @@ JSONL does not need a separate public search adapter. JSONL-backed code can keep
 
 ```ts
 async function* jsonlReadables(jsonl: JsonlSessionRepoOptions, query: JsonlSessionListOptions = {}) {
-  for (const metadata of await listJsonlSessionMetadata(jsonl, query)) {
-    yield loadJsonlSessionStorage(jsonl, metadata);
-  }
+	for (const metadata of await listJsonlSessionMetadata(jsonl, query)) {
+		yield loadJsonlSessionStorage(jsonl, metadata);
+	}
 }
 
 const search = createScanningSessionSearch((query) => jsonlReadables(jsonl, query));
@@ -109,9 +109,9 @@ SQLite search exposes an extended hit:
 
 ```ts
 export interface SqliteSessionSearchHit extends SessionSearchHit {
-  readonly metadata: SqliteSessionMetadata;
-  readonly timestamp: number;
-  readonly score: number;
+	readonly metadata: SqliteSessionMetadata;
+	readonly timestamp: number;
+	readonly score: number;
 }
 ```
 
@@ -119,10 +119,10 @@ export interface SqliteSessionSearchHit extends SessionSearchHit {
 const search = createSqliteSessionSearch({ env, sqlite, databasePath });
 
 for await (const hit of search.search("auth", {
-  entryTypes: ["message", "compaction"],
-  limit: 20,
+	entryTypes: ["message", "compaction"],
+	limit: 20,
 })) {
-  console.log(hit.sessionId, hit.entryId, hit.score);
+	console.log(hit.sessionId, hit.entryId, hit.score);
 }
 ```
 
@@ -139,99 +139,91 @@ This is application-owned glue. Core provides the query contract and JSONL sessi
 ```ts
 import { Client } from "@elastic/elasticsearch";
 import {
-  scanningEntries,
-  type JsonlSessionMetadata,
-  type JsonlSessionRepoOptions,
-  type SessionSearch,
-  type SessionSearchHit,
-  type SessionSearchOptions,
+	scanningEntries,
+	type JsonlSessionMetadata,
+	type JsonlSessionRepoOptions,
+	type SessionSearch,
+	type SessionSearchHit,
+	type SessionSearchOptions,
 } from "@earendil-works/pi-agent-core";
 
 // JSONL-backed code can provide this locally from existing JSONL list/load helpers.
 async function* jsonlReadables(jsonl: JsonlSessionRepoOptions, options: { cwd?: string } = {}) {
-  for (const metadata of await listJsonlSessionMetadata(jsonl, options)) {
-    yield loadJsonlSessionStorage(jsonl, metadata);
-  }
+	for (const metadata of await listJsonlSessionMetadata(jsonl, options)) {
+		yield loadJsonlSessionStorage(jsonl, metadata);
+	}
 }
 
 interface SearchIndexWriter<TItem> {
-  apply(items: TItem[]): Promise<void>;
-  flush?(): Promise<void>;
+	apply(items: TItem[]): Promise<void>;
+	flush?(): Promise<void>;
 }
 
-interface IndexedSessionSearch<T extends SessionSearchHit, TItem>
-  extends SessionSearch<T>, SearchIndexWriter<TItem> {}
+interface IndexedSessionSearch<T extends SessionSearchHit, TItem> extends SessionSearch<T>, SearchIndexWriter<TItem> {}
 
-type ElasticSessionFeedItem =
-  | { type: "upsert"; id: string; body: ElasticSessionDoc }
-  | { type: "delete"; id: string };
+type ElasticSessionFeedItem = { type: "upsert"; id: string; body: ElasticSessionDoc } | { type: "delete"; id: string };
 
 interface ElasticSessionDoc {
-  sessionId: string;
-  entryId: string;
-  seq: number;
-  timestamp: number;
-  cwd: string;
-  text: string;
-  metadata: JsonlSessionMetadata;
-  fields?: Record<string, unknown>;
+	sessionId: string;
+	entryId: string;
+	seq: number;
+	timestamp: number;
+	cwd: string;
+	text: string;
+	metadata: JsonlSessionMetadata;
+	fields?: Record<string, unknown>;
 }
 
 interface ElasticSessionSearchHit extends SessionSearchHit {
-  readonly timestamp: number;
-  readonly snippet: string;
-  readonly score?: number;
+	readonly timestamp: number;
+	readonly snippet: string;
+	readonly score?: number;
 }
 
-class ElasticSessionSearch
-  implements IndexedSessionSearch<ElasticSessionSearchHit, ElasticSessionFeedItem>
-{
-  constructor(
-    private readonly client: Client,
-    private readonly index: string,
-  ) {}
+class ElasticSessionSearch implements IndexedSessionSearch<ElasticSessionSearchHit, ElasticSessionFeedItem> {
+	constructor(
+		private readonly client: Client,
+		private readonly index: string,
+	) {}
 
-  async apply(items: ElasticSessionFeedItem[]): Promise<void> {
-    const operations = items.flatMap((item) => {
-      if (item.type === "delete") {
-        return [{ delete: { _index: this.index, _id: item.id } }];
-      }
-      return [{ index: { _index: this.index, _id: item.id } }, item.body];
-    });
+	async apply(items: ElasticSessionFeedItem[]): Promise<void> {
+		const operations = items.flatMap((item) => {
+			if (item.type === "delete") {
+				return [{ delete: { _index: this.index, _id: item.id } }];
+			}
+			return [{ index: { _index: this.index, _id: item.id } }, item.body];
+		});
 
-    if (operations.length > 0) await this.client.bulk({ operations });
-  }
+		if (operations.length > 0) await this.client.bulk({ operations });
+	}
 
-  async flush(): Promise<void> {
-    await this.client.indices.refresh({ index: this.index });
-  }
+	async flush(): Promise<void> {
+		await this.client.indices.refresh({ index: this.index });
+	}
 
-  async *search(
-    text: string,
-    options: SessionSearchOptions = {},
-  ): AsyncIterable<ElasticSessionSearchHit> {
-    const result = await this.client.search<ElasticSessionDoc>({
-      index: this.index,
-      size: options.limit ?? 20,
-      query: {
-        bool: {
-          must: [{ match: { text } }],
-        },
-      },
-    });
+	async *search(text: string, options: SessionSearchOptions = {}): AsyncIterable<ElasticSessionSearchHit> {
+		const result = await this.client.search<ElasticSessionDoc>({
+			index: this.index,
+			size: options.limit ?? 20,
+			query: {
+				bool: {
+					must: [{ match: { text } }],
+				},
+			},
+		});
 
-    for (const hit of result.hits.hits) {
-      if (!hit._source) continue;
-      if (options.signal?.aborted) throw options.signal.reason;
-      yield {
-        sessionId: hit._source.sessionId,
-        entryId: hit._source.entryId,
-        timestamp: hit._source.timestamp,
-        snippet: hit._source.text,
-        score: hit._score ?? undefined,
-      };
-    }
-  }
+		for (const hit of result.hits.hits) {
+			if (!hit._source) continue;
+			if (options.signal?.aborted) throw options.signal.reason;
+			yield {
+				sessionId: hit._source.sessionId,
+				entryId: hit._source.entryId,
+				timestamp: hit._source.timestamp,
+				snippet: hit._source.text,
+				score: hit._score ?? undefined,
+			};
+		}
+	}
 }
 ```
 
@@ -239,31 +231,33 @@ A catch-up/rebuild job can feed JSONL projections into Elasticsearch without tak
 
 ```ts
 async function indexJsonlSessionsIntoElastic(
-  jsonl: JsonlSessionRepoOptions,
-  elastic: ElasticSessionSearch,
-  options: { cwd?: string } = {},
+	jsonl: JsonlSessionRepoOptions,
+	elastic: ElasticSessionSearch,
+	options: { cwd?: string } = {},
 ): Promise<void> {
-  for await (const session of jsonlReadables(jsonl, { cwd: options.cwd })) {
-    const metadata = await session.getMetadata();
-    for await (const candidate of scanningEntries(session)) {
-      await elastic.apply([{
-        type: "upsert",
-        id: `${metadata.id}:${candidate.entryId}`,
-        body: {
-          sessionId: metadata.id,
-          entryId: candidate.entryId,
-          seq: candidate.seq,
-          timestamp: candidate.timestamp,
-          cwd: metadata.cwd,
-          text: candidate.text,
-          metadata,
-          fields: candidate.fields,
-        },
-      }]);
-    }
-  }
+	for await (const session of jsonlReadables(jsonl, { cwd: options.cwd })) {
+		const metadata = await session.getMetadata();
+		for await (const candidate of scanningEntries(session)) {
+			await elastic.apply([
+				{
+					type: "upsert",
+					id: `${metadata.id}:${candidate.entryId}`,
+					body: {
+						sessionId: metadata.id,
+						entryId: candidate.entryId,
+						seq: candidate.seq,
+						timestamp: candidate.timestamp,
+						cwd: metadata.cwd,
+						text: candidate.text,
+						metadata,
+						fields: candidate.fields,
+					},
+				},
+			]);
+		}
+	}
 
-  await elastic.flush();
+	await elastic.flush();
 }
 ```
 

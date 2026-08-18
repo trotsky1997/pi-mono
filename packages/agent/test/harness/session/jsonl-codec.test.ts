@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
 	encodeHeader,
 	encodeMutation,
@@ -149,7 +149,14 @@ describe("JSONL v4 codec", () => {
 		it.each([
 			{
 				name: "a custom entry without customType",
-				mutation: { kind: "entry", type: "custom", id: "entry", parentId: null, seq: 1, timestamp: 1 },
+				mutation: {
+					kind: "entry",
+					type: "custom",
+					id: "entry",
+					parentId: null,
+					seq: 1,
+					timestamp: 1,
+				},
 			},
 			{
 				name: "an operation_started record without intent",

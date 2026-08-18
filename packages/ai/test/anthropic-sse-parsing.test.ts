@@ -1,6 +1,6 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { Type } from "typebox";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { stream as streamAnthropic } from "../src/api/anthropic-messages.ts";
 import { getModel } from "../src/compat.ts";
 import type { Context, ToolCall } from "../src/types.ts";
@@ -203,7 +203,10 @@ describe("Anthropic raw SSE parsing", () => {
 					delta: { type: "text_delta", text: " plus delta" },
 				}),
 			},
-			{ event: "content_block_stop", data: JSON.stringify({ type: "content_block_stop", index: 0 }) },
+			{
+				event: "content_block_stop",
+				data: JSON.stringify({ type: "content_block_stop", index: 0 }),
+			},
 			{
 				event: "content_block_start",
 				data: JSON.stringify({
@@ -232,7 +235,10 @@ describe("Anthropic raw SSE parsing", () => {
 					delta: { type: "signature_delta", signature: " plus delta" },
 				}),
 			},
-			{ event: "content_block_stop", data: JSON.stringify({ type: "content_block_stop", index: 1 }) },
+			{
+				event: "content_block_stop",
+				data: JSON.stringify({ type: "content_block_stop", index: 1 }),
+			},
 			{
 				event: "message_delta",
 				data: JSON.stringify({

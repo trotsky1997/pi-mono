@@ -37,54 +37,54 @@ import { createProvider, openAICompletionsApi } from "@earendil-works/pi-ai";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 export default function (pi: ExtensionAPI) {
-  pi.registerProvider(createProvider({
-    id: "native-local",
-    name: "Native Local",
-    baseUrl: "http://localhost:8080/v1",
-    auth: {
-      apiKey: {
-        name: "Local server API key",
-        async login(interaction) {
-          return {
-            type: "api_key",
-            key: await interaction.prompt({ type: "secret", message: "API key" })
-          };
-        },
-        async resolve({ credential }) {
-          return credential?.key
-            ? { auth: { apiKey: credential.key }, source: "stored API key" }
-            : undefined;
-        }
-      }
-    },
-    models: [],
-    api: openAICompletionsApi()
-  }));
+	pi.registerProvider(
+		createProvider({
+			id: "native-local",
+			name: "Native Local",
+			baseUrl: "http://localhost:8080/v1",
+			auth: {
+				apiKey: {
+					name: "Local server API key",
+					async login(interaction) {
+						return {
+							type: "api_key",
+							key: await interaction.prompt({ type: "secret", message: "API key" }),
+						};
+					},
+					async resolve({ credential }) {
+						return credential?.key ? { auth: { apiKey: credential.key }, source: "stored API key" } : undefined;
+					},
+				},
+			},
+			models: [],
+			api: openAICompletionsApi(),
+		}),
+	);
 
-  // Legacy provider-config form:
-  // Override baseUrl for existing provider
-  pi.registerProvider("anthropic", {
-    baseUrl: "https://proxy.example.com"
-  });
+	// Legacy provider-config form:
+	// Override baseUrl for existing provider
+	pi.registerProvider("anthropic", {
+		baseUrl: "https://proxy.example.com",
+	});
 
-  // Register new provider with models
-  pi.registerProvider("my-provider", {
-    name: "My Provider",
-    baseUrl: "https://api.example.com",
-    apiKey: "$MY_API_KEY",
-    api: "openai-completions",
-    models: [
-      {
-        id: "my-model",
-        name: "My Model",
-        reasoning: false,
-        input: ["text", "image"],
-        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-        contextWindow: 128000,
-        maxTokens: 4096
-      }
-    ]
-  });
+	// Register new provider with models
+	pi.registerProvider("my-provider", {
+		name: "My Provider",
+		baseUrl: "https://api.example.com",
+		apiKey: "$MY_API_KEY",
+		api: "openai-completions",
+		models: [
+			{
+				id: "my-model",
+				name: "My Model",
+				reasoning: false,
+				input: ["text", "image"],
+				cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+				contextWindow: 128000,
+				maxTokens: 4096,
+			},
+		],
+	});
 }
 ```
 
@@ -97,22 +97,22 @@ The simplest use case: redirect an existing provider through a proxy.
 ```typescript
 // All Anthropic requests now go through your proxy
 pi.registerProvider("anthropic", {
-  baseUrl: "https://proxy.example.com"
+	baseUrl: "https://proxy.example.com",
 });
 
 // Add custom headers to OpenAI requests
 pi.registerProvider("openai", {
-  headers: {
-    "X-Custom-Header": "value"
-  }
+	headers: {
+		"X-Custom-Header": "value",
+	},
 });
 
 // Both baseUrl and headers
 pi.registerProvider("google", {
-  baseUrl: "https://ai-gateway.corp.com/google",
-  headers: {
-    "X-Corp-Auth": "$CORP_AUTH_TOKEN"  // env var or literal
-  }
+	baseUrl: "https://ai-gateway.corp.com/google",
+	headers: {
+		"X-Corp-Auth": "$CORP_AUTH_TOKEN", // env var or literal
+	},
 });
 ```
 
@@ -128,30 +128,30 @@ If the model list comes from a remote endpoint, use an async extension factory:
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 export default async function (pi: ExtensionAPI) {
-  const response = await fetch("http://localhost:1234/v1/models");
-  const payload = (await response.json()) as {
-    data: Array<{
-      id: string;
-      name?: string;
-      context_window?: number;
-      max_tokens?: number;
-    }>;
-  };
+	const response = await fetch("http://localhost:1234/v1/models");
+	const payload = (await response.json()) as {
+		data: Array<{
+			id: string;
+			name?: string;
+			context_window?: number;
+			max_tokens?: number;
+		}>;
+	};
 
-  pi.registerProvider("local-openai", {
-    baseUrl: "http://localhost:1234/v1",
-    apiKey: "$LOCAL_OPENAI_API_KEY",
-    api: "openai-completions",
-    models: payload.data.map((model) => ({
-      id: model.id,
-      name: model.name ?? model.id,
-      reasoning: false,
-      input: ["text"],
-      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-      contextWindow: model.context_window ?? 128000,
-      maxTokens: model.max_tokens ?? 4096,
-    })),
-  });
+	pi.registerProvider("local-openai", {
+		baseUrl: "http://localhost:1234/v1",
+		apiKey: "$LOCAL_OPENAI_API_KEY",
+		api: "openai-completions",
+		models: payload.data.map((model) => ({
+			id: model.id,
+			name: model.name ?? model.id,
+			reasoning: false,
+			input: ["text"],
+			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+			contextWindow: model.context_window ?? 128000,
+			maxTokens: model.max_tokens ?? 4096,
+		})),
+	});
 }
 ```
 
@@ -159,25 +159,25 @@ This registers the fetched models before startup finishes.
 
 ```typescript
 pi.registerProvider("my-llm", {
-  baseUrl: "https://api.my-llm.com/v1",
-  apiKey: "$MY_LLM_API_KEY",  // env var reference
-  api: "openai-completions",  // which streaming API to use
-  models: [
-    {
-      id: "my-llm-large",
-      name: "My LLM Large",
-      reasoning: true,        // supports extended thinking
-      input: ["text", "image"],
-      cost: {
-        input: 3.0,           // $/million tokens
-        output: 15.0,
-        cacheRead: 0.3,
-        cacheWrite: 3.75
-      },
-      contextWindow: 200000,
-      maxTokens: 16384
-    }
-  ]
+	baseUrl: "https://api.my-llm.com/v1",
+	apiKey: "$MY_LLM_API_KEY", // env var reference
+	api: "openai-completions", // which streaming API to use
+	models: [
+		{
+			id: "my-llm-large",
+			name: "My LLM Large",
+			reasoning: true, // supports extended thinking
+			input: ["text", "image"],
+			cost: {
+				input: 3.0, // $/million tokens
+				output: 15.0,
+				cacheRead: 0.3,
+				cacheWrite: 3.75,
+			},
+			contextWindow: 200000,
+			maxTokens: 16384,
+		},
+	],
 });
 ```
 
@@ -192,20 +192,20 @@ Use `pi.unregisterProvider(name)` to remove a provider that was previously regis
 ```typescript
 // Register
 pi.registerProvider("my-llm", {
-  baseUrl: "https://api.my-llm.com/v1",
-  apiKey: "$MY_LLM_API_KEY",
-  api: "openai-completions",
-  models: [
-    {
-      id: "my-llm-large",
-      name: "My LLM Large",
-      reasoning: true,
-      input: ["text", "image"],
-      cost: { input: 3.0, output: 15.0, cacheRead: 0.3, cacheWrite: 3.75 },
-      contextWindow: 200000,
-      maxTokens: 16384
-    }
-  ]
+	baseUrl: "https://api.my-llm.com/v1",
+	apiKey: "$MY_LLM_API_KEY",
+	api: "openai-completions",
+	models: [
+		{
+			id: "my-llm-large",
+			name: "My LLM Large",
+			reasoning: true,
+			input: ["text", "image"],
+			cost: { input: 3.0, output: 15.0, cacheRead: 0.3, cacheWrite: 3.75 },
+			contextWindow: 200000,
+			maxTokens: 16384,
+		},
+	],
 });
 
 // Later, remove it
@@ -220,42 +220,45 @@ Calls made after the initial extension load phase are applied immediately, so no
 
 The `api` field determines which streaming implementation is used:
 
-| API | Use for |
-|-----|---------|
-| `anthropic-messages` | Anthropic Claude API and compatibles |
-| `openai-completions` | OpenAI Chat Completions API and compatibles |
-| `openai-responses` | OpenAI Responses API |
-| `azure-openai-responses` | Azure OpenAI Responses API |
-| `openai-codex-responses` | OpenAI Codex Responses API |
-| `mistral-conversations` | Native Mistral Chat Completions streaming |
-| `google-generative-ai` | Google Generative AI API |
-| `google-vertex` | Google Vertex AI API |
-| `bedrock-converse-stream` | Amazon Bedrock Converse API |
+| API                       | Use for                                     |
+| ------------------------- | ------------------------------------------- |
+| `anthropic-messages`      | Anthropic Claude API and compatibles        |
+| `openai-completions`      | OpenAI Chat Completions API and compatibles |
+| `openai-responses`        | OpenAI Responses API                        |
+| `azure-openai-responses`  | Azure OpenAI Responses API                  |
+| `openai-codex-responses`  | OpenAI Codex Responses API                  |
+| `mistral-conversations`   | Native Mistral Chat Completions streaming   |
+| `google-generative-ai`    | Google Generative AI API                    |
+| `google-vertex`           | Google Vertex AI API                        |
+| `bedrock-converse-stream` | Amazon Bedrock Converse API                 |
 
 Most OpenAI-compatible providers work with `openai-completions`. Use model-level `thinkingLevelMap` for model-specific thinking levels, and `compat` for provider quirks. The `xhigh` and `max` levels are opt-in, require non-null map entries, and may be separated by unsupported holes:
 
 ```typescript
-models: [{
-  id: "custom-model",
-  // ...
-  reasoning: true,
-  thinkingLevelMap: {              // map pi levels to provider values; null hides unsupported levels
-    minimal: null,
-    low: null,
-    medium: null,
-    high: "default",
-    xhigh: null,
-    max: "max"
-  },
-  compat: {
-    supportsDeveloperRole: false,   // use "system" instead of "developer"
-    supportsReasoningEffort: true,
-    maxTokensField: "max_tokens",   // instead of "max_completion_tokens"
-    requiresToolResultName: true,   // tool results need name field
-    thinkingFormat: "qwen",        // top-level enable_thinking: true
-    cacheControlFormat: "anthropic" // Anthropic-style cache_control markers
-  }
-}]
+models: [
+	{
+		id: "custom-model",
+		// ...
+		reasoning: true,
+		thinkingLevelMap: {
+			// map pi levels to provider values; null hides unsupported levels
+			minimal: null,
+			low: null,
+			medium: null,
+			high: "default",
+			xhigh: null,
+			max: "max",
+		},
+		compat: {
+			supportsDeveloperRole: false, // use "system" instead of "developer"
+			supportsReasoningEffort: true,
+			maxTokensField: "max_tokens", // instead of "max_completion_tokens"
+			requiresToolResultName: true, // tool results need name field
+			thinkingFormat: "qwen", // top-level enable_thinking: true
+			cacheControlFormat: "anthropic", // Anthropic-style cache_control markers
+		},
+	},
+];
 ```
 
 Use `openrouter` for OpenRouter-style `reasoning: { effort }` controls. Use `together` for Together-style `reasoning: { enabled }` controls; with `supportsReasoningEffort`, it also sends `reasoning_effort`. Use `qwen-chat-template` for local Qwen-compatible servers that read `chat_template_kwargs.enable_thinking` and need `preserve_thinking`.
@@ -355,28 +358,25 @@ The `callbacks` object provides UI-neutral interactions for the provider-owned f
 
 ```typescript
 interface OAuthLoginCallbacks {
-  // Open URL in browser (for OAuth redirects)
-  onAuth(params: { url: string }): void;
+	// Open URL in browser (for OAuth redirects)
+	onAuth(params: { url: string }): void;
 
-  // Show device code (for device authorization flow)
-  onDeviceCode(params: {
-    userCode: string;
-    verificationUri: string;
-    intervalSeconds?: number;
-    expiresInSeconds?: number;
-  }): void;
+	// Show device code (for device authorization flow)
+	onDeviceCode(params: {
+		userCode: string;
+		verificationUri: string;
+		intervalSeconds?: number;
+		expiresInSeconds?: number;
+	}): void;
 
-  // Show transient progress
-  onProgress?(message: string): void;
+	// Show transient progress
+	onProgress?(message: string): void;
 
-  // Prompt user for input (for manual token entry)
-  onPrompt(params: { message: string }): Promise<string>;
+	// Prompt user for input (for manual token entry)
+	onPrompt(params: { message: string }): Promise<string>;
 
-  // Show an interactive selector, e.g. to choose browser OAuth vs device code
-  onSelect(params: {
-    message: string;
-    options: { id: string; label: string }[];
-  }): Promise<string | undefined>;
+	// Show an interactive selector, e.g. to choose browser OAuth vs device code
+	onSelect(params: { message: string; options: { id: string; label: string }[] }): Promise<string | undefined>;
 }
 ```
 
@@ -386,9 +386,9 @@ Credentials are persisted in `~/.pi/agent/auth.json`:
 
 ```typescript
 interface OAuthCredentials {
-  refresh: string;   // Refresh token (for refreshToken())
-  access: string;    // Access token (returned by getApiKey())
-  expires: number;   // Expiration timestamp in milliseconds
+	refresh: string; // Refresh token (for refreshToken())
+	access: string; // Access token (returned by getApiKey())
+	expires: number; // Expiration timestamp in milliseconds
 }
 ```
 
@@ -397,6 +397,7 @@ interface OAuthCredentials {
 For providers with non-standard APIs, implement `streamSimple`. Study the existing provider implementations before writing your own:
 
 **Reference implementations:**
+
 - [anthropic.ts](https://github.com/earendil-works/pi-mono/blob/main/packages/ai/src/providers/anthropic.ts) - Anthropic Messages API
 - [mistral.ts](https://github.com/earendil-works/pi-mono/blob/main/packages/ai/src/providers/mistral.ts) - Mistral Conversations API
 - [openai-completions.ts](https://github.com/earendil-works/pi-mono/blob/main/packages/ai/src/providers/openai-completions.ts) - OpenAI Chat Completions
@@ -410,71 +411,71 @@ All providers follow the same pattern:
 
 ```typescript
 import {
-  type AssistantMessage,
-  type AssistantMessageEventStream,
-  type Context,
-  type Model,
-  type SimpleStreamOptions,
-  calculateCost,
-  createAssistantMessageEventStream,
+	type AssistantMessage,
+	type AssistantMessageEventStream,
+	type Context,
+	type Model,
+	type SimpleStreamOptions,
+	calculateCost,
+	createAssistantMessageEventStream,
 } from "@earendil-works/pi-ai";
 
 function streamMyProvider(
-  model: Model<any>,
-  context: Context,
-  options?: SimpleStreamOptions
+	model: Model<any>,
+	context: Context,
+	options?: SimpleStreamOptions,
 ): AssistantMessageEventStream {
-  const stream = createAssistantMessageEventStream();
+	const stream = createAssistantMessageEventStream();
 
-  (async () => {
-    // Initialize output message
-    const output: AssistantMessage = {
-      role: "assistant",
-      content: [],
-      api: model.api,
-      provider: model.provider,
-      model: model.id,
-      usage: {
-        input: 0,
-        output: 0,
-        cacheRead: 0,
-        cacheWrite: 0,
-        totalTokens: 0,
-        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-      },
-      stopReason: "pending",
-      timestamp: Date.now(),
-    };
+	(async () => {
+		// Initialize output message
+		const output: AssistantMessage = {
+			role: "assistant",
+			content: [],
+			api: model.api,
+			provider: model.provider,
+			model: model.id,
+			usage: {
+				input: 0,
+				output: 0,
+				cacheRead: 0,
+				cacheWrite: 0,
+				totalTokens: 0,
+				cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+			},
+			stopReason: "pending",
+			timestamp: Date.now(),
+		};
 
-    try {
-      // Push start event
-      stream.push({ type: "start", partial: output });
+		try {
+			// Push start event
+			stream.push({ type: "start", partial: output });
 
-      // Make API request and process response...
-      // Push content events as they arrive and set stopReason from the terminal event.
-      if (output.stopReason === "pending") {
-        throw new Error("Provider stream ended without a stop reason");
-      }
-      if (output.stopReason === "error" || output.stopReason === "aborted") {
-        throw new Error(output.errorMessage || "An unknown error occurred");
-      }
+			// Make API request and process response...
+			// Push content events as they arrive and set stopReason from the terminal event.
+			if (output.stopReason === "pending") {
+				throw new Error("Provider stream ended without a stop reason");
+			}
+			if (output.stopReason === "error" || output.stopReason === "aborted") {
+				throw new Error(output.errorMessage || "An unknown error occurred");
+			}
 
-      // Push done event
-      stream.push({
-        type: "done",
-        reason: output.stopReason,
-        message: output
-      });
-      stream.end();
-    } catch (error) {
-      output.stopReason = options?.signal?.aborted ? "aborted" : "error";
-      output.errorMessage = error instanceof Error ? error.message : String(error);
-      stream.push({ type: "error", reason: output.stopReason, error: output });
-      stream.end();
-    }
-  })();
+			// Push done event
+			stream.push({
+				type: "done",
+				reason: output.stopReason,
+				message: output,
+			});
+			stream.end();
+		} catch (error) {
+			output.stopReason = options?.signal?.aborted ? "aborted" : "error";
+			output.errorMessage = error instanceof Error ? error.message : String(error);
+			stream.push({ type: "error", reason: output.stopReason, error: output });
+			stream.end();
+		}
+	})();
 
-  return stream;
+	return stream;
 }
 ```
 
@@ -511,8 +512,8 @@ stream.push({ type: "text_start", contentIndex: output.content.length - 1, parti
 // As text arrives
 const block = output.content[contentIndex];
 if (block.type === "text") {
-  block.text += delta;
-  stream.push({ type: "text_delta", contentIndex, delta, partial: output });
+	block.text += delta;
+	stream.push({ type: "text_delta", contentIndex, delta, partial: output });
 }
 
 // When block completes
@@ -526,10 +527,10 @@ Tool calls require accumulating JSON and parsing:
 ```typescript
 // Start tool call
 output.content.push({
-  type: "toolCall",
-  id: toolCallId,
-  name: toolName,
-  arguments: {}
+	type: "toolCall",
+	id: toolCallId,
+	name: toolName,
+	arguments: {},
 });
 stream.push({ type: "toolcall_start", contentIndex: output.content.length - 1, partial: output });
 
@@ -537,16 +538,16 @@ stream.push({ type: "toolcall_start", contentIndex: output.content.length - 1, p
 let partialJson = "";
 partialJson += jsonDelta;
 try {
-  block.arguments = JSON.parse(partialJson);
+	block.arguments = JSON.parse(partialJson);
 } catch {}
 stream.push({ type: "toolcall_delta", contentIndex, delta: jsonDelta, partial: output });
 
 // Complete
 stream.push({
-  type: "toolcall_end",
-  contentIndex,
-  toolCall: { type: "toolCall", id, name, arguments: block.arguments },
-  partial: output
+	type: "toolcall_end",
+	contentIndex,
+	toolCall: { type: "toolCall", id, name, arguments: block.arguments },
+	partial: output,
 });
 ```
 
@@ -559,8 +560,7 @@ output.usage.input = response.usage.input_tokens;
 output.usage.output = response.usage.output_tokens;
 output.usage.cacheRead = response.usage.cache_read_tokens ?? 0;
 output.usage.cacheWrite = response.usage.cache_write_tokens ?? 0;
-output.usage.totalTokens = output.usage.input + output.usage.output +
-                           output.usage.cacheRead + output.usage.cacheWrite;
+output.usage.totalTokens = output.usage.input + output.usage.output + output.usage.cacheRead + output.usage.cacheWrite;
 calculateCost(model, output.usage);
 ```
 
@@ -579,29 +579,25 @@ If your provider returns overflow errors with a message pi does not recognize, n
 const MY_PROVIDER_OVERFLOW_PATTERN = /your provider's overflow phrase/i;
 
 export default function (pi: ExtensionAPI) {
-  pi.registerProvider("my-provider", { /* ... */ });
+	pi.registerProvider("my-provider", {/* ... */});
 
-  pi.on("message_end", (event, ctx) => {
-    const message = event.message;
-    if (message.role !== "assistant") return;
-    if (message.stopReason !== "error") return;
-    if (
-      message.provider !== "my-provider" &&
-      ctx.model?.provider !== "my-provider"
-    )
-      return;
+	pi.on("message_end", (event, ctx) => {
+		const message = event.message;
+		if (message.role !== "assistant") return;
+		if (message.stopReason !== "error") return;
+		if (message.provider !== "my-provider" && ctx.model?.provider !== "my-provider") return;
 
-    const errorMessage = message.errorMessage ?? "";
-    if (errorMessage.includes("context_length_exceeded")) return;
-    if (!MY_PROVIDER_OVERFLOW_PATTERN.test(errorMessage)) return;
+		const errorMessage = message.errorMessage ?? "";
+		if (errorMessage.includes("context_length_exceeded")) return;
+		if (!MY_PROVIDER_OVERFLOW_PATTERN.test(errorMessage)) return;
 
-    return {
-      message: {
-        ...message,
-        errorMessage: `context_length_exceeded: ${errorMessage}`,
-      },
-    };
-  });
+		return {
+			message: {
+				...message,
+				errorMessage: `context_length_exceeded: ${errorMessage}`,
+			},
+		};
+	});
 }
 ```
 
@@ -636,19 +632,19 @@ pi.registerProvider("my-provider", {
 
 Test your provider against the same test suites used by built-in providers. Copy and adapt these test files from [packages/ai/test/](https://github.com/earendil-works/pi-mono/tree/main/packages/ai/test):
 
-| Test | Purpose |
-|------|---------|
-| `stream.test.ts` | Basic streaming, text output |
-| `tokens.test.ts` | Token counting and usage |
-| `abort.test.ts` | AbortSignal handling |
-| `empty.test.ts` | Empty/minimal responses |
-| `context-overflow.test.ts` | Context window limits |
-| `image-limits.test.ts` | Image input handling |
-| `unicode-surrogate.test.ts` | Unicode edge cases |
-| `tool-call-without-result.test.ts` | Tool call edge cases |
-| `image-tool-result.test.ts` | Images in tool results |
-| `total-tokens.test.ts` | Total token calculation |
-| `cross-provider-handoff.test.ts` | Context handoff between providers |
+| Test                               | Purpose                           |
+| ---------------------------------- | --------------------------------- |
+| `stream.test.ts`                   | Basic streaming, text output      |
+| `tokens.test.ts`                   | Token counting and usage          |
+| `abort.test.ts`                    | AbortSignal handling              |
+| `empty.test.ts`                    | Empty/minimal responses           |
+| `context-overflow.test.ts`         | Context window limits             |
+| `image-limits.test.ts`             | Image input handling              |
+| `unicode-surrogate.test.ts`        | Unicode edge cases                |
+| `tool-call-without-result.test.ts` | Tool call edge cases              |
+| `image-tool-result.test.ts`        | Images in tool results            |
+| `total-tokens.test.ts`             | Total token calculation           |
+| `cross-provider-handoff.test.ts`   | Context handoff between providers |
 
 Run tests with your provider/model pairs to verify compatibility.
 
@@ -656,41 +652,37 @@ Run tests with your provider/model pairs to verify compatibility.
 
 ```typescript
 interface ProviderConfig {
-  /** Display name for the provider in UI such as /login. */
-  name?: string;
+	/** Display name for the provider in UI such as /login. */
+	name?: string;
 
-  /** API endpoint URL. Required when defining models. */
-  baseUrl?: string;
+	/** API endpoint URL. Required when defining models. */
+	baseUrl?: string;
 
-  /** API key literal, env interpolation ($ENV_VAR or ${ENV_VAR}), or !command. Required when defining models (unless oauth). */
-  apiKey?: string;
+	/** API key literal, env interpolation ($ENV_VAR or ${ENV_VAR}), or !command. Required when defining models (unless oauth). */
+	apiKey?: string;
 
-  /** API type for streaming. Required at provider or model level when defining models. */
-  api?: Api;
+	/** API type for streaming. Required at provider or model level when defining models. */
+	api?: Api;
 
-  /** Custom streaming implementation for non-standard APIs. */
-  streamSimple?: (
-    model: Model<Api>,
-    context: Context,
-    options?: SimpleStreamOptions
-  ) => AssistantMessageEventStream;
+	/** Custom streaming implementation for non-standard APIs. */
+	streamSimple?: (model: Model<Api>, context: Context, options?: SimpleStreamOptions) => AssistantMessageEventStream;
 
-  /** Custom headers to include in requests. Values use the same resolution syntax as apiKey. */
-  headers?: Record<string, string>;
+	/** Custom headers to include in requests. Values use the same resolution syntax as apiKey. */
+	headers?: Record<string, string>;
 
-  /** If true, adds Authorization: Bearer header with the resolved API key. */
-  authHeader?: boolean;
+	/** If true, adds Authorization: Bearer header with the resolved API key. */
+	authHeader?: boolean;
 
-  /** Models to register. If provided, replaces all existing models for this provider. */
-  models?: ProviderModelConfig[];
+	/** Models to register. If provided, replaces all existing models for this provider. */
+	models?: ProviderModelConfig[];
 
-  /** OAuth provider for /login support. */
-  oauth?: {
-    name: string;
-    login(callbacks: OAuthLoginCallbacks): Promise<OAuthCredentials>;
-    refreshToken(credentials: OAuthCredentials, signal: AbortSignal): Promise<OAuthCredentials>;
-    getApiKey(credentials: OAuthCredentials): string;
-  };
+	/** OAuth provider for /login support. */
+	oauth?: {
+		name: string;
+		login(callbacks: OAuthLoginCallbacks): Promise<OAuthCredentials>;
+		refreshToken(credentials: OAuthCredentials, signal: AbortSignal): Promise<OAuthCredentials>;
+		getApiKey(credentials: OAuthCredentials): string;
+	};
 }
 ```
 
@@ -698,77 +690,102 @@ interface ProviderConfig {
 
 ```typescript
 interface ProviderModelConfig {
-  /** Model ID (e.g., "claude-sonnet-4-20250514"). */
-  id: string;
+	/** Model ID (e.g., "claude-sonnet-4-20250514"). */
+	id: string;
 
-  /** Display name (e.g., "Claude 4 Sonnet"). */
-  name: string;
+	/** Display name (e.g., "Claude 4 Sonnet"). */
+	name: string;
 
-  /** API type override for this specific model. */
-  api?: Api;
+	/** API type override for this specific model. */
+	api?: Api;
 
-  /** API endpoint URL override for this specific model. */
-  baseUrl?: string;
+	/** API endpoint URL override for this specific model. */
+	baseUrl?: string;
 
-  /** Whether the model supports extended thinking. */
-  reasoning: boolean;
+	/** Whether the model supports extended thinking. */
+	reasoning: boolean;
 
-  /** Maps pi thinking levels to provider/model-specific values; null marks a level unsupported. */
-  thinkingLevelMap?: Partial<Record<"off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max", string | null>>;
+	/** Maps pi thinking levels to provider/model-specific values; null marks a level unsupported. */
+	thinkingLevelMap?: Partial<Record<"off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max", string | null>>;
 
-  /** Supported input types. */
-  input: ("text" | "image")[];
+	/** Supported input types. */
+	input: ("text" | "image")[];
 
-  /** Cost per million tokens (for usage tracking). */
-  cost: {
-    input: number;
-    output: number;
-    cacheRead: number;
-    cacheWrite: number;
-  };
+	/** Cost per million tokens (for usage tracking). */
+	cost: {
+		input: number;
+		output: number;
+		cacheRead: number;
+		cacheWrite: number;
+	};
 
-  /** Maximum context window size in tokens. */
-  contextWindow: number;
+	/** Maximum context window size in tokens. */
+	contextWindow: number;
 
-  /** Maximum output tokens. */
-  maxTokens: number;
+	/** Maximum output tokens. */
+	maxTokens: number;
 
-  /** Custom headers for this specific model. */
-  headers?: Record<string, string>;
+	/** Custom headers for this specific model. */
+	headers?: Record<string, string>;
 
-  /** Compatibility settings for the selected API. */
-  compat?: {
-    // openai-completions
-    supportsStore?: boolean;
-    supportsDeveloperRole?: boolean;
-    supportsReasoningEffort?: boolean;
-    supportsUsageInStreaming?: boolean;
-    supportsFinishReason?: boolean;
-    supportsStrictMode?: boolean;
-    supportsOpenAIGrammarTools?: boolean; // openai-completions/openai-responses; false falls back to normal function tools
-    maxTokensField?: "max_completion_tokens" | "max_tokens";
-    requiresToolResultName?: boolean;
-    requiresAssistantAfterToolResult?: boolean;
-    requiresThinkingAsText?: boolean;
-    requiresReasoningContentOnAssistantMessages?: boolean;
-    thinkingFormat?: "openai" | "openrouter" | "deepseek" | "together" | "baseten" | "zai" | "qwen" | "chat-template" | "qwen-chat-template" | "string-thinking" | "ant-ling";
-    chatTemplateKwargs?: Record<string, string | number | boolean | null | { "$var": "thinking.enabled" | "thinking.effort" | "thinking.budget"; omitWhenOff?: boolean }>;
-    chatTemplateArgs?: Record<string, string | number | boolean | null | { "$var": "thinking.enabled" | "thinking.effort" | "thinking.budget"; omitWhenOff?: boolean }>;
-    thinkingTokenBudgetField?: "thinking_token_budget" | "thinking_budget" | "thinking_budget_tokens";
-    supportsThinkingTokenBudget?: boolean;
-    cacheControlFormat?: "anthropic";
-    sessionAffinityFormat?: "openai" | "openai-nosession" | "openrouter";
-    sendSessionAffinityHeaders?: boolean;
+	/** Compatibility settings for the selected API. */
+	compat?: {
+		// openai-completions
+		supportsStore?: boolean;
+		supportsDeveloperRole?: boolean;
+		supportsReasoningEffort?: boolean;
+		supportsUsageInStreaming?: boolean;
+		supportsFinishReason?: boolean;
+		supportsStrictMode?: boolean;
+		supportsOpenAIGrammarTools?: boolean; // openai-completions/openai-responses; false falls back to normal function tools
+		maxTokensField?: "max_completion_tokens" | "max_tokens";
+		requiresToolResultName?: boolean;
+		requiresAssistantAfterToolResult?: boolean;
+		requiresThinkingAsText?: boolean;
+		requiresReasoningContentOnAssistantMessages?: boolean;
+		thinkingFormat?:
+			| "openai"
+			| "openrouter"
+			| "deepseek"
+			| "together"
+			| "baseten"
+			| "zai"
+			| "qwen"
+			| "chat-template"
+			| "qwen-chat-template"
+			| "string-thinking"
+			| "ant-ling";
+		chatTemplateKwargs?: Record<
+			string,
+			| string
+			| number
+			| boolean
+			| null
+			| { $var: "thinking.enabled" | "thinking.effort" | "thinking.budget"; omitWhenOff?: boolean }
+		>;
+		chatTemplateArgs?: Record<
+			string,
+			| string
+			| number
+			| boolean
+			| null
+			| { $var: "thinking.enabled" | "thinking.effort" | "thinking.budget"; omitWhenOff?: boolean }
+		>;
+		thinkingTokenBudgetField?: "thinking_token_budget" | "thinking_budget" | "thinking_budget_tokens";
+		supportsThinkingTokenBudget?: boolean;
+		cacheControlFormat?: "anthropic";
+		sessionAffinityFormat?: "openai" | "openai-nosession" | "openrouter";
+		sendSessionAffinityHeaders?: boolean;
 
-    // anthropic-messages
-    supportsEagerToolInputStreaming?: boolean;
-    supportsLongCacheRetention?: boolean;
-    sendSessionAffinityHeaders?: boolean;
-    supportsCacheControlOnTools?: boolean;
-    forceAdaptiveThinking?: boolean;
-    allowEmptySignature?: boolean;
-    supportsStrictTools?: boolean;
-  };
+		// anthropic-messages
+		supportsEagerToolInputStreaming?: boolean;
+		supportsLongCacheRetention?: boolean;
+		sendSessionAffinityHeaders?: boolean;
+		supportsCacheControlOnTools?: boolean;
+		forceAdaptiveThinking?: boolean;
+		allowEmptySignature?: boolean;
+		supportsStrictTools?: boolean;
+	};
 }
 ```
 

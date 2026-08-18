@@ -1,5 +1,5 @@
 import { Type } from "typebox";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { complete, getModel } from "../src/compat.ts";
 import type { Api, Context, Model, StreamOptions, ToolResultMessage } from "../src/types.ts";
 
@@ -260,7 +260,12 @@ async function testUnpairedHighSurrogate<TApi extends Api>(llm: Model<TApi>, opt
 		role: "toolResult",
 		toolCallId: toolCallId,
 		toolName: "test_tool",
-		content: [{ type: "text", text: `Text with unpaired surrogate: ${unpairedSurrogate} <- should be sanitized` }],
+		content: [
+			{
+				type: "text",
+				text: `Text with unpaired surrogate: ${unpairedSurrogate} <- should be sanitized`,
+			},
+		],
 		isError: false,
 		timestamp: Date.now(),
 	};

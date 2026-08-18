@@ -12,7 +12,7 @@ import { NodeExecutionEnv } from "@earendil-works/pi-agent-core/node";
 import { createModels } from "@earendil-works/pi-ai";
 import { getModel } from "@earendil-works/pi-ai/compat";
 import { Type } from "typebox";
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vite-plus/test";
 import {
 	buildCodingAgentHarnessSystemPrompt,
 	type CodingAgentHarnessTool,
@@ -78,7 +78,11 @@ describe("coding-agent Harness construction", () => {
 			expect(await created.harness.getActiveTools()).toEqual(["read", "bash", "edit", "write"]);
 			expect((await created.harness.getTools()).map((tool) => tool.name)).toEqual(["read", "bash", "edit", "write"]);
 			expect(await created.harness.getStreamOptions()).toEqual({ maxTokens: 123 });
-			expect(await created.harness.getRetryPolicy()).toEqual({ enabled: true, maxRetries: 2, baseDelayMs: 10 });
+			expect(await created.harness.getRetryPolicy()).toEqual({
+				enabled: true,
+				maxRetries: 2,
+				baseDelayMs: 10,
+			});
 			expect(await created.harness.getSteeringMode()).toBe("all");
 			expect(await created.harness.getFollowUpMode()).toBe("all");
 		} finally {

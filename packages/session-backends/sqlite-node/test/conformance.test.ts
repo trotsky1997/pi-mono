@@ -5,7 +5,7 @@ import {
 	createSessionBackendConformance,
 	type SessionBackendFixture,
 } from "@earendil-works/pi-agent-core/session/testing";
-import { describe, it } from "vitest";
+import { describe, it } from "vite-plus/test";
 import { createNodeSqliteFactory, type SqliteSessionMetadata, SqliteSessionRepository } from "../src/index.ts";
 import { createTempDir } from "./test-utils.ts";
 

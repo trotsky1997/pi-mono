@@ -2,7 +2,7 @@ import { lstat, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ServerMessageDecoder } from "@earendil-works/pi-protocol";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "vite-plus/test";
 import type { ByteConnection } from "../src/connection.ts";
 import { PiServer } from "../src/index.ts";
 import { TestServerService } from "../src/testing/index.ts";

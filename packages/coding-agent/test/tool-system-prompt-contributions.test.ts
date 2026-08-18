@@ -1,9 +1,6 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { bashToolSystemPromptContribution, createBashToolDefinition } from "../src/core/tools/bash.ts";
 import { createEditToolDefinition, editToolSystemPromptContribution } from "../src/core/tools/edit.ts";
-import { createFindToolDefinition, findToolSystemPromptContribution } from "../src/core/tools/find.ts";
-import { createGrepToolDefinition, grepToolSystemPromptContribution } from "../src/core/tools/grep.ts";
-import { createLsToolDefinition, lsToolSystemPromptContribution } from "../src/core/tools/ls.ts";
 import { createReadToolDefinition, readToolSystemPromptContribution } from "../src/core/tools/read.ts";
 import { createWriteToolDefinition, writeToolSystemPromptContribution } from "../src/core/tools/write.ts";
 
@@ -12,9 +9,6 @@ const cases = [
 	["bash", bashToolSystemPromptContribution, createBashToolDefinition],
 	["edit", editToolSystemPromptContribution, createEditToolDefinition],
 	["write", writeToolSystemPromptContribution, createWriteToolDefinition],
-	["grep", grepToolSystemPromptContribution, createGrepToolDefinition],
-	["find", findToolSystemPromptContribution, createFindToolDefinition],
-	["ls", lsToolSystemPromptContribution, createLsToolDefinition],
 ] as const;
 
 describe("built-in tool system prompt contributions", () => {

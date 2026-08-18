@@ -25,18 +25,18 @@ const model = models.getModel("anthropic", "claude-sonnet-4-6");
 if (!model) throw new Error("Model not found");
 
 const agent = new Agent({
-  initialState: {
-    systemPrompt: "You are a helpful assistant.",
-    model,
-  },
-  streamFn: models.streamSimple.bind(models),
+	initialState: {
+		systemPrompt: "You are a helpful assistant.",
+		model,
+	},
+	streamFn: models.streamSimple.bind(models),
 });
 
 agent.subscribe((event) => {
-  if (event.type === "message_update" && event.assistantMessageEvent.type === "text_delta") {
-    // Stream just the new text chunk
-    process.stdout.write(event.assistantMessageEvent.delta);
-  }
+	if (event.type === "message_update" && event.assistantMessageEvent.type === "text_delta") {
+		// Stream just the new text chunk
+		process.stdout.write(event.assistantMessageEvent.delta);
+	}
 });
 
 await agent.prompt("Hello!");
@@ -47,6 +47,7 @@ await agent.prompt("Hello!");
 ### AgentMessage vs LLM Message
 
 The agent works with `AgentMessage`, a flexible type that can include:
+
 - Standard LLM messages (`user`, `assistant`, `toolResult`)
 - Custom app-specific message types via declaration merging
 
@@ -127,17 +128,17 @@ The `Agent` class accepts `shouldStopAfterTurn` in `AgentOptions`. Low-level loo
 
 ```typescript
 const stream = agentLoop(
-  prompts,
-  context,
-  {
-    model,
-    convertToLlm,
-    shouldStopAfterTurn: async ({ message, toolResults, context, newMessages }) => {
-      return shouldCompactBeforeNextTurn(context.messages);
-    },
-  },
-  undefined,
-  models.streamSimple.bind(models),
+	prompts,
+	context,
+	{
+		model,
+		convertToLlm,
+		shouldStopAfterTurn: async ({ message, toolResults, context, newMessages }) => {
+			return shouldCompactBeforeNextTurn(context.messages);
+		},
+	},
+	undefined,
+	models.streamSimple.bind(models),
 );
 ```
 
@@ -158,18 +159,18 @@ The last message in context must be `user` or `toolResult` (not `assistant`).
 
 ### Event Types
 
-| Event | Description |
-|-------|-------------|
-| `agent_start` | Agent begins processing |
-| `agent_end` | Final event for the run. Awaited subscribers for this event still count toward settlement |
-| `turn_start` | New turn begins (one LLM call + tool executions) |
-| `turn_end` | Turn completes with assistant message and tool results |
-| `message_start` | Any message begins (user, assistant, toolResult) |
-| `message_update` | **Assistant only.** Includes `assistantMessageEvent` with delta |
-| `message_end` | Message completes |
-| `tool_execution_start` | Tool begins |
-| `tool_execution_update` | Tool streams progress |
-| `tool_execution_end` | Tool completes |
+| Event                   | Description                                                                               |
+| ----------------------- | ----------------------------------------------------------------------------------------- |
+| `agent_start`           | Agent begins processing                                                                   |
+| `agent_end`             | Final event for the run. Awaited subscribers for this event still count toward settlement |
+| `turn_start`            | New turn begins (one LLM call + tool executions)                                          |
+| `turn_end`              | Turn completes with assistant message and tool results                                    |
+| `message_start`         | Any message begins (user, assistant, toolResult)                                          |
+| `message_update`        | **Assistant only.** Includes `assistantMessageEvent` with delta                           |
+| `message_end`           | Message completes                                                                         |
+| `tool_execution_start`  | Tool begins                                                                               |
+| `tool_execution_update` | Tool streams progress                                                                     |
+| `tool_execution_end`    | Tool completes                                                                            |
 
 `Agent.subscribe()` listeners are awaited in registration order. `agent_end` means no more loop events will be emitted, but `await agent.waitForIdle()` and `await agent.prompt(...)` only settle after awaited `agent_end` listeners finish.
 
@@ -246,15 +247,15 @@ const agent = new Agent({
 
 ```typescript
 interface AgentState {
-  systemPrompt: string;
-  model: Model<any>;
-  thinkingLevel: ThinkingLevel;
-  tools: AgentTool<any>[];
-  messages: AgentMessage[];
-  readonly isStreaming: boolean;
-  readonly streamingMessage?: AgentMessage;
-  readonly pendingToolCalls: ReadonlySet<string>;
-  readonly errorMessage?: string;
+	systemPrompt: string;
+	model: Model<any>;
+	thinkingLevel: ThinkingLevel;
+	tools: AgentTool<any>[];
+	messages: AgentMessage[];
+	readonly isStreaming: boolean;
+	readonly streamingMessage?: AgentMessage;
+	readonly pendingToolCalls: ReadonlySet<string>;
+	readonly errorMessage?: string;
 }
 ```
 
@@ -275,9 +276,7 @@ During streaming, `agent.state.streamingMessage` contains the current partial as
 await agent.prompt("Hello");
 
 // With images
-await agent.prompt("What's in this image?", [
-  { type: "image", data: base64Data, mimeType: "image/jpeg" }
-]);
+await agent.prompt("What's in this image?", [{ type: "image", data: base64Data, mimeType: "image/jpeg" }]);
 
 // AgentMessage directly
 await agent.prompt({ role: "user", content: "Hello", timestamp: Date.now() });
@@ -308,17 +307,17 @@ agent.reset();
 agent.sessionId = "session-123";
 
 agent.thinkingBudgets = {
-  minimal: 128,
-  low: 512,
-  medium: 1024,
-  high: 2048,
+	minimal: 128,
+	low: 512,
+	medium: 1024,
+	high: 2048,
 };
 ```
 
 ### Control
 
 ```typescript
-agent.abort();           // Cancel current operation
+agent.abort(); // Cancel current operation
 await agent.waitForIdle(); // Wait for completion
 ```
 
@@ -326,10 +325,10 @@ await agent.waitForIdle(); // Wait for completion
 
 ```typescript
 const unsubscribe = agent.subscribe(async (event, signal) => {
-  if (event.type === "agent_end") {
-    // Final barrier work for the run
-    await flushSessionState(signal);
-  }
+	if (event.type === "agent_end") {
+		// Final barrier work for the run
+		await flushSessionState(signal);
+	}
 });
 unsubscribe();
 ```
@@ -344,16 +343,16 @@ agent.followUpMode = "one-at-a-time";
 
 // While agent is running tools
 agent.steer({
-  role: "user",
-  content: "Stop! Do this instead.",
-  timestamp: Date.now(),
+	role: "user",
+	content: "Stop! Do this instead.",
+	timestamp: Date.now(),
 });
 
 // After the agent finishes its current work
 agent.followUp({
-  role: "user",
-  content: "Also summarize the result.",
-  timestamp: Date.now(),
+	role: "user",
+	content: "Also summarize the result.",
+	timestamp: Date.now(),
 });
 
 const steeringMode = agent.steeringMode;
@@ -367,6 +366,7 @@ agent.clearAllQueues();
 Use clearSteeringQueue, clearFollowUpQueue, or clearAllQueues to drop queued messages.
 
 When steering messages are detected after a turn completes:
+
 1. All tool calls from the current assistant message have already finished
 2. Steering messages are injected
 3. The LLM responds on the next turn
@@ -379,9 +379,9 @@ Extend `AgentMessage` via declaration merging:
 
 ```typescript
 declare module "@earendil-works/pi-agent-core" {
-  interface CustomAgentMessages {
-    notification: { role: "notification"; text: string; timestamp: number };
-  }
+	interface CustomAgentMessages {
+		notification: { role: "notification"; text: string; timestamp: number };
+	}
 }
 
 // Now valid
@@ -392,11 +392,12 @@ Handle custom types in `convertToLlm`:
 
 ```typescript
 const agent = new Agent({
-  streamFn: models.streamSimple.bind(models),
-  convertToLlm: (messages) => messages.flatMap(m => {
-    if (m.role === "notification") return []; // Filter out
-    return [m];
-  }),
+	streamFn: models.streamSimple.bind(models),
+	convertToLlm: (messages) =>
+		messages.flatMap((m) => {
+			if (m.role === "notification") return []; // Filter out
+			return [m];
+		}),
 });
 ```
 
@@ -408,30 +409,30 @@ Define tools using `AgentTool`:
 import { Type } from "typebox";
 
 const readFileTool: AgentTool = {
-  name: "read_file",
-  label: "Read File",  // For UI display
-  description: "Read a file's contents",
-  parameters: Type.Object({
-    path: Type.String({ description: "File path" }),
-  }),
-  // Override execution mode for this tool (optional).
-  // "sequential" forces the entire batch to run one at a time.
-  // "parallel" allows concurrent execution with other tool calls.
-  // If omitted, the global toolExecution config applies.
-  executionMode: "sequential",
-  execute: async (toolCallId, params, signal, onUpdate) => {
-    const content = await fs.readFile(params.path, "utf-8");
+	name: "read_file",
+	label: "Read File", // For UI display
+	description: "Read a file's contents",
+	parameters: Type.Object({
+		path: Type.String({ description: "File path" }),
+	}),
+	// Override execution mode for this tool (optional).
+	// "sequential" forces the entire batch to run one at a time.
+	// "parallel" allows concurrent execution with other tool calls.
+	// If omitted, the global toolExecution config applies.
+	executionMode: "sequential",
+	execute: async (toolCallId, params, signal, onUpdate) => {
+		const content = await fs.readFile(params.path, "utf-8");
 
-    // Optional: stream progress
-    onUpdate?.({ content: [{ type: "text", text: "Reading..." }], details: {} });
+		// Optional: stream progress
+		onUpdate?.({ content: [{ type: "text", text: "Reading..." }], details: {} });
 
-    // Optional: add `terminate: true` here to skip the automatic follow-up LLM call
-    // when every finalized tool result in the batch does the same.
-    return {
-      content: [{ type: "text", text: content }],
-      details: { path: params.path, size: content.length },
-    };
-  },
+		// Optional: add `terminate: true` here to skip the automatic follow-up LLM call
+		// when every finalized tool result in the batch does the same.
+		return {
+			content: [{ type: "text", text: content }],
+			details: { path: params.path, size: content.length },
+		};
+	},
 };
 
 agent.state.tools = [readFileTool];
@@ -443,12 +444,12 @@ agent.state.tools = [readFileTool];
 
 ```typescript
 execute: async (toolCallId, params, signal, onUpdate) => {
-  if (!fs.existsSync(params.path)) {
-    throw new Error(`File not found: ${params.path}`);
-  }
-  // Return content only on success
-  return { content: [{ type: "text", text: "..." }] };
-}
+	if (!fs.existsSync(params.path)) {
+		throw new Error(`File not found: ${params.path}`);
+	}
+	// Return content only on success
+	return { content: [{ type: "text", text: "..." }] };
+};
 ```
 
 Thrown errors are caught by the agent and reported to the LLM as tool errors with `isError: true`.
@@ -463,12 +464,12 @@ For browser apps that proxy through a backend:
 import { Agent, streamProxy } from "@earendil-works/pi-agent-core";
 
 const agent = new Agent({
-  streamFn: (model, context, options) =>
-    streamProxy(model, context, {
-      ...options,
-      authToken: "...",
-      proxyUrl: "https://your-server.com",
-    }),
+	streamFn: (model, context, options) =>
+		streamProxy(model, context, {
+			...options,
+			authToken: "...",
+			proxyUrl: "https://your-server.com",
+		}),
 });
 ```
 
@@ -480,29 +481,29 @@ For direct control without the Agent class:
 import { agentLoop, agentLoopContinue } from "@earendil-works/pi-agent-core";
 
 const context: AgentContext = {
-  systemPrompt: "You are helpful.",
-  messages: [],
-  tools: [],
+	systemPrompt: "You are helpful.",
+	messages: [],
+	tools: [],
 };
 
 const config: AgentLoopConfig = {
-  model: getModel("openai", "gpt-4o"),
-  convertToLlm: (msgs) => msgs.filter(m => ["user", "assistant", "toolResult"].includes(m.role)),
-  toolExecution: "parallel",  // overridden by per-tool executionMode if set
-  beforeToolCall: async ({ toolCall, args, context }) => undefined,
-  afterToolCall: async ({ toolCall, result, isError, context }) => undefined,
+	model: getModel("openai", "gpt-4o"),
+	convertToLlm: (msgs) => msgs.filter((m) => ["user", "assistant", "toolResult"].includes(m.role)),
+	toolExecution: "parallel", // overridden by per-tool executionMode if set
+	beforeToolCall: async ({ toolCall, args, context }) => undefined,
+	afterToolCall: async ({ toolCall, result, isError, context }) => undefined,
 };
 
 const userMessage = { role: "user", content: "Hello", timestamp: Date.now() };
 
 const streamFn = models.streamSimple.bind(models);
 for await (const event of agentLoop([userMessage], context, config, undefined, streamFn)) {
-  console.log(event.type);
+	console.log(event.type);
 }
 
 // Continue from existing context
 for await (const event of agentLoopContinue(context, config, undefined, streamFn)) {
-  console.log(event.type);
+	console.log(event.type);
 }
 ```
 

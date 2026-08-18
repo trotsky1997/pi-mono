@@ -7,6 +7,7 @@ Extensions are TypeScript modules that extend pi's behavior. They can subscribe 
 > **Placement for /reload:** Put extensions in `~/.pi/agent/extensions/` (global) or `.pi/extensions/` (project-local) for auto-discovery. Use `pi -e ./path.ts` only for quick tests. Extensions in auto-discovered locations can be hot-reloaded with `/reload`.
 
 **Key capabilities:**
+
 - **Custom tools** - Register tools the LLM can call via `pi.registerTool()`
 - **Event interception** - Block or modify tool calls, inject context, customize compaction
 - **User interaction** - Prompt users via `ctx.ui` (select, confirm, input, notify)
@@ -16,6 +17,7 @@ Extensions are TypeScript modules that extend pi's behavior. They can subscribe 
 - **Custom rendering** - Control how tool calls/results and messages appear in TUI
 
 **Example use cases:**
+
 - Permission gates (confirm before `rm -rf`, `sudo`, etc.)
 - Git checkpointing (stash at each turn, restore on branch)
 - Path protection (block writes to `.env`, `node_modules/`)
@@ -34,20 +36,20 @@ See [examples/extensions/](../examples/extensions/) for working implementations.
 - [Extension Locations](#extension-locations)
 - [Available Imports](#available-imports)
 - [Writing an Extension](#writing-an-extension)
-  - [Extension Styles](#extension-styles)
+   - [Extension Styles](#extension-styles)
 - [Events](#events)
-  - [Lifecycle Overview](#lifecycle-overview)
-  - [Resource Events](#resource-events)
-  - [Session Events](#session-events)
-  - [Agent Events](#agent-events)
-  - [Model Events](#model-events)
-  - [Tool Events](#tool-events)
+   - [Lifecycle Overview](#lifecycle-overview)
+   - [Resource Events](#resource-events)
+   - [Session Events](#session-events)
+   - [Agent Events](#agent-events)
+   - [Model Events](#model-events)
+   - [Tool Events](#tool-events)
 - [ExtensionContext](#extensioncontext)
 - [ExtensionCommandContext](#extensioncommandcontext)
 - [ExtensionAPI Methods](#extensionapi-methods)
 - [State Management](#state-management)
 - [Custom Tools](#custom-tools)
-  - [Dynamic Tool Loading](#dynamic-tool-loading)
+   - [Dynamic Tool Loading](#dynamic-tool-loading)
 - [Custom UI](#custom-ui)
 - [Error Handling](#error-handling)
 - [Mode Behavior](#mode-behavior)
@@ -62,41 +64,41 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 
 export default function (pi: ExtensionAPI) {
-  // React to events
-  pi.on("session_start", async (_event, ctx) => {
-    ctx.ui.notify("Extension loaded!", "info");
-  });
+	// React to events
+	pi.on("session_start", async (_event, ctx) => {
+		ctx.ui.notify("Extension loaded!", "info");
+	});
 
-  pi.on("tool_call", async (event, ctx) => {
-    if (event.toolName === "bash" && event.input.command?.includes("rm -rf")) {
-      const ok = await ctx.ui.confirm("Dangerous!", "Allow rm -rf?");
-      if (!ok) return { block: true, reason: "Blocked by user" };
-    }
-  });
+	pi.on("tool_call", async (event, ctx) => {
+		if (event.toolName === "bash" && event.input.command?.includes("rm -rf")) {
+			const ok = await ctx.ui.confirm("Dangerous!", "Allow rm -rf?");
+			if (!ok) return { block: true, reason: "Blocked by user" };
+		}
+	});
 
-  // Register a custom tool
-  pi.registerTool({
-    name: "greet",
-    label: "Greet",
-    description: "Greet someone by name",
-    parameters: Type.Object({
-      name: Type.String({ description: "Name to greet" }),
-    }),
-    async execute(toolCallId, params, signal, onUpdate, ctx) {
-      return {
-        content: [{ type: "text", text: `Hello, ${params.name}!` }],
-        details: {},
-      };
-    },
-  });
+	// Register a custom tool
+	pi.registerTool({
+		name: "greet",
+		label: "Greet",
+		description: "Greet someone by name",
+		parameters: Type.Object({
+			name: Type.String({ description: "Name to greet" }),
+		}),
+		async execute(toolCallId, params, signal, onUpdate, ctx) {
+			return {
+				content: [{ type: "text", text: `Hello, ${params.name}!` }],
+				details: {},
+			};
+		},
+	});
 
-  // Register a command
-  pi.registerCommand("hello", {
-    description: "Say hello",
-    handler: async (args, ctx) => {
-      ctx.ui.notify(`Hello ${args || "world"}!`, "info");
-    },
-  });
+	// Register a command
+	pi.registerCommand("hello", {
+		description: "Say hello",
+		handler: async (args, ctx) => {
+			ctx.ui.notify(`Hello ${args || "world"}!`, "info");
+		},
+	});
 }
 ```
 
@@ -112,25 +114,19 @@ pi -e ./my-extension.ts
 
 Extensions are auto-discovered from trusted locations. Project-local `.pi/extensions` entries load only after the project is trusted.
 
-| Location | Scope |
-|----------|-------|
-| `~/.pi/agent/extensions/*.ts` | Global (all projects) |
-| `~/.pi/agent/extensions/*/index.ts` | Global (subdirectory) |
-| `.pi/extensions/*.ts` | Project-local |
-| `.pi/extensions/*/index.ts` | Project-local (subdirectory) |
+| Location                            | Scope                        |
+| ----------------------------------- | ---------------------------- |
+| `~/.pi/agent/extensions/*.ts`       | Global (all projects)        |
+| `~/.pi/agent/extensions/*/index.ts` | Global (subdirectory)        |
+| `.pi/extensions/*.ts`               | Project-local                |
+| `.pi/extensions/*/index.ts`         | Project-local (subdirectory) |
 
 Additional paths via `settings.json`:
 
 ```json
 {
-  "packages": [
-    "npm:@foo/bar@1.0.0",
-    "git:github.com/user/repo@v1"
-  ],
-  "extensions": [
-    "/path/to/local/extension.ts",
-    "/path/to/local/extension/dir"
-  ]
+	"packages": ["npm:@foo/bar@1.0.0", "git:github.com/user/repo@v1"],
+	"extensions": ["/path/to/local/extension.ts", "/path/to/local/extension/dir"]
 }
 ```
 
@@ -138,12 +134,12 @@ To share extensions via npm or git as pi packages, see [packages.md](packages.md
 
 ## Available Imports
 
-| Package | Purpose |
-|---------|---------|
+| Package                           | Purpose                                                      |
+| --------------------------------- | ------------------------------------------------------------ |
 | `@earendil-works/pi-coding-agent` | Extension types (`ExtensionAPI`, `ExtensionContext`, events) |
-| `typebox` | Schema definitions for tool parameters |
-| `@earendil-works/pi-ai` | AI utilities (`StringEnum` for Google-compatible enums) |
-| `@earendil-works/pi-tui` | TUI components for custom rendering |
+| `typebox`                         | Schema definitions for tool parameters                       |
+| `@earendil-works/pi-ai`           | AI utilities (`StringEnum` for Google-compatible enums)      |
+| `@earendil-works/pi-tui`          | TUI components for custom rendering                          |
 
 npm dependencies work too. Add a `package.json` next to your extension (or in a parent directory), run `npm install`, and imports from `node_modules/` are resolved automatically.
 
@@ -188,30 +184,30 @@ Use an async factory for one-time startup work such as fetching remote configura
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 export default async function (pi: ExtensionAPI) {
-  const response = await fetch("http://localhost:1234/v1/models");
-  const payload = (await response.json()) as {
-    data: Array<{
-      id: string;
-      name?: string;
-      context_window?: number;
-      max_tokens?: number;
-    }>;
-  };
+	const response = await fetch("http://localhost:1234/v1/models");
+	const payload = (await response.json()) as {
+		data: Array<{
+			id: string;
+			name?: string;
+			context_window?: number;
+			max_tokens?: number;
+		}>;
+	};
 
-  pi.registerProvider("local-openai", {
-    baseUrl: "http://localhost:1234/v1",
-    apiKey: "$LOCAL_OPENAI_API_KEY",
-    api: "openai-completions",
-    models: payload.data.map((model) => ({
-      id: model.id,
-      name: model.name ?? model.id,
-      reasoning: false,
-      input: ["text"],
-      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-      contextWindow: model.context_window ?? 128000,
-      maxTokens: model.max_tokens ?? 4096,
-    })),
-  });
+	pi.registerProvider("local-openai", {
+		baseUrl: "http://localhost:1234/v1",
+		apiKey: "$LOCAL_OPENAI_API_KEY",
+		api: "openai-completions",
+		models: payload.data.map((model) => ({
+			id: model.id,
+			name: model.name ?? model.id,
+			reasoning: false,
+			input: ["text"],
+			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+			contextWindow: model.context_window ?? 128000,
+			maxTokens: model.max_tokens ?? 4096,
+		})),
+	});
 }
 ```
 
@@ -257,14 +253,14 @@ Defer background resource startup until `session_start` or the command/tool/even
 ```json
 // package.json
 {
-  "name": "my-extension",
-  "dependencies": {
-    "zod": "^3.0.0",
-    "chalk": "^5.0.0"
-  },
-  "pi": {
-    "extensions": ["./src/index.ts"]
-  }
+	"name": "my-extension",
+	"dependencies": {
+		"zod": "^3.0.0",
+		"chalk": "^5.0.0"
+	},
+	"pi": {
+		"extensions": ["./src/index.ts"]
+	}
 }
 ```
 
@@ -356,12 +352,12 @@ Fired before pi decides whether to trust a project with dynamic configs (`.pi` o
 
 ```typescript
 pi.on("project_trust", async (event, ctx) => {
-  // event.cwd - current working directory
-  // ctx has a limited trust context: cwd, mode, hasUI, and select/confirm/input/notify UI helpers
-  if (await ctx.ui.confirm("Trust project?", event.cwd)) {
-    return { trusted: "yes", remember: true };
-  }
-  return { trusted: "undecided" };
+	// event.cwd - current working directory
+	// ctx has a limited trust context: cwd, mode, hasUI, and select/confirm/input/notify UI helpers
+	if (await ctx.ui.confirm("Trust project?", event.cwd)) {
+		return { trusted: "yes", remember: true };
+	}
+	return { trusted: "undecided" };
 });
 ```
 
@@ -376,13 +372,13 @@ The startup path uses `reason: "startup"`. Reload uses `reason: "reload"`.
 
 ```typescript
 pi.on("resources_discover", async (event, _ctx) => {
-  // event.cwd - current working directory
-  // event.reason - "startup" | "reload"
-  return {
-    skillPaths: ["/path/to/skills"],
-    promptPaths: ["/path/to/prompts"],
-    themePaths: ["/path/to/themes"],
-  };
+	// event.cwd - current working directory
+	// event.reason - "startup" | "reload"
+	return {
+		skillPaths: ["/path/to/skills"],
+		promptPaths: ["/path/to/prompts"],
+		themePaths: ["/path/to/themes"],
+	};
 });
 ```
 
@@ -396,9 +392,9 @@ Fired when a session is started, loaded, or reloaded.
 
 ```typescript
 pi.on("session_start", async (event, ctx) => {
-  // event.reason - "startup" | "reload" | "new" | "resume" | "fork"
-  // event.previousSessionFile - present for "new", "resume", and "fork"
-  ctx.ui.notify(`Session: ${ctx.sessionManager.getSessionFile() ?? "ephemeral"}`, "info");
+	// event.reason - "startup" | "reload" | "new" | "resume" | "fork"
+	// event.previousSessionFile - present for "new", "resume", and "fork"
+	ctx.ui.notify(`Session: ${ctx.sessionManager.getSessionFile() ?? "ephemeral"}`, "info");
 });
 ```
 
@@ -408,8 +404,8 @@ Fired when the current session display name is set via `/name`, RPC, or `pi.setS
 
 ```typescript
 pi.on("session_info_changed", async (event, ctx) => {
-  // event.name - current normalized name, or undefined if cleared
-  ctx.ui.notify(`Session renamed: ${event.name ?? "(none)"}`, "info");
+	// event.name - current normalized name, or undefined if cleared
+	ctx.ui.notify(`Session renamed: ${event.name ?? "(none)"}`, "info");
 });
 ```
 
@@ -419,13 +415,13 @@ Fired before starting a new session (`/new`) or switching sessions (`/resume`).
 
 ```typescript
 pi.on("session_before_switch", async (event, ctx) => {
-  // event.reason - "new" or "resume"
-  // event.targetSessionFile - session we're switching to (only for "resume")
+	// event.reason - "new" or "resume"
+	// event.targetSessionFile - session we're switching to (only for "resume")
 
-  if (event.reason === "new") {
-    const ok = await ctx.ui.confirm("Clear?", "Delete all messages?");
-    if (!ok) return { cancel: true };
-  }
+	if (event.reason === "new") {
+		const ok = await ctx.ui.confirm("Clear?", "Delete all messages?");
+		if (!ok) return { cancel: true };
+	}
 });
 ```
 
@@ -438,11 +434,11 @@ Fired when forking via `/fork` or cloning via `/clone`.
 
 ```typescript
 pi.on("session_before_fork", async (event, ctx) => {
-  // event.entryId - ID of the selected entry
-  // event.position - "before" for /fork, "at" for /clone
-  return { cancel: true }; // Cancel fork/clone
-  // OR
-  return { skipConversationRestore: true }; // Reserved for future conversation restore control
+	// event.entryId - ID of the selected entry
+	// event.position - "before" for /fork, "at" for /clone
+	return { cancel: true }; // Cancel fork/clone
+	// OR
+	return { skipConversationRestore: true }; // Reserved for future conversation restore control
 });
 ```
 
@@ -455,38 +451,38 @@ Fired on compaction. See [compaction.md](compaction.md) for details.
 
 ```typescript
 pi.on("session_before_compact", async (event, ctx) => {
-  const { preparation, branchEntries, customInstructions, reason, willRetry, signal } = event;
+	const { preparation, branchEntries, customInstructions, reason, willRetry, signal } = event;
 
-  // reason - "manual" (/compact), "threshold", or "overflow"
-  // willRetry - whether the aborted turn is retried after compaction (overflow recovery)
+	// reason - "manual" (/compact), "threshold", or "overflow"
+	// willRetry - whether the aborted turn is retried after compaction (overflow recovery)
 
-  // Cancel:
-  return { cancel: true };
+	// Cancel:
+	return { cancel: true };
 
-  // Custom summary:
-  return {
-    compaction: {
-      summary: "...",
-      firstKeptEntryId: preparation.firstKeptEntryId,
-      tokensBefore: preparation.tokensBefore,
-      // usage: summaryResponse.usage, // Optional; included in session totals
-    }
-  };
+	// Custom summary:
+	return {
+		compaction: {
+			summary: "...",
+			firstKeptEntryId: preparation.firstKeptEntryId,
+			tokensBefore: preparation.tokensBefore,
+			// usage: summaryResponse.usage, // Optional; included in session totals
+		},
+	};
 });
 
 pi.on("session_compact", async (event, ctx) => {
-  // event.compactionEntry - the saved compaction
-  // event.fromExtension - whether extension provided it
-  // event.reason - "manual" (/compact), "threshold", or "overflow"
-  // event.willRetry - whether the aborted turn is retried after compaction (overflow recovery)
+	// event.compactionEntry - the saved compaction
+	// event.fromExtension - whether extension provided it
+	// event.reason - "manual" (/compact), "threshold", or "overflow"
+	// event.willRetry - whether the aborted turn is retried after compaction (overflow recovery)
 });
 
 pi.on("session_compact_failed", async (event, ctx) => {
-  // event.reason - "manual" (/compact), "threshold", or "overflow"
-  // event.errorMessage - present for non-abort failures
-  // event.aborted - true for cancelled/aborted compactions
-  // event.willRetry - whether the aborted turn would have retried after compaction
-  // event.fromExtension - whether extension-provided compaction content was being used
+	// event.reason - "manual" (/compact), "threshold", or "overflow"
+	// event.errorMessage - present for non-abort failures
+	// event.aborted - true for cancelled/aborted compactions
+	// event.willRetry - whether the aborted turn would have retried after compaction
+	// event.fromExtension - whether extension-provided compaction content was being used
 });
 ```
 
@@ -496,20 +492,20 @@ Fired on `/tree` navigation. See [Sessions](sessions.md) for tree navigation con
 
 ```typescript
 pi.on("session_before_tree", async (event, ctx) => {
-  const { preparation, signal } = event;
-  return { cancel: true };
-  // OR provide custom summary:
-  return {
-    summary: {
-      summary: "...",
-      // usage: summaryResponse.usage, // Optional; included in session totals
-      details: {},
-    },
-  };
+	const { preparation, signal } = event;
+	return { cancel: true };
+	// OR provide custom summary:
+	return {
+		summary: {
+			summary: "...",
+			// usage: summaryResponse.usage, // Optional; included in session totals
+			details: {},
+		},
+	};
 });
 
 pi.on("session_tree", async (event, ctx) => {
-  // event.newLeafId, oldLeafId, summaryEntry, fromExtension
+	// event.newLeafId, oldLeafId, summaryEntry, fromExtension
 });
 ```
 
@@ -519,9 +515,9 @@ Fired before a started session runtime is torn down. Use this to clean up resour
 
 ```typescript
 pi.on("session_shutdown", async (event, ctx) => {
-  // event.reason - "quit" | "reload" | "new" | "resume" | "fork"
-  // event.targetSessionFile - destination session for session replacement flows
-  // Cleanup, save state, etc.
+	// event.reason - "quit" | "reload" | "new" | "resume" | "fork"
+	// event.targetSessionFile - destination session for session replacement flows
+	// Cleanup, save state, etc.
 });
 ```
 
@@ -533,30 +529,30 @@ Fired after user submits prompt, before agent loop. Can inject a message and/or 
 
 ```typescript
 pi.on("before_agent_start", async (event, ctx) => {
-  // event.prompt - user's prompt text
-  // event.images - attached images (if any)
-  // event.systemPrompt - current chained system prompt for this handler
-  //   (includes changes from earlier before_agent_start handlers)
-  // event.systemPromptOptions - structured options used to build the system prompt
-  //   .customPrompt - any custom system prompt (from --system-prompt, SYSTEM.md, or custom templates)
-  //   .selectedTools - tools currently active in the prompt
-  //   .toolSnippets - one-line descriptions for each tool
-  //   .promptGuidelines - custom guideline bullets
-  //   .appendSystemPrompt - text from --append-system-prompt flags
-  //   .cwd - working directory
-  //   .contextFiles - AGENTS.md files and other loaded context files
-  //   .skills - loaded skills
+	// event.prompt - user's prompt text
+	// event.images - attached images (if any)
+	// event.systemPrompt - current chained system prompt for this handler
+	//   (includes changes from earlier before_agent_start handlers)
+	// event.systemPromptOptions - structured options used to build the system prompt
+	//   .customPrompt - any custom system prompt (from --system-prompt, SYSTEM.md, or custom templates)
+	//   .selectedTools - tools currently active in the prompt
+	//   .toolSnippets - one-line descriptions for each tool
+	//   .promptGuidelines - custom guideline bullets
+	//   .appendSystemPrompt - text from --append-system-prompt flags
+	//   .cwd - working directory
+	//   .contextFiles - AGENTS.md files and other loaded context files
+	//   .skills - loaded skills
 
-  return {
-    // Inject a persistent message (stored in session, sent to LLM)
-    message: {
-      customType: "my-extension",
-      content: "Additional context for the LLM",
-      display: true,
-    },
-    // Replace the system prompt for this turn (chained across extensions)
-    systemPrompt: event.systemPrompt + "\n\nExtra instructions for this turn...",
-  };
+	return {
+		// Inject a persistent message (stored in session, sent to LLM)
+		message: {
+			customType: "my-extension",
+			content: "Additional context for the LLM",
+			display: true,
+		},
+		// Replace the system prompt for this turn (chained across extensions)
+		systemPrompt: event.systemPrompt + "\n\nExtra instructions for this turn...",
+	};
 });
 ```
 
@@ -572,11 +568,11 @@ Inside `before_agent_start`, `event.systemPrompt` and `ctx.getSystemPrompt()` bo
 pi.on("agent_start", async (_event, ctx) => {});
 
 pi.on("agent_end", async (event, ctx) => {
-  // event.messages - messages from this low-level run
+	// event.messages - messages from this low-level run
 });
 
 pi.on("agent_settled", async (_event, ctx) => {
-  // ctx.isIdle() is true here unless another extension started a new run.
+	// ctx.isIdle() is true here unless another extension started a new run.
 });
 ```
 
@@ -586,11 +582,11 @@ Fired for each turn (one LLM response + tool calls).
 
 ```typescript
 pi.on("turn_start", async (event, ctx) => {
-  // event.turnIndex, event.timestamp
+	// event.turnIndex, event.timestamp
 });
 
 pi.on("turn_end", async (event, ctx) => {
-  // event.turnIndex, event.message, event.toolResults
+	// event.turnIndex, event.message, event.toolResults
 });
 ```
 
@@ -604,29 +600,29 @@ Fired for message lifecycle updates.
 
 ```typescript
 pi.on("message_start", async (event, ctx) => {
-  // event.message
+	// event.message
 });
 
 pi.on("message_update", async (event, ctx) => {
-  // event.message
-  // event.assistantMessageEvent (token-by-token stream event)
+	// event.message
+	// event.assistantMessageEvent (token-by-token stream event)
 });
 
 pi.on("message_end", async (event, ctx) => {
-  if (event.message.role !== "assistant") return;
+	if (event.message.role !== "assistant") return;
 
-  return {
-    message: {
-      ...event.message,
-      usage: {
-        ...event.message.usage,
-        cost: {
-          ...event.message.usage.cost,
-          total: 0.123,
-        },
-      },
-    },
-  };
+	return {
+		message: {
+			...event.message,
+			usage: {
+				...event.message.usage,
+				cost: {
+					...event.message.usage.cost,
+					total: 0.123,
+				},
+			},
+		},
+	};
 });
 ```
 
@@ -635,6 +631,7 @@ pi.on("message_end", async (event, ctx) => {
 Fired for tool execution lifecycle updates.
 
 In parallel tool mode:
+
 - `tool_execution_start` is emitted in assistant source order during the preflight phase
 - `tool_execution_update` events may interleave across tools
 - `tool_execution_end` is emitted in tool completion order after each tool is finalized
@@ -642,15 +639,15 @@ In parallel tool mode:
 
 ```typescript
 pi.on("tool_execution_start", async (event, ctx) => {
-  // event.toolCallId, event.toolName, event.args
+	// event.toolCallId, event.toolName, event.args
 });
 
 pi.on("tool_execution_update", async (event, ctx) => {
-  // event.toolCallId, event.toolName, event.args, event.partialResult
+	// event.toolCallId, event.toolName, event.args, event.partialResult
 });
 
 pi.on("tool_execution_end", async (event, ctx) => {
-  // event.toolCallId, event.toolName, event.result, event.isError
+	// event.toolCallId, event.toolName, event.result, event.isError
 });
 ```
 
@@ -660,9 +657,9 @@ Fired before each LLM call. Modify messages non-destructively. See [Session Form
 
 ```typescript
 pi.on("context", async (event, ctx) => {
-  // event.messages - deep copy, safe to modify
-  const filtered = event.messages.filter(m => !shouldPrune(m));
-  return { messages: filtered };
+	// event.messages - deep copy, safe to modify
+	const filtered = event.messages.filter((m) => !shouldPrune(m));
+	return { messages: filtered };
 });
 ```
 
@@ -674,11 +671,11 @@ Handlers mutate `event.headers` in place. Set a key to a string to add or overri
 
 ```typescript
 pi.on("before_provider_headers", (event, ctx) => {
-  // Add or override — e.g. a session id for gateway tracing/attribution
-  event.headers["x-session-id"] = ctx.sessionManager.getSessionId();
+	// Add or override — e.g. a session id for gateway tracing/attribution
+	event.headers["x-session-id"] = ctx.sessionManager.getSessionId();
 
-  // Drop a tracking header pi adds for this call
-  event.headers["X-OpenRouter-Title"] = null;
+	// Drop a tracking header pi adds for this call
+	event.headers["X-OpenRouter-Title"] = null;
 });
 ```
 
@@ -692,10 +689,10 @@ This hook can rewrite provider-level system instructions or remove them entirely
 
 ```typescript
 pi.on("before_provider_request", (event, ctx) => {
-  console.log(JSON.stringify(event.payload, null, 2));
+	console.log(JSON.stringify(event.payload, null, 2));
 
-  // Optional: replace payload
-  // return { ...event.payload, temperature: 0 };
+	// Optional: replace payload
+	// return { ...event.payload, temperature: 0 };
 });
 ```
 
@@ -707,11 +704,11 @@ Fired after an HTTP response is received and before its stream body is consumed.
 
 ```typescript
 pi.on("after_provider_response", (event, ctx) => {
-  // event.status - HTTP status code
-  // event.headers - normalized response headers
-  if (event.status === 429) {
-    console.log("rate limited", event.headers["retry-after"]);
-  }
+	// event.status - HTTP status code
+	// event.headers - normalized response headers
+	if (event.status === 429) {
+		console.log("rate limited", event.headers["retry-after"]);
+	}
 });
 ```
 
@@ -725,16 +722,14 @@ Fired when the model changes via `/model` command, model cycling (`Ctrl+P`), or 
 
 ```typescript
 pi.on("model_select", async (event, ctx) => {
-  // event.model - newly selected model
-  // event.previousModel - previous model (undefined if first selection)
-  // event.source - "set" | "cycle" | "restore"
+	// event.model - newly selected model
+	// event.previousModel - previous model (undefined if first selection)
+	// event.source - "set" | "cycle" | "restore"
 
-  const prev = event.previousModel
-    ? `${event.previousModel.provider}/${event.previousModel.id}`
-    : "none";
-  const next = `${event.model.provider}/${event.model.id}`;
+	const prev = event.previousModel ? `${event.previousModel.provider}/${event.previousModel.id}` : "none";
+	const next = `${event.model.provider}/${event.model.id}`;
 
-  ctx.ui.notify(`Model changed (${event.source}): ${prev} -> ${next}`, "info");
+	ctx.ui.notify(`Model changed (${event.source}): ${prev} -> ${next}`, "info");
 });
 ```
 
@@ -746,10 +741,10 @@ Fired when the thinking level changes. This is notification-only; handler return
 
 ```typescript
 pi.on("thinking_level_select", async (event, ctx) => {
-  // event.level - newly selected thinking level
-  // event.previousLevel - previous thinking level
+	// event.level - newly selected thinking level
+	// event.previousLevel - previous thinking level
 
-  ctx.ui.setStatus("thinking", `thinking: ${event.level}`);
+	ctx.ui.setStatus("thinking", `thinking: ${event.level}`);
 });
 ```
 
@@ -768,6 +763,7 @@ In the default parallel tool execution mode, sibling tool calls from the same as
 `event.input` is mutable. Mutate it in place to patch tool arguments before execution.
 
 Behavior guarantees:
+
 - Mutations to `event.input` affect the actual tool execution
 - Later `tool_call` handlers see mutations made by earlier handlers
 - No re-validation is performed after your mutation
@@ -778,24 +774,24 @@ Behavior guarantees:
 import { isToolCallEventType } from "@earendil-works/pi-coding-agent";
 
 pi.on("tool_call", async (event, ctx) => {
-  // event.toolName - "bash", "read", "write", "edit", etc.
-  // event.toolCallId
-  // event.input - tool parameters (mutable)
+	// event.toolName - "bash", "read", "write", "edit", etc.
+	// event.toolCallId
+	// event.input - tool parameters (mutable)
 
-  // Built-in tools: no type params needed
-  if (isToolCallEventType("bash", event)) {
-    // event.input is { command: string; timeout?: number }
-    event.input.command = `source ~/.profile\n${event.input.command}`;
+	// Built-in tools: no type params needed
+	if (isToolCallEventType("bash", event)) {
+		// event.input is { command: string; timeout?: number }
+		event.input.command = `source ~/.profile\n${event.input.command}`;
 
-    if (event.input.command.includes("rm -rf")) {
-      return { block: true, reason: "Dangerous command", terminate: true };
-    }
-  }
+		if (event.input.command.includes("rm -rf")) {
+			return { block: true, reason: "Dangerous command", terminate: true };
+		}
+	}
 
-  if (isToolCallEventType("read", event)) {
-    // event.input is { path: string; offset?: number; limit?: number }
-    console.log(`Reading: ${event.input.path}`);
-  }
+	if (isToolCallEventType("read", event)) {
+		// event.input is { path: string; offset?: number; limit?: number }
+		console.log(`Reading: ${event.input.path}`);
+	}
 });
 ```
 
@@ -815,9 +811,9 @@ import { isToolCallEventType } from "@earendil-works/pi-coding-agent";
 import type { MyToolInput } from "my-extension";
 
 pi.on("tool_call", (event) => {
-  if (isToolCallEventType<"my_tool", MyToolInput>("my_tool", event)) {
-    event.input.action;  // typed
-  }
+	if (isToolCallEventType<"my_tool", MyToolInput>("my_tool", event)) {
+		event.input.action; // typed
+	}
 });
 ```
 
@@ -828,6 +824,7 @@ Fired after tool execution finishes and before `tool_execution_end` plus the fin
 In parallel tool mode, `tool_result` and `tool_execution_end` may interleave in tool completion order, while final `toolResult` message events are still emitted later in assistant source order.
 
 `tool_result` handlers chain like middleware:
+
 - Handlers run in extension load order
 - Each handler sees the latest result after previous handler changes
 - Handlers can return partial patches (`content`, `details`, `isError`, or `usage`); omitted fields keep their current values
@@ -866,25 +863,25 @@ Fired when user executes `!` or `!!` commands. **Can intercept.**
 import { createLocalBashOperations } from "@earendil-works/pi-coding-agent";
 
 pi.on("user_bash", (event, ctx) => {
-  // event.command - the bash command
-  // event.excludeFromContext - true if !! prefix
-  // event.cwd - working directory
+	// event.command - the bash command
+	// event.excludeFromContext - true if !! prefix
+	// event.cwd - working directory
 
-  // Option 1: Provide custom operations (e.g., SSH)
-  return { operations: remoteBashOps };
+	// Option 1: Provide custom operations (e.g., SSH)
+	return { operations: remoteBashOps };
 
-  // Option 2: Wrap pi's built-in local bash backend
-  const local = createLocalBashOperations();
-  return {
-    operations: {
-      exec(command, cwd, options) {
-        return local.exec(`source ~/.profile\n${command}`, cwd, options);
-      }
-    }
-  };
+	// Option 2: Wrap pi's built-in local bash backend
+	const local = createLocalBashOperations();
+	return {
+		operations: {
+			exec(command, cwd, options) {
+				return local.exec(`source ~/.profile\n${command}`, cwd, options);
+			},
+		},
+	};
 
-  // Option 3: Full replacement - return result directly
-  return { result: { output: "...", exitCode: 0, cancelled: false, truncated: false } };
+	// Option 3: Full replacement - return result directly
+	return { result: { output: "...", exitCode: 0, cancelled: false, truncated: false } };
 });
 ```
 
@@ -895,6 +892,7 @@ pi.on("user_bash", (event, ctx) => {
 Fired when user input is received, after extension commands are checked but before skill and template expansion. The event sees the raw input text, so `/skill:foo` and `/template` are not yet expanded.
 
 **Processing order:**
+
 1. Extension commands (`/cmd`) checked first - if found, handler runs and input event is skipped
 2. `input` event fires - can intercept, transform, or handle
 3. If not handled: skill commands (`/skill:name`) expanded to skill content
@@ -903,36 +901,37 @@ Fired when user input is received, after extension commands are checked but befo
 
 ```typescript
 pi.on("input", async (event, ctx) => {
-  // event.text - raw input (before skill/template expansion)
-  // event.images - attached images, if any
-  // event.source - "interactive" (typed), "rpc" (API), or "extension" (via sendUserMessage)
-  // event.streamingBehavior - "steer" | "followUp" | undefined
-  //   undefined when idle, "steer" for mid-stream interrupts,
-  //   "followUp" for messages queued until the agent finishes
+	// event.text - raw input (before skill/template expansion)
+	// event.images - attached images, if any
+	// event.source - "interactive" (typed), "rpc" (API), or "extension" (via sendUserMessage)
+	// event.streamingBehavior - "steer" | "followUp" | undefined
+	//   undefined when idle, "steer" for mid-stream interrupts,
+	//   "followUp" for messages queued until the agent finishes
 
-  // Transform: rewrite input before expansion
-  if (event.text.startsWith("?quick "))
-    return { action: "transform", text: `Respond briefly: ${event.text.slice(7)}` };
+	// Transform: rewrite input before expansion
+	if (event.text.startsWith("?quick "))
+		return { action: "transform", text: `Respond briefly: ${event.text.slice(7)}` };
 
-  // Handle: respond without LLM (extension shows its own feedback)
-  if (event.text === "ping") {
-    ctx.ui.notify("pong", "info");
-    return { action: "handled" };
-  }
+	// Handle: respond without LLM (extension shows its own feedback)
+	if (event.text === "ping") {
+		ctx.ui.notify("pong", "info");
+		return { action: "handled" };
+	}
 
-  // Route by source: skip processing for extension-injected messages
-  if (event.source === "extension") return { action: "continue" };
+	// Route by source: skip processing for extension-injected messages
+	if (event.source === "extension") return { action: "continue" };
 
-  // Intercept skill commands before expansion
-  if (event.text.startsWith("/skill:")) {
-    // Could transform, block, or let pass through
-  }
+	// Intercept skill commands before expansion
+	if (event.text.startsWith("/skill:")) {
+		// Could transform, block, or let pass through
+	}
 
-  return { action: "continue" };  // Default: pass through to expansion
+	return { action: "continue" }; // Default: pass through to expansion
 });
 ```
 
 **Results:**
+
 - `continue` - pass through unchanged (default if handler returns nothing)
 - `transform` - modify text/images, then continue to expansion
 - `handled` - skip agent entirely (first handler to return this wins)
@@ -966,10 +965,10 @@ import { CONFIG_DIR_NAME, type ExtensionAPI } from "@earendil-works/pi-coding-ag
 import { join } from "node:path";
 
 export default function (pi: ExtensionAPI) {
-  pi.on("session_start", (_event, ctx) => {
-    const projectConfigPath = join(ctx.cwd, CONFIG_DIR_NAME, "my-extension.json");
-    // ...
-  });
+	pi.on("session_start", (_event, ctx) => {
+		const projectConfigPath = join(ctx.cwd, CONFIG_DIR_NAME, "my-extension.json");
+		// ...
+	});
 }
 ```
 
@@ -986,10 +985,10 @@ Read-only access to session state. See [Session Format](session-format.md) for t
 For `tool_call`, this state is synchronized through the current assistant message before handlers run. In parallel tool execution mode it is still not guaranteed to include sibling tool results from the same assistant message.
 
 ```typescript
-ctx.sessionManager.getEntries()             // All entries
-ctx.sessionManager.getBranch()              // Current branch
-ctx.sessionManager.buildContextEntries()    // Active branch entries with compaction applied
-ctx.sessionManager.getLeafId()              // Current leaf entry ID
+ctx.sessionManager.getEntries(); // All entries
+ctx.sessionManager.getBranch(); // Current branch
+ctx.sessionManager.buildContextEntries(); // Active branch entries with compaction applied
+ctx.sessionManager.getLeafId(); // Current leaf entry ID
 ```
 
 ### ctx.modelRegistry / ctx.model / ctx.thinkingLevel / ctx.scopedModels
@@ -1003,6 +1002,7 @@ Access to models, providers, and resolved authentication. `ctx.modelRegistry.get
 The current agent abort signal, or `undefined` when no agent turn is active.
 
 Use this for abort-aware nested work started by extension handlers, for example:
+
 - `fetch(..., { signal: ctx.signal })`
 - model calls that accept `signal`
 - file or process helpers that accept `AbortSignal`
@@ -1012,14 +1012,14 @@ It is usually `undefined` in idle or non-turn contexts such as session events, e
 
 ```typescript
 pi.on("tool_result", async (event, ctx) => {
-  const response = await fetch("https://example.com/api", {
-    method: "POST",
-    body: JSON.stringify(event),
-    signal: ctx.signal,
-  });
+	const response = await fetch("https://example.com/api", {
+		method: "POST",
+		body: JSON.stringify(event),
+		signal: ctx.signal,
+	});
 
-  const data = await response.json();
-  return { details: data };
+	const data = await response.json();
+	return { details: data };
 });
 ```
 
@@ -1039,9 +1039,9 @@ Emits `session_shutdown` event to all extensions before exiting. Available in al
 
 ```typescript
 pi.on("tool_call", (event, ctx) => {
-  if (isFatal(event.input)) {
-    ctx.shutdown();
-  }
+	if (isFatal(event.input)) {
+		ctx.shutdown();
+	}
 });
 ```
 
@@ -1052,7 +1052,7 @@ Returns current context usage for the active model. Uses last assistant usage wh
 ```typescript
 const usage = ctx.getContextUsage();
 if (usage && usage.tokens > 100_000) {
-  // ...
+	// ...
 }
 ```
 
@@ -1062,13 +1062,13 @@ Trigger compaction without awaiting completion. Use `onComplete` and `onError` f
 
 ```typescript
 ctx.compact({
-  customInstructions: "Focus on recent changes",
-  onComplete: (result) => {
-    ctx.ui.notify("Compaction completed", "info");
-  },
-  onError: (error) => {
-    ctx.ui.notify(`Compaction failed: ${error.message}`, "error");
-  },
+	customInstructions: "Focus on recent changes",
+	onComplete: (result) => {
+		ctx.ui.notify("Compaction completed", "info");
+	},
+	onError: (error) => {
+		ctx.ui.notify(`Compaction failed: ${error.message}`, "error");
+	},
 });
 ```
 
@@ -1083,8 +1083,8 @@ Returns Pi's current system prompt string.
 
 ```typescript
 pi.on("before_agent_start", (event, ctx) => {
-  const prompt = ctx.getSystemPrompt();
-  console.log(`System prompt length: ${prompt.length}`);
+	const prompt = ctx.getSystemPrompt();
+	console.log(`System prompt length: ${prompt.length}`);
 });
 ```
 
@@ -1111,10 +1111,10 @@ Wait for the agent to fully settle, including automatic retries, auto-compaction
 
 ```typescript
 pi.registerCommand("my-cmd", {
-  handler: async (args, ctx) => {
-    await ctx.waitForIdle();
-    // Agent is now idle, safe to modify session
-  },
+	handler: async (args, ctx) => {
+		await ctx.waitForIdle();
+		// Agent is now idle, safe to modify session
+	},
 });
 ```
 
@@ -1127,26 +1127,27 @@ const parentSession = ctx.sessionManager.getSessionFile();
 const kickoff = "Continue in the replacement session";
 
 const result = await ctx.newSession({
-  parentSession,
-  setup: async (sm) => {
-    sm.appendMessage({
-      role: "user",
-      content: [{ type: "text", text: "Context from previous session..." }],
-      timestamp: Date.now(),
-    });
-  },
-  withSession: async (ctx) => {
-    // Use only the replacement-session ctx here.
-    await ctx.sendUserMessage(kickoff);
-  },
+	parentSession,
+	setup: async (sm) => {
+		sm.appendMessage({
+			role: "user",
+			content: [{ type: "text", text: "Context from previous session..." }],
+			timestamp: Date.now(),
+		});
+	},
+	withSession: async (ctx) => {
+		// Use only the replacement-session ctx here.
+		await ctx.sendUserMessage(kickoff);
+	},
 });
 
 if (result.cancelled) {
-  // An extension cancelled the new session
+	// An extension cancelled the new session
 }
 ```
 
 Options:
+
 - `parentSession`: parent session file to record in the new session header
 - `setup`: mutate the new session's `SessionManager` before `withSession` runs
 - `withSession`: run post-switch work against a fresh replacement-session context. Do not use captured old `pi` / command `ctx`; see [Session replacement lifecycle and footguns](#session-replacement-lifecycle-and-footguns).
@@ -1157,22 +1158,23 @@ Fork from a specific entry, creating a new session file:
 
 ```typescript
 const result = await ctx.fork("entry-id-123", {
-  withSession: async (ctx) => {
-    // Use only the replacement-session ctx here.
-    ctx.ui.notify("Now in the forked session", "info");
-  },
+	withSession: async (ctx) => {
+		// Use only the replacement-session ctx here.
+		ctx.ui.notify("Now in the forked session", "info");
+	},
 });
 if (result.cancelled) {
-  // An extension cancelled the fork
+	// An extension cancelled the fork
 }
 
 const cloneResult = await ctx.fork("entry-id-456", { position: "at" });
 if (cloneResult.cancelled) {
-  // An extension cancelled the clone
+	// An extension cancelled the clone
 }
 ```
 
 Options:
+
 - `position`: `"before"` (default) forks before the selected user message, restoring that prompt into the editor
 - `position`: `"at"` duplicates the active path through the selected entry without restoring editor text
 - `withSession`: run post-switch work against a fresh replacement-session context. Do not use captured old `pi` / command `ctx`; see [Session replacement lifecycle and footguns](#session-replacement-lifecycle-and-footguns).
@@ -1183,14 +1185,15 @@ Navigate to a different point in the session tree:
 
 ```typescript
 const result = await ctx.navigateTree("entry-id-456", {
-  summarize: true,
-  customInstructions: "Focus on error handling changes",
-  replaceInstructions: false, // true = replace default prompt entirely
-  label: "review-checkpoint",
+	summarize: true,
+	customInstructions: "Focus on error handling changes",
+	replaceInstructions: false, // true = replace default prompt entirely
+	label: "review-checkpoint",
 });
 ```
 
 Options:
+
 - `summarize`: Whether to generate a summary of the abandoned branch
 - `customInstructions`: Custom instructions for the summarizer
 - `replaceInstructions`: If true, `customInstructions` replaces the default prompt instead of being appended
@@ -1202,16 +1205,17 @@ Switch to a different session file:
 
 ```typescript
 const result = await ctx.switchSession("/path/to/session.jsonl", {
-  withSession: async (ctx) => {
-    await ctx.sendUserMessage("Resume work in the replacement session");
-  },
+	withSession: async (ctx) => {
+		await ctx.sendUserMessage("Resume work in the replacement session");
+	},
 });
 if (result.cancelled) {
-  // An extension cancelled the switch via session_before_switch
+	// An extension cancelled the switch via session_before_switch
 }
 ```
 
 Options:
+
 - `withSession`: run post-switch work against a fresh replacement-session context. Do not use captured old `pi` / command `ctx`; see [Session replacement lifecycle and footguns](#session-replacement-lifecycle-and-footguns).
 
 To discover available sessions, use the static `SessionManager.list()` or `SessionManager.listAll()` methods:
@@ -1220,22 +1224,22 @@ To discover available sessions, use the static `SessionManager.list()` or `Sessi
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 
 pi.registerCommand("switch", {
-  description: "Switch to another session",
-  handler: async (args, ctx) => {
-    const sessions = await SessionManager.list(ctx.cwd);
-    if (sessions.length === 0) return;
-    const choice = await ctx.ui.select(
-      "Pick session:",
-      sessions.map(s => s.file),
-    );
-    if (choice) {
-      await ctx.switchSession(choice, {
-        withSession: async (ctx) => {
-          ctx.ui.notify("Switched session", "info");
-        },
-      });
-    }
-  },
+	description: "Switch to another session",
+	handler: async (args, ctx) => {
+		const sessions = await SessionManager.list(ctx.cwd);
+		if (sessions.length === 0) return;
+		const choice = await ctx.ui.select(
+			"Pick session:",
+			sessions.map((s) => s.file),
+		);
+		if (choice) {
+			await ctx.switchSession(choice, {
+				withSession: async (ctx) => {
+					ctx.ui.notify("Switched session", "info");
+				},
+			});
+		}
+	},
 });
 ```
 
@@ -1244,6 +1248,7 @@ pi.registerCommand("switch", {
 `withSession` receives a fresh `ReplacedSessionContext`, which extends `ExtensionCommandContext` with async `sendMessage()` and `sendUserMessage()` helpers bound to the replacement session.
 
 Lifecycle and footguns:
+
 - `withSession` runs only after the old session has emitted `session_shutdown`, the old runtime has been torn down, the replacement session has been rebound, and the new extension instance has already received `session_start`.
 - The callback still executes in the original closure, not inside the new extension instance. That means your old extension instance may already have run its shutdown cleanup before `withSession` starts.
 - Captured old `pi` / old command `ctx` session-bound objects are stale after replacement and will throw if used. Use only the `ctx` passed to `withSession` for session-bound work.
@@ -1254,14 +1259,14 @@ Safe pattern:
 
 ```typescript
 pi.registerCommand("handoff", {
-  handler: async (_args, ctx) => {
-    const kickoff = "Continue from the replacement session";
-    await ctx.newSession({
-      withSession: async (ctx) => {
-        await ctx.sendUserMessage(kickoff);
-      },
-    });
-  },
+	handler: async (_args, ctx) => {
+		const kickoff = "Continue from the replacement session";
+		await ctx.newSession({
+			withSession: async (ctx) => {
+				await ctx.sendUserMessage(kickoff);
+			},
+		});
+	},
 });
 ```
 
@@ -1269,16 +1274,16 @@ Unsafe pattern:
 
 ```typescript
 pi.registerCommand("handoff", {
-  handler: async (_args, ctx) => {
-    const oldSessionManager = ctx.sessionManager;
-    await ctx.newSession({
-      withSession: async (_ctx) => {
-        // stale old objects: do not do this
-        oldSessionManager.getSessionFile();
-        pi.sendUserMessage("wrong");
-      },
-    });
-  },
+	handler: async (_args, ctx) => {
+		const oldSessionManager = ctx.sessionManager;
+		await ctx.newSession({
+			withSession: async (_ctx) => {
+				// stale old objects: do not do this
+				oldSessionManager.getSessionFile();
+				pi.sendUserMessage("wrong");
+			},
+		});
+	},
 });
 ```
 
@@ -1288,15 +1293,16 @@ Run the same reload flow as `/reload`.
 
 ```typescript
 pi.registerCommand("reload-runtime", {
-  description: "Reload extensions, skills, prompts, themes, and context files",
-  handler: async (_args, ctx) => {
-    await ctx.reload();
-    return;
-  },
+	description: "Reload extensions, skills, prompts, themes, and context files",
+	handler: async (_args, ctx) => {
+		await ctx.reload();
+		return;
+	},
 });
 ```
 
 Important behavior:
+
 - `await ctx.reload()` emits `session_shutdown` for the current extension runtime
 - It then reloads resources and emits `session_start` with `reason: "reload"` and `resources_discover` with reason `"reload"`
 - The currently running command handler still continues in the old call frame
@@ -1315,26 +1321,26 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 
 export default function (pi: ExtensionAPI) {
-  pi.registerCommand("reload-runtime", {
-    description: "Reload extensions, skills, prompts, themes, and context files",
-    handler: async (_args, ctx) => {
-      await ctx.reload();
-      return;
-    },
-  });
+	pi.registerCommand("reload-runtime", {
+		description: "Reload extensions, skills, prompts, themes, and context files",
+		handler: async (_args, ctx) => {
+			await ctx.reload();
+			return;
+		},
+	});
 
-  pi.registerTool({
-    name: "reload_runtime",
-    label: "Reload Runtime",
-    description: "Reload extensions, skills, prompts, themes, and context files",
-    parameters: Type.Object({}),
-    async execute() {
-      pi.sendUserMessage("/reload-runtime", { deliverAs: "followUp" });
-      return {
-        content: [{ type: "text", text: "Queued /reload-runtime as a follow-up command." }],
-      };
-    },
-  });
+	pi.registerTool({
+		name: "reload_runtime",
+		label: "Reload Runtime",
+		description: "Reload extensions, skills, prompts, themes, and context files",
+		parameters: Type.Object({}),
+		async execute() {
+			pi.sendUserMessage("/reload-runtime", { deliverAs: "followUp" });
+			return {
+				content: [{ type: "text", text: "Queued /reload-runtime as a follow-up command." }],
+			};
+		},
+	});
 }
 ```
 
@@ -1412,10 +1418,11 @@ pi.sendMessage({
 ```
 
 **Options:**
+
 - `deliverAs` - Delivery mode:
-  - `"steer"` (default) - Queues the message while streaming. Delivered after the current assistant turn finishes executing its tool calls, before the next LLM call.
-  - `"followUp"` - Waits for agent to finish. Delivered only when agent has no more tool calls.
-  - `"nextTurn"` - Queued for next user prompt. Does not interrupt or trigger anything.
+   - `"steer"` (default) - Queues the message while streaming. Delivered after the current assistant turn finishes executing its tool calls, before the next LLM call.
+   - `"followUp"` - Waits for agent to finish. Delivered only when agent has no more tool calls.
+   - `"nextTurn"` - Queued for next user prompt. Does not interrupt or trigger anything.
 - `triggerTurn: true` - If agent is idle, trigger an LLM response immediately. Only applies to `"steer"` and `"followUp"` modes (ignored for `"nextTurn"`).
 
 ### pi.sendUserMessage(content, options?)
@@ -1428,8 +1435,8 @@ pi.sendUserMessage("What is 2+2?");
 
 // With content array (text + images)
 pi.sendUserMessage([
-  { type: "text", text: "Describe this image:" },
-  { type: "image", source: { type: "base64", mediaType: "image/png", data: "..." } },
+	{ type: "text", text: "Describe this image:" },
+	{ type: "image", source: { type: "base64", mediaType: "image/png", data: "..." } },
 ]);
 
 // During streaming - must specify delivery mode
@@ -1441,9 +1448,10 @@ pi.sendUserMessage("/review src/index.ts", { expandPromptTemplates: true });
 ```
 
 **Options:**
+
 - `deliverAs` - Required when agent is streaming:
-  - `"steer"` - Queues the message for delivery after the current assistant turn finishes executing its tool calls
-  - `"followUp"` - Waits for agent to finish all tools
+   - `"steer"` - Queues the message for delivery after the current assistant turn finishes executing its tool calls
+   - `"followUp"` - Waits for agent to finish all tools
 - `expandPromptTemplates` - Dispatch extension commands and expand skill commands and prompt templates. Defaults to `false`.
 
 When not streaming, the message is sent immediately and triggers a new turn. When streaming without `deliverAs`, throws an error.
@@ -1460,11 +1468,11 @@ pi.appendEntry("status-card", { title: "Indexed files", count: 17 });
 
 // Restore on reload
 pi.on("session_start", async (_event, ctx) => {
-  for (const entry of ctx.sessionManager.getEntries()) {
-    if (entry.type === "custom" && entry.customType === "my-state") {
-      // Reconstruct from entry.data
-    }
-  }
+	for (const entry of ctx.sessionManager.getEntries()) {
+		if (entry.type === "custom" && entry.customType === "my-state") {
+			// Reconstruct from entry.data
+		}
+	}
 });
 ```
 
@@ -1483,7 +1491,7 @@ Get the current session name, if set.
 ```typescript
 const name = pi.getSessionName();
 if (name) {
-  console.log(`Session: ${name}`);
+	console.log(`Session: ${name}`);
 }
 ```
 
@@ -1512,11 +1520,11 @@ If multiple extensions register the same command name, pi keeps them all and ass
 
 ```typescript
 pi.registerCommand("stats", {
-  description: "Show session statistics",
-  handler: async (args, ctx) => {
-    const count = ctx.sessionManager.getEntries().length;
-    ctx.ui.notify(`${count} entries`, "info");
-  }
+	description: "Show session statistics",
+	handler: async (args, ctx) => {
+		const count = ctx.sessionManager.getEntries().length;
+		ctx.ui.notify(`${count} entries`, "info");
+	},
 });
 ```
 
@@ -1526,16 +1534,16 @@ Optional: add argument auto-completion for `/command ...`:
 import type { AutocompleteItem } from "@earendil-works/pi-tui";
 
 pi.registerCommand("deploy", {
-  description: "Deploy to an environment",
-  getArgumentCompletions: (prefix: string): AutocompleteItem[] | null => {
-    const envs = ["dev", "staging", "prod"];
-    const items = envs.map((e) => ({ value: e, label: e }));
-    const filtered = items.filter((i) => i.value.startsWith(prefix));
-    return filtered.length > 0 ? filtered : null;
-  },
-  handler: async (args, ctx) => {
-    ctx.ui.notify(`Deploying: ${args}`, "info");
-  },
+	description: "Deploy to an environment",
+	getArgumentCompletions: (prefix: string): AutocompleteItem[] | null => {
+		const envs = ["dev", "staging", "prod"];
+		const items = envs.map((e) => ({ value: e, label: e }));
+		const filtered = items.filter((i) => i.value.startsWith(prefix));
+		return filtered.length > 0 ? filtered : null;
+	},
+	handler: async (args, ctx) => {
+		ctx.ui.notify(`Deploying: ${args}`, "info");
+	},
 });
 ```
 
@@ -1590,8 +1598,8 @@ Return the transformed Markdown:
 
 ```typescript
 pi.registerMarkdownTransformer((markdown, { messageType, isStreaming }) => {
-  if (isStreaming || messageType === "assistant-thinking") return markdown;
-  return markdown.replaceAll("-->", "→");
+	if (isStreaming || messageType === "assistant-thinking") return markdown;
+	return markdown.replaceAll("-->", "→");
 });
 ```
 
@@ -1605,13 +1613,13 @@ Register a custom TUI renderer for custom entries with your `customType`. Custom
 import { Box, Text } from "@earendil-works/pi-tui";
 
 pi.registerEntryRenderer("status-card", (entry, { expanded }, theme) => {
-  const data = entry.data as { title: string; count: number };
-  const box = new Box(1, 1, (text) => theme.bg("customMessageBg", text));
-  box.addChild(new Text(`${theme.bold(data.title)}: ${data.count}`));
-  if (expanded) {
-    box.addChild(new Text(theme.fg("dim", JSON.stringify(data, null, 2))));
-  }
-  return box;
+	const data = entry.data as { title: string; count: number };
+	const box = new Box(1, 1, (text) => theme.bg("customMessageBg", text));
+	box.addChild(new Text(`${theme.bold(data.title)}: ${data.count}`));
+	if (expanded) {
+		box.addChild(new Text(theme.fg("dim", JSON.stringify(data, null, 2))));
+	}
+	return box;
 });
 
 pi.appendEntry("status-card", { title: "Indexed files", count: 17 });
@@ -1623,10 +1631,10 @@ Register a keyboard shortcut. See [keybindings.md](keybindings.md) for the short
 
 ```typescript
 pi.registerShortcut("ctrl+shift+p", {
-  description: "Toggle plan mode",
-  handler: async (ctx) => {
-    ctx.ui.notify("Toggled!");
-  },
+	description: "Toggle plan mode",
+	handler: async (ctx) => {
+		ctx.ui.notify("Toggled!");
+	},
 });
 ```
 
@@ -1636,14 +1644,14 @@ Register a CLI flag.
 
 ```typescript
 pi.registerFlag("plan", {
-  description: "Start in plan mode",
-  type: "boolean",
-  default: false,
+	description: "Start in plan mode",
+	type: "boolean",
+	default: false,
 });
 
 // Check value
 if (pi.getFlag("plan")) {
-  // Plan mode enabled
+	// Plan mode enabled
 }
 ```
 
@@ -1679,6 +1687,7 @@ pi.setActiveTools(["read", "bash"]); // Switch to read-only
 `pi.getAllTools()` returns `name`, `description`, `parameters`, `promptGuidelines`, and `sourceInfo`.
 
 Typical `sourceInfo.source` values:
+
 - `builtin` for built-in tools
 - `sdk` for tools passed via `createAgentSession({ customTools })`
 - extension source metadata for tools registered by extensions
@@ -1690,10 +1699,10 @@ Set the current model. Returns `false` if no API key is available for the model.
 ```typescript
 const model = ctx.modelRegistry.find("anthropic", "claude-sonnet-4-5");
 if (model) {
-  const success = await pi.setModel(model);
-  if (!success) {
-    ctx.ui.notify("No API key for this model", "error");
-  }
+	const success = await pi.setModel(model);
+	if (!success) {
+		ctx.ui.notify("No API key for this model", "error");
+	}
 }
 ```
 
@@ -1702,7 +1711,7 @@ if (model) {
 Get or set the thinking level. Level is clamped to model capabilities (non-reasoning models always use "off"). Changes emit `thinking_level_select`.
 
 ```typescript
-const current = pi.getThinkingLevel();  // "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max"
+const current = pi.getThinkingLevel(); // "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max"
 pi.setThinkingLevel("high");
 ```
 
@@ -1828,6 +1837,7 @@ pi.registerProvider("corporate-ai", {
 The object form accepts a complete pi-ai `Provider`, including native `auth`, `getModels`, `refreshModels`, `filterModels`, `stream`, and `streamSimple` behavior.
 
 **Legacy config options:**
+
 - `name` - Display name for the provider in UI such as `/login`.
 - `baseUrl` - API endpoint URL. Required when defining models.
 - `apiKey` - API key literal, environment interpolation (`$ENV_VAR` or `${ENV_VAR}`), or leading `!command`. Required when defining models (unless `oauth` provided). `$$` escapes `$`, and `$!` escapes a literal `!` without triggering command execution.
@@ -1849,10 +1859,10 @@ Like `registerProvider`, this takes effect immediately when called after the ini
 
 ```typescript
 pi.registerCommand("my-setup-teardown", {
-  description: "Remove the custom proxy provider",
-  handler: async (_args, _ctx) => {
-    pi.unregisterProvider("my-proxy");
-  },
+	description: "Remove the custom proxy provider",
+	handler: async (_args, _ctx) => {
+		pi.unregisterProvider("my-proxy");
+	},
 });
 ```
 
@@ -1862,31 +1872,31 @@ Extensions with state should store it in tool result `details` for proper branch
 
 ```typescript
 export default function (pi: ExtensionAPI) {
-  let items: string[] = [];
+	let items: string[] = [];
 
-  // Reconstruct state from session
-  pi.on("session_start", async (_event, ctx) => {
-    items = [];
-    for (const entry of ctx.sessionManager.getBranch()) {
-      if (entry.type === "message" && entry.message.role === "toolResult") {
-        if (entry.message.toolName === "my_tool") {
-          items = entry.message.details?.items ?? [];
-        }
-      }
-    }
-  });
+	// Reconstruct state from session
+	pi.on("session_start", async (_event, ctx) => {
+		items = [];
+		for (const entry of ctx.sessionManager.getBranch()) {
+			if (entry.type === "message" && entry.message.role === "toolResult") {
+				if (entry.message.toolName === "my_tool") {
+					items = entry.message.details?.items ?? [];
+				}
+			}
+		}
+	});
 
-  pi.registerTool({
-    name: "my_tool",
-    // ...
-    async execute(toolCallId, params, signal, onUpdate, ctx) {
-      items.push("new item");
-      return {
-        content: [{ type: "text", text: "Added" }],
-        details: { items: [...items] },  // Store for reconstruction
-      };
-    },
-  });
+	pi.registerTool({
+		name: "my_tool",
+		// ...
+		async execute(toolCallId, params, signal, onUpdate, ctx) {
+			items.push("new item");
+			return {
+				content: [{ type: "text", text: "Added" }],
+				details: { items: [...items] }, // Store for reconstruction
+			};
+		},
+	});
 }
 ```
 
@@ -2016,50 +2026,50 @@ Example: an older session may contain an `edit` tool call with top-level `oldTex
 
 ```typescript
 pi.registerTool({
-  name: "edit",
-  label: "Edit",
-  description: "Edit a single file using exact text replacement",
-  parameters: Type.Object({
-    path: Type.String(),
-    edits: Type.Array(
-      Type.Object({
-        oldText: Type.String(),
-        newText: Type.String(),
-      }),
-    ),
-  }),
-  prepareArguments(args) {
-    if (!args || typeof args !== "object") return args;
+	name: "edit",
+	label: "Edit",
+	description: "Edit a single file using exact text replacement",
+	parameters: Type.Object({
+		path: Type.String(),
+		edits: Type.Array(
+			Type.Object({
+				oldText: Type.String(),
+				newText: Type.String(),
+			}),
+		),
+	}),
+	prepareArguments(args) {
+		if (!args || typeof args !== "object") return args;
 
-    const input = args as {
-      path?: string;
-      edits?: Array<{ oldText: string; newText: string }>;
-      oldText?: unknown;
-      newText?: unknown;
-    };
+		const input = args as {
+			path?: string;
+			edits?: Array<{ oldText: string; newText: string }>;
+			oldText?: unknown;
+			newText?: unknown;
+		};
 
-    if (typeof input.oldText !== "string" || typeof input.newText !== "string") {
-      return args;
-    }
+		if (typeof input.oldText !== "string" || typeof input.newText !== "string") {
+			return args;
+		}
 
-    return {
-      ...input,
-      edits: [...(input.edits ?? []), { oldText: input.oldText, newText: input.newText }],
-    };
-  },
-  async execute(toolCallId, params, signal, onUpdate, ctx) {
-    // params now matches the current schema
-    return {
-      content: [{ type: "text", text: `Applying ${params.edits.length} edit block(s)` }],
-      details: {},
-    };
-  },
+		return {
+			...input,
+			edits: [...(input.edits ?? []), { oldText: input.oldText, newText: input.newText }],
+		};
+	},
+	async execute(toolCallId, params, signal, onUpdate, ctx) {
+		// params now matches the current schema
+		return {
+			content: [{ type: "text", text: `Applying ${params.edits.length} edit block(s)` }],
+			details: {},
+		};
+	},
 });
 ```
 
 ### Overriding Built-in Tools
 
-Extensions can override built-in tools (`read`, `bash`, `edit`, `write`, `grep`, `find`, `ls`) by registering a tool with the same name. Interactive mode displays a warning when this happens.
+Extensions can override built-in tools (`read`, `bash`, `edit`, `write`) by registering a tool with the same name. Interactive mode displays a warning when this happens.
 
 ```bash
 # Extension's read tool replaces built-in read
@@ -2067,6 +2077,7 @@ pi -e ./tool-override.ts
 ```
 
 Alternatively, use `--no-builtin-tools` to start without any built-in tools while keeping extension tools enabled:
+
 ```bash
 # No built-in tools, only extension tools
 pi --no-builtin-tools -e ./my-extension.ts
@@ -2081,13 +2092,11 @@ See [examples/extensions/tool-override.ts](../examples/extensions/tool-override.
 **Your implementation must match the exact result shape**, including the `details` type. The UI and session logic depend on these shapes for rendering and state tracking.
 
 Built-in tool implementations:
+
 - [read.ts](https://github.com/earendil-works/pi-mono/blob/main/packages/coding-agent/src/core/tools/read.ts) - `ReadToolDetails`
 - [bash.ts](https://github.com/earendil-works/pi-mono/blob/main/packages/coding-agent/src/core/tools/bash.ts) - `BashToolDetails`
 - [edit.ts](https://github.com/earendil-works/pi-mono/blob/main/packages/coding-agent/src/core/tools/edit.ts)
 - [write.ts](https://github.com/earendil-works/pi-mono/blob/main/packages/coding-agent/src/core/tools/write.ts)
-- [grep.ts](https://github.com/earendil-works/pi-mono/blob/main/packages/coding-agent/src/core/tools/grep.ts) - `GrepToolDetails`
-- [find.ts](https://github.com/earendil-works/pi-mono/blob/main/packages/coding-agent/src/core/tools/find.ts) - `FindToolDetails`
-- [ls.ts](https://github.com/earendil-works/pi-mono/blob/main/packages/coding-agent/src/core/tools/ls.ts) - `LsToolDetails`
 
 ### Remote Execution
 
@@ -2098,23 +2107,23 @@ import { createReadTool, createBashTool, type ReadOperations } from "@earendil-w
 
 // Create tool with custom operations
 const remoteRead = createReadTool(cwd, {
-  operations: {
-    readFile: (path) => sshExec(remote, `cat ${path}`),
-    access: (path) => sshExec(remote, `test -r ${path}`).then(() => {}),
-  }
+	operations: {
+		readFile: (path) => sshExec(remote, `cat ${path}`),
+		access: (path) => sshExec(remote, `test -r ${path}`).then(() => {}),
+	},
 });
 
 // Register, checking flag at execution time
 pi.registerTool({
-  ...remoteRead,
-  async execute(id, params, signal, onUpdate, _ctx) {
-    const ssh = getSshConfig();
-    if (ssh) {
-      const tool = createReadTool(cwd, { operations: createRemoteOps(ssh) });
-      return tool.execute(id, params, signal, onUpdate);
-    }
-    return localRead.execute(id, params, signal, onUpdate);
-  },
+	...remoteRead,
+	async execute(id, params, signal, onUpdate, _ctx) {
+		const ssh = getSshConfig();
+		if (ssh) {
+			const tool = createReadTool(cwd, { operations: createRemoteOps(ssh) });
+			return tool.execute(id, params, signal, onUpdate);
+		}
+		return localRead.execute(id, params, signal, onUpdate);
+	},
 });
 ```
 
@@ -2128,11 +2137,11 @@ The bash tool also supports a spawn hook to adjust the command, cwd, or env befo
 import { createBashTool } from "@earendil-works/pi-coding-agent";
 
 const bashTool = createBashTool(cwd, {
-  spawnHook: ({ command, cwd, env }) => ({
-    command: `source ~/.profile\n${command}`,
-    cwd: `/mnt/sandbox${cwd}`,
-    env: { ...env, CI: "1" },
-  }),
+	spawnHook: ({ command, cwd, env }) => ({
+		command: `source ~/.profile\n${command}`,
+		cwd: `/mnt/sandbox${cwd}`,
+		env: { ...env, CI: "1" },
+	}),
 });
 ```
 
@@ -2140,7 +2149,7 @@ const bashTool = createBashTool(cwd, {
 
 ```typescript
 const bashTool = createBashTool(cwd, {
-  exposeSessionEnvironment: false,
+	exposeSessionEnvironment: false,
 });
 ```
 
@@ -2149,6 +2158,7 @@ See [Bash tool session environment](environment-variables.md#bash-tool-session-e
 ### Output Truncation
 
 **Tools MUST truncate their output** to avoid overwhelming the LLM context. Large outputs can cause:
+
 - Context overflow errors (prompt too long)
 - Compaction failures
 - Degraded model performance
@@ -2191,6 +2201,7 @@ async execute(toolCallId, params, signal, onUpdate, ctx) {
 ```
 
 **Key points:**
+
 - Use `truncateHead` for content where the beginning matters (search results, file reads)
 - Use `truncateTail` for content where the end matters (logs, command output)
 - Always inform the LLM when output is truncated and where to find the full version
@@ -2226,21 +2237,22 @@ Set `renderShell: "self"` when the tool should render its own shell instead of u
 
 ```typescript
 pi.registerTool({
-  name: "my_tool",
-  label: "My Tool",
-  description: "Custom shell example",
-  parameters: Type.Object({}),
-  renderShell: "self",
-  async execute() {
-    return { content: [{ type: "text", text: "ok" }], details: undefined };
-  },
-  renderCall(args, theme, context) {
-    return new Text(theme.fg("accent", "my custom shell"), 0, 0);
-  },
+	name: "my_tool",
+	label: "My Tool",
+	description: "Custom shell example",
+	parameters: Type.Object({}),
+	renderShell: "self",
+	async execute() {
+		return { content: [{ type: "text", text: "ok" }], details: undefined };
+	},
+	renderCall(args, theme, context) {
+		return new Text(theme.fg("accent", "my custom shell"), 0, 0);
+	},
 });
 ```
 
 `renderCall` and `renderResult` each receive a `context` object with:
+
 - `args` - the current tool call arguments
 - `state` - shared row-local state across `renderCall` and `renderResult`
 - `lastComponent` - the previously returned component for that slot, if any
@@ -2311,11 +2323,13 @@ renderResult(result, { expanded }, theme, context) {
 ```
 
 Available functions:
+
 - `keyHint(keybinding, description)` - Formats a configured keybinding id such as `"app.tools.expand"` or `"tui.select.confirm"`
 - `keyText(keybinding)` - Returns the raw configured key text for a keybinding id
 - `rawKeyHint(key, description)` - Format a raw key string
 
 Use namespaced keybinding ids:
+
 - Coding-agent ids use the `app.*` namespace, for example `app.tools.expand`, `app.editor.external`, `app.session.rename`
 - Shared TUI ids use the `tui.*` namespace, for example `tui.select.confirm`, `tui.select.cancel`, `tui.input.tab`
 
@@ -2338,6 +2352,7 @@ Custom editors and `ctx.ui.custom()` components receive `keybindings: Keybinding
 #### Fallback
 
 If a slot renderer is not defined or throws:
+
 - `renderCall`: Shows the tool name
 - `renderResult`: Shows raw text from `content`
 
@@ -2360,11 +2375,11 @@ You do not need to return provider-specific tool references or mark the loader a
 #### Models with native deferred loading
 
 - **Anthropic**
-  - **Models:** Sonnet, Opus, Fable version 4.5 or newer (without Haiku)
-  - **Native representation:** Deferred definitions use `defer_loading`; the load point uses `tool_reference` content.
+   - **Models:** Sonnet, Opus, Fable version 4.5 or newer (without Haiku)
+   - **Native representation:** Deferred definitions use `defer_loading`; the load point uses `tool_reference` content.
 - **OpenAI**
-  - **Models:** `gpt-5.4` and newer family
-  - **Native representation:** Pi adds completed client `tool_search_call` and `tool_search_output` items at the load point.
+   - **Models:** `gpt-5.4` and newer family
+   - **Native representation:** Pi adds completed client `tool_search_call` and `tool_search_output` items at the load point.
 
 For a verified custom model or proxy, native handling can be enabled with `compat.supportsToolReferences: true` for `anthropic-messages`, or `compat.supportsToolSearch: true` for `openai-responses` and `openai-codex-responses`. Leave these disabled unless the endpoint and model accept the corresponding native protocol.
 
@@ -2387,92 +2402,94 @@ import { Type } from "typebox";
 const SEARCHABLE_TOOL_NAMES = new Set(["lookup_weather", "search_issues"]);
 
 export default function (pi: ExtensionAPI) {
-  pi.registerTool({
-    name: "lookup_weather",
-    label: "Lookup Weather",
-    description: "Look up the current weather for a city",
-    parameters: Type.Object({ city: Type.String() }),
-    async execute(_toolCallId, params) {
-      return {
-        content: [{ type: "text", text: `Weather for ${params.city}: sunny` }],
-        details: {},
-      };
-    },
-  });
+	pi.registerTool({
+		name: "lookup_weather",
+		label: "Lookup Weather",
+		description: "Look up the current weather for a city",
+		parameters: Type.Object({ city: Type.String() }),
+		async execute(_toolCallId, params) {
+			return {
+				content: [{ type: "text", text: `Weather for ${params.city}: sunny` }],
+				details: {},
+			};
+		},
+	});
 
-  pi.registerTool({
-    name: "search_issues",
-    label: "Search Issues",
-    description: "Search project issues by keyword",
-    parameters: Type.Object({ query: Type.String() }),
-    async execute(_toolCallId, params) {
-      return {
-        content: [{ type: "text", text: `No open issues matching ${params.query}` }],
-        details: {},
-      };
-    },
-  });
+	pi.registerTool({
+		name: "search_issues",
+		label: "Search Issues",
+		description: "Search project issues by keyword",
+		parameters: Type.Object({ query: Type.String() }),
+		async execute(_toolCallId, params) {
+			return {
+				content: [{ type: "text", text: `No open issues matching ${params.query}` }],
+				details: {},
+			};
+		},
+	});
 
-  pi.registerTool({
-    name: "search_tools",
-    label: "Search Tools",
-    description: "Search for and enable tools relevant to a task",
-    promptSnippet: "Search for additional tools when the active tools cannot perform the task",
-    promptGuidelines: [
-      "Use search_tools when a task requires a capability that is not currently available.",
-    ],
-    parameters: Type.Object({
-      query: Type.String({ description: "Capability or task to search for" }),
-      limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 10 })),
-    }),
-    async execute(_toolCallId, params) {
-      const terms = params.query.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
-      const matches = pi.getAllTools()
-        .filter((tool) => SEARCHABLE_TOOL_NAMES.has(tool.name))
-        .map((tool) => ({
-          tool,
-          score: terms.reduce(
-            (score, term) =>
-              score + (`${tool.name} ${tool.description}`.toLowerCase().includes(term) ? 1 : 0),
-            0,
-          ),
-        }))
-        .filter((match) => match.score > 0)
-        .sort((a, b) => b.score - a.score)
-        .slice(0, params.limit ?? 3)
-        .map((match) => match.tool.name);
+	pi.registerTool({
+		name: "search_tools",
+		label: "Search Tools",
+		description: "Search for and enable tools relevant to a task",
+		promptSnippet: "Search for additional tools when the active tools cannot perform the task",
+		promptGuidelines: ["Use search_tools when a task requires a capability that is not currently available."],
+		parameters: Type.Object({
+			query: Type.String({ description: "Capability or task to search for" }),
+			limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 10 })),
+		}),
+		async execute(_toolCallId, params) {
+			const terms = params.query
+				.toLowerCase()
+				.split(/[^a-z0-9]+/)
+				.filter(Boolean);
+			const matches = pi
+				.getAllTools()
+				.filter((tool) => SEARCHABLE_TOOL_NAMES.has(tool.name))
+				.map((tool) => ({
+					tool,
+					score: terms.reduce(
+						(score, term) => score + (`${tool.name} ${tool.description}`.toLowerCase().includes(term) ? 1 : 0),
+						0,
+					),
+				}))
+				.filter((match) => match.score > 0)
+				.sort((a, b) => b.score - a.score)
+				.slice(0, params.limit ?? 3)
+				.map((match) => match.tool.name);
 
-      if (matches.length === 0) {
-        return {
-          content: [{ type: "text", text: `No tools found for: ${params.query}` }],
-          details: { matches: [] },
-        };
-      }
+			if (matches.length === 0) {
+				return {
+					content: [{ type: "text", text: `No tools found for: ${params.query}` }],
+					details: { matches: [] },
+				};
+			}
 
-      const active = pi.getActiveTools();
-      const added = matches.filter((name) => !active.includes(name));
-      pi.setActiveTools([...new Set([...active, ...added])]);
+			const active = pi.getActiveTools();
+			const added = matches.filter((name) => !active.includes(name));
+			pi.setActiveTools([...new Set([...active, ...added])]);
 
-      return {
-        content: [{
-          type: "text",
-          text: added.length > 0
-            ? `Loaded tools: ${added.join(", ")}`
-            : `Matching tools already active: ${matches.join(", ")}`,
-        }],
-        details: { matches, added },
-      };
-    },
-  });
+			return {
+				content: [
+					{
+						type: "text",
+						text:
+							added.length > 0
+								? `Loaded tools: ${added.join(", ")}`
+								: `Matching tools already active: ${matches.join(", ")}`,
+					},
+				],
+				details: { matches, added },
+			};
+		},
+	});
 
-  pi.on("session_start", () => {
-    // Keep searchable tools registered but initially inactive. Preserve built-ins
-    // and tools owned by other extensions, and keep the loader itself active.
-    const initialTools = pi.getActiveTools().filter(
-      (name) => !SEARCHABLE_TOOL_NAMES.has(name),
-    );
-    pi.setActiveTools([...new Set([...initialTools, "search_tools"])]);
-  });
+	pi.on("session_start", () => {
+		// Keep searchable tools registered but initially inactive. Preserve built-ins
+		// and tools owned by other extensions, and keep the loader itself active.
+		const initialTools = pi.getActiveTools().filter((name) => !SEARCHABLE_TOOL_NAMES.has(name));
+		pi.setActiveTools([...new Set([...initialTools, "search_tools"])]);
+	});
 }
 ```
 
@@ -2483,6 +2500,7 @@ When `search_tools` adds a match, the model receives that definition on the imme
 Extensions can interact with users via `ctx.ui` methods and customize how messages/tools render.
 
 **For custom components, see [tui.md](tui.md)** which has copy-paste patterns for:
+
 - Selection dialogs (SelectList)
 - Async operations with cancel (BorderedLoader)
 - Settings toggles (SettingsList)
@@ -2508,7 +2526,7 @@ const name = await ctx.ui.input("Name:", "placeholder");
 const text = await ctx.ui.editor("Edit:", "prefilled text");
 
 // Notification (non-blocking)
-ctx.ui.notify("Done!", "info");  // "info" | "warning" | "error"
+ctx.ui.notify("Done!", "info"); // "info" | "warning" | "error"
 ```
 
 #### Timed Dialogs with Countdown
@@ -2517,20 +2535,19 @@ Dialogs support a `timeout` option that auto-dismisses with a live countdown dis
 
 ```typescript
 // Dialog shows "Title (5s)" → "Title (4s)" → ... → auto-dismisses at 0
-const confirmed = await ctx.ui.confirm(
-  "Timed Confirmation",
-  "This dialog will auto-cancel in 5 seconds. Confirm?",
-  { timeout: 5000 }
-);
+const confirmed = await ctx.ui.confirm("Timed Confirmation", "This dialog will auto-cancel in 5 seconds. Confirm?", {
+	timeout: 5000,
+});
 
 if (confirmed) {
-  // User confirmed
+	// User confirmed
 } else {
-  // User cancelled or timed out
+	// User cancelled or timed out
 }
 ```
 
 **Return values on timeout:**
+
 - `select()` returns `undefined`
 - `confirm()` returns `false`
 - `input()` returns `undefined`
@@ -2543,20 +2560,18 @@ For more control (e.g., to distinguish timeout from user cancel), use `AbortSign
 const controller = new AbortController();
 const timeoutId = setTimeout(() => controller.abort(), 5000);
 
-const confirmed = await ctx.ui.confirm(
-  "Timed Confirmation",
-  "This dialog will auto-cancel in 5 seconds. Confirm?",
-  { signal: controller.signal }
-);
+const confirmed = await ctx.ui.confirm("Timed Confirmation", "This dialog will auto-cancel in 5 seconds. Confirm?", {
+	signal: controller.signal,
+});
 
 clearTimeout(timeoutId);
 
 if (confirmed) {
-  // User confirmed
+	// User confirmed
 } else if (controller.signal.aborted) {
-  // Dialog timed out
+	// Dialog timed out
 } else {
-  // User cancelled (pressed Escape or selected "No")
+	// User cancelled (pressed Escape or selected "No")
 }
 ```
 
@@ -2567,41 +2582,43 @@ See [examples/extensions/timed-confirm.ts](../examples/extensions/timed-confirm.
 ```typescript
 // Status in footer (persistent until cleared)
 ctx.ui.setStatus("my-ext", "Processing...");
-ctx.ui.setStatus("my-ext", undefined);  // Clear
+ctx.ui.setStatus("my-ext", undefined); // Clear
 
 // Working loader (shown during streaming)
 ctx.ui.setWorkingMessage("Thinking deeply...");
-ctx.ui.setWorkingMessage();  // Restore default
-ctx.ui.setWorkingVisible(false);  // Hide the built-in working loader row entirely
-ctx.ui.setWorkingVisible(true);   // Show the built-in working loader row
+ctx.ui.setWorkingMessage(); // Restore default
+ctx.ui.setWorkingVisible(false); // Hide the built-in working loader row entirely
+ctx.ui.setWorkingVisible(true); // Show the built-in working loader row
 
 // Working indicator (shown during streaming)
-ctx.ui.setWorkingIndicator({ frames: [ctx.ui.theme.fg("accent", "●")] });  // Static dot
+ctx.ui.setWorkingIndicator({ frames: [ctx.ui.theme.fg("accent", "●")] }); // Static dot
 ctx.ui.setWorkingIndicator({
-  frames: [
-    ctx.ui.theme.fg("dim", "·"),
-    ctx.ui.theme.fg("muted", "•"),
-    ctx.ui.theme.fg("accent", "●"),
-    ctx.ui.theme.fg("muted", "•"),
-  ],
-  intervalMs: 120,
+	frames: [
+		ctx.ui.theme.fg("dim", "·"),
+		ctx.ui.theme.fg("muted", "•"),
+		ctx.ui.theme.fg("accent", "●"),
+		ctx.ui.theme.fg("muted", "•"),
+	],
+	intervalMs: 120,
 });
-ctx.ui.setWorkingIndicator({ frames: [] });  // Hide indicator
-ctx.ui.setWorkingIndicator();  // Restore default spinner
+ctx.ui.setWorkingIndicator({ frames: [] }); // Hide indicator
+ctx.ui.setWorkingIndicator(); // Restore default spinner
 
 // Widget above editor (default)
 ctx.ui.setWidget("my-widget", ["Line 1", "Line 2"]);
 // Widget below editor
 ctx.ui.setWidget("my-widget", ["Line 1", "Line 2"], { placement: "belowEditor" });
 ctx.ui.setWidget("my-widget", (tui, theme) => new Text(theme.fg("accent", "Custom"), 0, 0));
-ctx.ui.setWidget("my-widget", undefined);  // Clear
+ctx.ui.setWidget("my-widget", undefined); // Clear
 
 // Custom footer (replaces built-in footer entirely)
 ctx.ui.setFooter((tui, theme) => ({
-  render(width) { return [theme.fg("dim", "Custom footer")]; },
-  invalidate() {},
+	render(width) {
+		return [theme.fg("dim", "Custom footer")];
+	},
+	invalidate() {},
 }));
-ctx.ui.setFooter(undefined);  // Restore built-in footer
+ctx.ui.setFooter(undefined); // Restore built-in footer
 
 // Terminal title
 ctx.ui.setTitle("pi - my-project");
@@ -2615,25 +2632,25 @@ ctx.ui.pasteToEditor("pasted content");
 
 // Stack custom autocomplete behavior on top of the built-in provider
 ctx.ui.addAutocompleteProvider((current) => ({
-  triggerCharacters: ["#"],
-  async getSuggestions(lines, line, col, options) {
-    const beforeCursor = (lines[line] ?? "").slice(0, col);
-    const match = beforeCursor.match(/(?:^|[ \t])#([^\s#]*)$/);
-    if (!match) {
-      return current.getSuggestions(lines, line, col, options);
-    }
+	triggerCharacters: ["#"],
+	async getSuggestions(lines, line, col, options) {
+		const beforeCursor = (lines[line] ?? "").slice(0, col);
+		const match = beforeCursor.match(/(?:^|[ \t])#([^\s#]*)$/);
+		if (!match) {
+			return current.getSuggestions(lines, line, col, options);
+		}
 
-    return {
-      prefix: `#${match[1] ?? ""}`,
-      items: [{ value: "#2983", label: "#2983", description: "Extension API for autocomplete" }],
-    };
-  },
-  applyCompletion(lines, line, col, item, prefix) {
-    return current.applyCompletion(lines, line, col, item, prefix);
-  },
-  shouldTriggerFileCompletion(lines, line, col) {
-    return current.shouldTriggerFileCompletion?.(lines, line, col) ?? true;
-  },
+		return {
+			prefix: `#${match[1] ?? ""}`,
+			items: [{ value: "#2983", label: "#2983", description: "Extension API for autocomplete" }],
+		};
+	},
+	applyCompletion(lines, line, col, item, prefix) {
+		return current.applyCompletion(lines, line, col, item, prefix);
+	},
+	shouldTriggerFileCompletion(lines, line, col) {
+		return current.shouldTriggerFileCompletion?.(lines, line, col) ?? true;
+	},
 }));
 
 // Tool output expansion
@@ -2644,20 +2661,20 @@ ctx.ui.setToolsExpanded(wasExpanded);
 // Custom editor (vim mode, emacs mode, etc.)
 ctx.ui.setEditorComponent((tui, theme, keybindings) => new VimEditor(tui, theme, keybindings));
 const currentEditor = ctx.ui.getEditorComponent();
-ctx.ui.setEditorComponent((tui, theme, keybindings) =>
-  new WrappedEditor(tui, theme, keybindings, currentEditor?.(tui, theme, keybindings))
+ctx.ui.setEditorComponent(
+	(tui, theme, keybindings) => new WrappedEditor(tui, theme, keybindings, currentEditor?.(tui, theme, keybindings)),
 );
-ctx.ui.setEditorComponent(undefined);  // Restore default editor
+ctx.ui.setEditorComponent(undefined); // Restore default editor
 
 // Theme management (see themes.md for creating themes)
-const themes = ctx.ui.getAllThemes();  // [{ name: "dark", path: "/..." | undefined }, ...]
-const lightTheme = ctx.ui.getTheme("light");  // Load without switching
-const result = ctx.ui.setTheme("light");  // Switch by name
+const themes = ctx.ui.getAllThemes(); // [{ name: "dark", path: "/..." | undefined }, ...]
+const lightTheme = ctx.ui.getTheme("light"); // Load without switching
+const result = ctx.ui.setTheme("light"); // Switch by name
 if (!result.success) {
-  ctx.ui.notify(`Failed: ${result.error}`, "error");
+	ctx.ui.notify(`Failed: ${result.error}`, "error");
 }
-ctx.ui.setTheme(lightTheme!);  // Or switch by Theme object
-ctx.ui.theme.fg("accent", "styled text");  // Access current theme
+ctx.ui.setTheme(lightTheme!); // Or switch by Theme object
+ctx.ui.theme.fg("accent", "styled text"); // Access current theme
 ```
 
 Custom working-indicator frames are rendered verbatim. If you want colors, add them to the frame strings yourself, for example with `ctx.ui.theme.fg(...)`.
@@ -2675,33 +2692,37 @@ Typical pattern:
 
 ```typescript
 pi.on("session_start", (_event, ctx) => {
-  ctx.ui.addAutocompleteProvider((current) => ({
-    triggerCharacters: ["#"],
-    async getSuggestions(lines, cursorLine, cursorCol, options) {
-      const line = lines[cursorLine] ?? "";
-      const beforeCursor = line.slice(0, cursorCol);
-      const match = beforeCursor.match(/(?:^|[ \t])#([^\s#]*)$/);
-      if (!match) {
-        return current.getSuggestions(lines, cursorLine, cursorCol, options);
-      }
+	ctx.ui.addAutocompleteProvider((current) => ({
+		triggerCharacters: ["#"],
+		async getSuggestions(lines, cursorLine, cursorCol, options) {
+			const line = lines[cursorLine] ?? "";
+			const beforeCursor = line.slice(0, cursorCol);
+			const match = beforeCursor.match(/(?:^|[ \t])#([^\s#]*)$/);
+			if (!match) {
+				return current.getSuggestions(lines, cursorLine, cursorCol, options);
+			}
 
-      return {
-        prefix: `#${match[1] ?? ""}`,
-        items: [
-          { value: "#2983", label: "#2983", description: "Extension API for registering custom @ autocomplete providers" },
-          { value: "#2753", label: "#2753", description: "Reload stale resource settings" },
-        ],
-      };
-    },
+			return {
+				prefix: `#${match[1] ?? ""}`,
+				items: [
+					{
+						value: "#2983",
+						label: "#2983",
+						description: "Extension API for registering custom @ autocomplete providers",
+					},
+					{ value: "#2753", label: "#2753", description: "Reload stale resource settings" },
+				],
+			};
+		},
 
-    applyCompletion(lines, cursorLine, cursorCol, item, prefix) {
-      return current.applyCompletion(lines, cursorLine, cursorCol, item, prefix);
-    },
+		applyCompletion(lines, cursorLine, cursorCol, item, prefix) {
+			return current.applyCompletion(lines, cursorLine, cursorCol, item, prefix);
+		},
 
-    shouldTriggerFileCompletion(lines, cursorLine, cursorCol) {
-      return current.shouldTriggerFileCompletion?.(lines, cursorLine, cursorCol) ?? true;
-    },
-  }));
+		shouldTriggerFileCompletion(lines, cursorLine, cursorCol) {
+			return current.shouldTriggerFileCompletion?.(lines, cursorLine, cursorCol) ?? true;
+		},
+	}));
 });
 ```
 
@@ -2715,23 +2736,24 @@ For complex UI, use `ctx.ui.custom()`. This temporarily replaces the editor with
 import { Text, Component } from "@earendil-works/pi-tui";
 
 const result = await ctx.ui.custom<boolean>((tui, theme, keybindings, done) => {
-  const text = new Text("Press Enter to confirm, Escape to cancel", 1, 1);
+	const text = new Text("Press Enter to confirm, Escape to cancel", 1, 1);
 
-  text.onKey = (key) => {
-    if (key === "return") done(true);
-    if (key === "escape") done(false);
-    return true;
-  };
+	text.onKey = (key) => {
+		if (key === "return") done(true);
+		if (key === "escape") done(false);
+		return true;
+	};
 
-  return text;
+	return text;
 });
 
 if (result) {
-  // User pressed Enter
+	// User pressed Enter
 }
 ```
 
 The callback receives:
+
 - `tui` - TUI instance (for screen dimensions, focus management)
 - `theme` - Current theme for styling
 - `keybindings` - App keybinding manager (for checking shortcuts)
@@ -2745,8 +2767,8 @@ Pass `{ overlay: true }` to render the component as a floating modal on top of e
 
 ```typescript
 const result = await ctx.ui.custom<string | null>(
-  (tui, theme, keybindings, done) => new MyOverlayComponent({ onClose: done }),
-  { overlay: true }
+	(tui, theme, keybindings, done) => new MyOverlayComponent({ onClose: done }),
+	{ overlay: true },
 );
 ```
 
@@ -2754,17 +2776,17 @@ For advanced positioning (anchors, margins, percentages, responsive visibility),
 
 ```typescript
 const result = await ctx.ui.custom<string | null>(
-  (tui, theme, keybindings, done) => new MyOverlayComponent({ onClose: done }),
-  {
-    overlay: true,
-    overlayOptions: { anchor: "top-right", width: "50%", margin: 2 },
-    onHandle: (handle) => {
-      handle.focus(); // focus this overlay and bring it to the visual front
-      // handle.unfocus({ target: editorComponent }); // release input to a specific component
-      // handle.setHidden(true/false); // toggle visibility
-      // handle.hide(); // permanently remove
-    }
-  }
+	(tui, theme, keybindings, done) => new MyOverlayComponent({ onClose: done }),
+	{
+		overlay: true,
+		overlayOptions: { anchor: "top-right", width: "50%", margin: 2 },
+		onHandle: (handle) => {
+			handle.focus(); // focus this overlay and bring it to the visual front
+			// handle.unfocus({ target: editorComponent }); // release input to a specific component
+			// handle.setHidden(true/false); // toggle visibility
+			// handle.hide(); // permanently remove
+		},
+	},
 );
 ```
 
@@ -2781,31 +2803,30 @@ import { CustomEditor, type ExtensionAPI } from "@earendil-works/pi-coding-agent
 import { matchesKey } from "@earendil-works/pi-tui";
 
 class VimEditor extends CustomEditor {
-  private mode: "normal" | "insert" = "insert";
+	private mode: "normal" | "insert" = "insert";
 
-  handleInput(data: string): void {
-    if (matchesKey(data, "escape") && this.mode === "insert") {
-      this.mode = "normal";
-      return;
-    }
-    if (this.mode === "normal" && data === "i") {
-      this.mode = "insert";
-      return;
-    }
-    super.handleInput(data);  // App keybindings + text editing
-  }
+	handleInput(data: string): void {
+		if (matchesKey(data, "escape") && this.mode === "insert") {
+			this.mode = "normal";
+			return;
+		}
+		if (this.mode === "normal" && data === "i") {
+			this.mode = "insert";
+			return;
+		}
+		super.handleInput(data); // App keybindings + text editing
+	}
 }
 
 export default function (pi: ExtensionAPI) {
-  pi.on("session_start", (_event, ctx) => {
-    ctx.ui.setEditorComponent((tui, theme, keybindings) =>
-      new VimEditor(tui, theme, keybindings)
-    );
-  });
+	pi.on("session_start", (_event, ctx) => {
+		ctx.ui.setEditorComponent((tui, theme, keybindings) => new VimEditor(tui, theme, keybindings));
+	});
 }
 ```
 
 **Key points:**
+
 - Extend `CustomEditor` (not base `Editor`) to get app keybindings (escape to abort, ctrl+d, model switching)
 - Call `super.handleInput(data)` for keys you don't handle
 - Factory receives `tui`, `theme`, and `keybindings` from the app
@@ -2816,8 +2837,8 @@ To compose with another extension that already replaced the editor, capture the 
 
 ```typescript
 const previous = ctx.ui.getEditorComponent();
-ctx.ui.setEditorComponent((tui, theme, keybindings) =>
-  new MyEditor(tui, theme, keybindings, { base: previous?.(tui, theme, keybindings) })
+ctx.ui.setEditorComponent(
+	(tui, theme, keybindings) => new MyEditor(tui, theme, keybindings, { base: previous?.(tui, theme, keybindings) }),
 );
 ```
 
@@ -2831,15 +2852,15 @@ Register a custom renderer for messages with your `customType`. Use message rend
 import { Text } from "@earendil-works/pi-tui";
 
 pi.registerMessageRenderer("my-extension", (message, options, theme) => {
-  const { expanded, outputPad } = options;
-  let text = theme.fg("accent", `[${message.customType}] `);
-  text += message.content;
+	const { expanded, outputPad } = options;
+	let text = theme.fg("accent", `[${message.customType}] `);
+	text += message.content;
 
-  if (expanded && message.details) {
-    text += "\n" + theme.fg("dim", JSON.stringify(message.details, null, 2));
-  }
+	if (expanded && message.details) {
+		text += "\n" + theme.fg("dim", JSON.stringify(message.details, null, 2));
+	}
 
-  return new Text(text, outputPad, 0);
+	return new Text(text, outputPad, 0);
 });
 ```
 
@@ -2858,7 +2879,7 @@ For TUI-only content that should not be sent to the LLM, render custom entries i
 
 ```typescript
 pi.registerEntryRenderer("my-card", (entry, options, theme) => {
-  return new Text(theme.fg("accent", JSON.stringify(entry.data)));
+	return new Text(theme.fg("accent", JSON.stringify(entry.data)));
 });
 
 pi.appendEntry("my-card", { status: "done" });
@@ -2870,18 +2891,18 @@ All render functions receive a `theme` object. See [themes.md](themes.md) for cr
 
 ```typescript
 // Foreground colors
-theme.fg("toolTitle", text)   // Tool names
-theme.fg("accent", text)      // Highlights
-theme.fg("success", text)     // Success (green)
-theme.fg("error", text)       // Errors (red)
-theme.fg("warning", text)     // Warnings (yellow)
-theme.fg("muted", text)       // Secondary text
-theme.fg("dim", text)         // Tertiary text
+theme.fg("toolTitle", text); // Tool names
+theme.fg("accent", text); // Highlights
+theme.fg("success", text); // Success (green)
+theme.fg("error", text); // Errors (red)
+theme.fg("warning", text); // Warnings (yellow)
+theme.fg("muted", text); // Secondary text
+theme.fg("dim", text); // Tertiary text
 
 // Text styles
-theme.bold(text)
-theme.italic(text)
-theme.strikethrough(text)
+theme.bold(text);
+theme.italic(text);
+theme.strikethrough(text);
 ```
 
 For syntax highlighting in custom tool renderers:
@@ -2893,7 +2914,7 @@ import { highlightCode, getLanguageFromPath } from "@earendil-works/pi-coding-ag
 const highlighted = highlightCode("const x = 1;", "typescript", theme);
 
 // Auto-detect language from file path
-const lang = getLanguageFromPath("/path/to/file.rs");  // "rust"
+const lang = getLanguageFromPath("/path/to/file.rs"); // "rust"
 const highlighted = highlightCode(code, lang, theme);
 ```
 
@@ -2905,12 +2926,12 @@ const highlighted = highlightCode(code, lang, theme);
 
 ## Mode Behavior
 
-| Mode | `ctx.mode` | `ctx.hasUI` | Notes |
-|------|------------|-------------|-------|
-| Interactive | `"tui"` | `true` | Full TUI with terminal rendering |
-| RPC (`--mode rpc`) | `"rpc"` | `true` | Dialogs and notifications via JSON protocol; `custom()` returns `undefined`. See [rpc.md](rpc.md) |
-| JSON (`--mode json`) | `"json"` | `false` | Event stream to stdout; UI methods are no-ops |
-| Print (`-p`) | `"print"` | `false` | Extensions run but can't prompt |
+| Mode                 | `ctx.mode` | `ctx.hasUI` | Notes                                                                                             |
+| -------------------- | ---------- | ----------- | ------------------------------------------------------------------------------------------------- |
+| Interactive          | `"tui"`    | `true`      | Full TUI with terminal rendering                                                                  |
+| RPC (`--mode rpc`)   | `"rpc"`    | `true`      | Dialogs and notifications via JSON protocol; `custom()` returns `undefined`. See [rpc.md](rpc.md) |
+| JSON (`--mode json`) | `"json"`   | `false`     | Event stream to stdout; UI methods are no-ops                                                     |
+| Print (`-p`)         | `"print"`  | `false`     | Extensions run but can't prompt                                                                   |
 
 Use `ctx.mode === "tui"` before TUI-specific features (`custom()`, component factories, terminal input). Use `ctx.hasUI` before dialog and notification methods that work in both TUI and RPC modes.
 
@@ -2918,84 +2939,84 @@ Use `ctx.mode === "tui"` before TUI-specific features (`custom()`, component fac
 
 All examples in [examples/extensions/](../examples/extensions/).
 
-| Example | Description | Key APIs |
-|---------|-------------|----------|
-| **Tools** |||
-| `hello.ts` | Minimal tool registration | `registerTool` |
-| `question.ts` | Tool with user interaction | `registerTool`, `ui.select` |
-| `questionnaire.ts` | Multi-step wizard tool | `registerTool`, `ui.custom` |
-| `todo.ts` | Stateful tool with persistence | `registerTool`, `appendEntry`, `renderResult`, session events |
-| `dynamic-tools.ts` | Register tools after startup and during commands | `registerTool`, `session_start`, `registerCommand` |
-| `structured-output.ts` | Final structured-output tool with `terminate: true` | `registerTool`, terminating tool results |
-| `truncated-tool.ts` | Output truncation example | `registerTool`, `truncateHead` |
-| `tool-override.ts` | Override built-in read tool | `registerTool` (same name as built-in) |
-| **Commands** |||
-| `pirate.ts` | Modify system prompt per-turn | `registerCommand`, `before_agent_start` |
-| `summarize.ts` | Conversation summary command | `registerCommand`, `ui.custom` |
-| `handoff.ts` | Cross-provider model handoff | `registerCommand`, `ui.editor`, `ui.custom` |
-| `qna.ts` | Q&A with custom UI | `registerCommand`, `ui.custom`, `setEditorText` |
-| `send-user-message.ts` | Inject user messages | `registerCommand`, `sendUserMessage` |
-| `reload-runtime.ts` | Reload command and LLM tool handoff | `registerCommand`, `ctx.reload()`, `sendUserMessage` |
-| `shutdown-command.ts` | Graceful shutdown command | `registerCommand`, `shutdown()` |
-| **Events & Gates** |||
-| `permission-gate.ts` | Block dangerous commands | `on("tool_call")`, `ui.confirm` |
-| `project-trust.ts` | Decide or defer project trust from a user/global or CLI extension | `on("project_trust")`, trust UI, required trust result |
-| `protected-paths.ts` | Block writes to specific paths | `on("tool_call")` |
-| `confirm-destructive.ts` | Confirm session changes | `on("session_before_switch")`, `on("session_before_fork")` |
-| `dirty-repo-guard.ts` | Warn on dirty git repo | `on("session_before_*")`, `exec` |
-| `input-transform.ts` | Transform user input | `on("input")` |
-| `input-transform-streaming.ts` | Streaming-aware input transform | `on("input")`, `streamingBehavior` |
-| `model-status.ts` | React to model changes | `on("model_select")`, `setStatus` |
-| `provider-payload.ts` | Inspect payloads and provider response headers | `on("before_provider_request")`, `on("after_provider_response")` |
-| `system-prompt-header.ts` | Display system prompt info | `on("agent_start")`, `getSystemPrompt` |
-| `claude-rules.ts` | Load rules from files | `on("session_start")`, `on("before_agent_start")` |
-| `prompt-customizer.ts` | Add context-aware tool guidance using `systemPromptOptions` | `on("before_agent_start")`, `BuildSystemPromptOptions` |
-| `file-trigger.ts` | File watcher triggers messages | `sendMessage` |
-| **Compaction & Sessions** |||
-| `custom-compaction.ts` | Custom compaction summary | `on("session_before_compact")` |
-| `trigger-compact.ts` | Trigger compaction manually | `compact()` |
-| `git-checkpoint.ts` | Git stash on turns | `on("turn_start")`, `on("session_before_fork")`, `exec` |
-| `git-merge-and-resolve.ts` | Fetch, merge, and resolve conflicts | `on("agent_end")`, `exec`, `sendUserMessage` |
-| `auto-commit-on-exit.ts` | Commit on shutdown | `on("session_shutdown")`, `exec` |
-| **UI Components** |||
-| `status-line.ts` | Footer status indicator | `setStatus`, session events |
-| `working-indicator.ts` | Customize the streaming working indicator | `setWorkingIndicator`, `registerCommand` |
-| `github-issue-autocomplete.ts` | Add `#1234` issue completions on top of built-in autocomplete by preloading recent open issues from `gh issue list` | `addAutocompleteProvider`, `on("session_start")`, `exec` |
-| `custom-footer.ts` | Replace footer entirely | `registerCommand`, `setFooter` |
-| `custom-header.ts` | Replace startup header | `on("session_start")`, `setHeader` |
-| `modal-editor.ts` | Vim-style modal editor | `setEditorComponent`, `CustomEditor` |
-| `rainbow-editor.ts` | Custom editor styling | `setEditorComponent` |
-| `widget-placement.ts` | Widget above/below editor | `setWidget` |
-| `overlay-test.ts` | Overlay components | `ui.custom` with overlay options |
-| `overlay-qa-tests.ts` | Comprehensive overlay tests | `ui.custom`, all overlay options |
-| `notify.ts` | Simple notifications | `ui.notify` |
-| `timed-confirm.ts` | Dialogs with timeout | `ui.confirm` with timeout/signal |
-| `mac-system-theme.ts` | Auto-switch theme | `setTheme`, `exec` |
-| **Complex Extensions** |||
-| `plan-mode/` | Full plan mode implementation | All event types, `registerCommand`, `registerShortcut`, `registerFlag`, `setStatus`, `setWidget`, `sendMessage`, `setActiveTools` |
-| `preset.ts` | Saveable presets (model, tools, thinking) | `registerCommand`, `registerShortcut`, `registerFlag`, `setModel`, `setActiveTools`, `setThinkingLevel`, `appendEntry` |
-| `tools.ts` | Toggle tools on/off UI | `registerCommand`, `setActiveTools`, `SettingsList`, session events |
-| **Remote & Sandbox** |||
-| `ssh.ts` | SSH remote execution | `registerFlag`, `on("user_bash")`, `on("before_agent_start")`, tool operations |
-| `interactive-shell.ts` | Persistent shell session | `on("user_bash")` |
-| `sandbox/` | Sandboxed tool execution | Tool operations |
-| `gondolin/` | Route built-in tools and `!` commands into a Gondolin micro-VM | Tool operations, built-in tool overrides, `on("user_bash")` |
-| `subagent/` | Spawn sub-agents | `registerTool`, `exec` |
-| **Games** |||
-| `snake.ts` | Snake game | `registerCommand`, `ui.custom`, keyboard handling |
-| `space-invaders.ts` | Space Invaders game | `registerCommand`, `ui.custom` |
-| `doom-overlay/` | Doom in overlay | `ui.custom` with overlay |
-| **Providers** |||
-| `custom-provider-anthropic/` | Custom Anthropic proxy | `registerProvider` |
-| `custom-provider-gitlab-duo/` | GitLab Duo integration | `registerProvider` with OAuth |
-| **Messages & Communication** |||
-| `message-renderer.ts` | Custom message rendering | `registerMessageRenderer`, `sendMessage` |
-| `entry-renderer.ts` | TUI-only custom entry rendering | `registerEntryRenderer`, `appendEntry` |
-| `event-bus.ts` | Inter-extension events | `pi.events` |
-| **Session Metadata** |||
-| `session-name.ts` | Name sessions for selector | `setSessionName`, `getSessionName` |
-| `bookmark.ts` | Bookmark entries for /tree | `setLabel` |
-| **Misc** |||
-| `inline-bash.ts` | Inline bash in tool calls | `on("tool_call")` |
-| `bash-spawn-hook.ts` | Adjust bash command, cwd, and env before execution | `createBashTool`, `spawnHook` |
-| `with-deps/` | Extension with npm dependencies | Package structure with `package.json` |
+| Example                        | Description                                                                                                         | Key APIs                                                                                                                          |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| **Tools**                      |                                                                                                                     |                                                                                                                                   |
+| `hello.ts`                     | Minimal tool registration                                                                                           | `registerTool`                                                                                                                    |
+| `question.ts`                  | Tool with user interaction                                                                                          | `registerTool`, `ui.select`                                                                                                       |
+| `questionnaire.ts`             | Multi-step wizard tool                                                                                              | `registerTool`, `ui.custom`                                                                                                       |
+| `todo.ts`                      | Stateful tool with persistence                                                                                      | `registerTool`, `appendEntry`, `renderResult`, session events                                                                     |
+| `dynamic-tools.ts`             | Register tools after startup and during commands                                                                    | `registerTool`, `session_start`, `registerCommand`                                                                                |
+| `structured-output.ts`         | Final structured-output tool with `terminate: true`                                                                 | `registerTool`, terminating tool results                                                                                          |
+| `truncated-tool.ts`            | Output truncation example                                                                                           | `registerTool`, `truncateHead`                                                                                                    |
+| `tool-override.ts`             | Override built-in read tool                                                                                         | `registerTool` (same name as built-in)                                                                                            |
+| **Commands**                   |                                                                                                                     |                                                                                                                                   |
+| `pirate.ts`                    | Modify system prompt per-turn                                                                                       | `registerCommand`, `before_agent_start`                                                                                           |
+| `summarize.ts`                 | Conversation summary command                                                                                        | `registerCommand`, `ui.custom`                                                                                                    |
+| `handoff.ts`                   | Cross-provider model handoff                                                                                        | `registerCommand`, `ui.editor`, `ui.custom`                                                                                       |
+| `qna.ts`                       | Q&A with custom UI                                                                                                  | `registerCommand`, `ui.custom`, `setEditorText`                                                                                   |
+| `send-user-message.ts`         | Inject user messages                                                                                                | `registerCommand`, `sendUserMessage`                                                                                              |
+| `reload-runtime.ts`            | Reload command and LLM tool handoff                                                                                 | `registerCommand`, `ctx.reload()`, `sendUserMessage`                                                                              |
+| `shutdown-command.ts`          | Graceful shutdown command                                                                                           | `registerCommand`, `shutdown()`                                                                                                   |
+| **Events & Gates**             |                                                                                                                     |                                                                                                                                   |
+| `permission-gate.ts`           | Block dangerous commands                                                                                            | `on("tool_call")`, `ui.confirm`                                                                                                   |
+| `project-trust.ts`             | Decide or defer project trust from a user/global or CLI extension                                                   | `on("project_trust")`, trust UI, required trust result                                                                            |
+| `protected-paths.ts`           | Block writes to specific paths                                                                                      | `on("tool_call")`                                                                                                                 |
+| `confirm-destructive.ts`       | Confirm session changes                                                                                             | `on("session_before_switch")`, `on("session_before_fork")`                                                                        |
+| `dirty-repo-guard.ts`          | Warn on dirty git repo                                                                                              | `on("session_before_*")`, `exec`                                                                                                  |
+| `input-transform.ts`           | Transform user input                                                                                                | `on("input")`                                                                                                                     |
+| `input-transform-streaming.ts` | Streaming-aware input transform                                                                                     | `on("input")`, `streamingBehavior`                                                                                                |
+| `model-status.ts`              | React to model changes                                                                                              | `on("model_select")`, `setStatus`                                                                                                 |
+| `provider-payload.ts`          | Inspect payloads and provider response headers                                                                      | `on("before_provider_request")`, `on("after_provider_response")`                                                                  |
+| `system-prompt-header.ts`      | Display system prompt info                                                                                          | `on("agent_start")`, `getSystemPrompt`                                                                                            |
+| `claude-rules.ts`              | Load rules from files                                                                                               | `on("session_start")`, `on("before_agent_start")`                                                                                 |
+| `prompt-customizer.ts`         | Add context-aware tool guidance using `systemPromptOptions`                                                         | `on("before_agent_start")`, `BuildSystemPromptOptions`                                                                            |
+| `file-trigger.ts`              | File watcher triggers messages                                                                                      | `sendMessage`                                                                                                                     |
+| **Compaction & Sessions**      |                                                                                                                     |                                                                                                                                   |
+| `custom-compaction.ts`         | Custom compaction summary                                                                                           | `on("session_before_compact")`                                                                                                    |
+| `trigger-compact.ts`           | Trigger compaction manually                                                                                         | `compact()`                                                                                                                       |
+| `git-checkpoint.ts`            | Git stash on turns                                                                                                  | `on("turn_start")`, `on("session_before_fork")`, `exec`                                                                           |
+| `git-merge-and-resolve.ts`     | Fetch, merge, and resolve conflicts                                                                                 | `on("agent_end")`, `exec`, `sendUserMessage`                                                                                      |
+| `auto-commit-on-exit.ts`       | Commit on shutdown                                                                                                  | `on("session_shutdown")`, `exec`                                                                                                  |
+| **UI Components**              |                                                                                                                     |                                                                                                                                   |
+| `status-line.ts`               | Footer status indicator                                                                                             | `setStatus`, session events                                                                                                       |
+| `working-indicator.ts`         | Customize the streaming working indicator                                                                           | `setWorkingIndicator`, `registerCommand`                                                                                          |
+| `github-issue-autocomplete.ts` | Add `#1234` issue completions on top of built-in autocomplete by preloading recent open issues from `gh issue list` | `addAutocompleteProvider`, `on("session_start")`, `exec`                                                                          |
+| `custom-footer.ts`             | Replace footer entirely                                                                                             | `registerCommand`, `setFooter`                                                                                                    |
+| `custom-header.ts`             | Replace startup header                                                                                              | `on("session_start")`, `setHeader`                                                                                                |
+| `modal-editor.ts`              | Vim-style modal editor                                                                                              | `setEditorComponent`, `CustomEditor`                                                                                              |
+| `rainbow-editor.ts`            | Custom editor styling                                                                                               | `setEditorComponent`                                                                                                              |
+| `widget-placement.ts`          | Widget above/below editor                                                                                           | `setWidget`                                                                                                                       |
+| `overlay-test.ts`              | Overlay components                                                                                                  | `ui.custom` with overlay options                                                                                                  |
+| `overlay-qa-tests.ts`          | Comprehensive overlay tests                                                                                         | `ui.custom`, all overlay options                                                                                                  |
+| `notify.ts`                    | Simple notifications                                                                                                | `ui.notify`                                                                                                                       |
+| `timed-confirm.ts`             | Dialogs with timeout                                                                                                | `ui.confirm` with timeout/signal                                                                                                  |
+| `mac-system-theme.ts`          | Auto-switch theme                                                                                                   | `setTheme`, `exec`                                                                                                                |
+| **Complex Extensions**         |                                                                                                                     |                                                                                                                                   |
+| `plan-mode/`                   | Full plan mode implementation                                                                                       | All event types, `registerCommand`, `registerShortcut`, `registerFlag`, `setStatus`, `setWidget`, `sendMessage`, `setActiveTools` |
+| `preset.ts`                    | Saveable presets (model, tools, thinking)                                                                           | `registerCommand`, `registerShortcut`, `registerFlag`, `setModel`, `setActiveTools`, `setThinkingLevel`, `appendEntry`            |
+| `tools.ts`                     | Toggle tools on/off UI                                                                                              | `registerCommand`, `setActiveTools`, `SettingsList`, session events                                                               |
+| **Remote & Sandbox**           |                                                                                                                     |                                                                                                                                   |
+| `ssh.ts`                       | SSH remote execution                                                                                                | `registerFlag`, `on("user_bash")`, `on("before_agent_start")`, tool operations                                                    |
+| `interactive-shell.ts`         | Persistent shell session                                                                                            | `on("user_bash")`                                                                                                                 |
+| `sandbox/`                     | Sandboxed tool execution                                                                                            | Tool operations                                                                                                                   |
+| `gondolin/`                    | Route built-in tools and `!` commands into a Gondolin micro-VM                                                      | Tool operations, built-in tool overrides, `on("user_bash")`                                                                       |
+| `subagent/`                    | Spawn sub-agents                                                                                                    | `registerTool`, `exec`                                                                                                            |
+| **Games**                      |                                                                                                                     |                                                                                                                                   |
+| `snake.ts`                     | Snake game                                                                                                          | `registerCommand`, `ui.custom`, keyboard handling                                                                                 |
+| `space-invaders.ts`            | Space Invaders game                                                                                                 | `registerCommand`, `ui.custom`                                                                                                    |
+| `doom-overlay/`                | Doom in overlay                                                                                                     | `ui.custom` with overlay                                                                                                          |
+| **Providers**                  |                                                                                                                     |                                                                                                                                   |
+| `custom-provider-anthropic/`   | Custom Anthropic proxy                                                                                              | `registerProvider`                                                                                                                |
+| `custom-provider-gitlab-duo/`  | GitLab Duo integration                                                                                              | `registerProvider` with OAuth                                                                                                     |
+| **Messages & Communication**   |                                                                                                                     |                                                                                                                                   |
+| `message-renderer.ts`          | Custom message rendering                                                                                            | `registerMessageRenderer`, `sendMessage`                                                                                          |
+| `entry-renderer.ts`            | TUI-only custom entry rendering                                                                                     | `registerEntryRenderer`, `appendEntry`                                                                                            |
+| `event-bus.ts`                 | Inter-extension events                                                                                              | `pi.events`                                                                                                                       |
+| **Session Metadata**           |                                                                                                                     |                                                                                                                                   |
+| `session-name.ts`              | Name sessions for selector                                                                                          | `setSessionName`, `getSessionName`                                                                                                |
+| `bookmark.ts`                  | Bookmark entries for /tree                                                                                          | `setLabel`                                                                                                                        |
+| **Misc**                       |                                                                                                                     |                                                                                                                                   |
+| `inline-bash.ts`               | Inline bash in tool calls                                                                                           | `on("tool_call")`                                                                                                                 |
+| `bash-spawn-hook.ts`           | Adjust bash command, cwd, and env before execution                                                                  | `createBashTool`, `spawnHook`                                                                                                     |
+| `with-deps/`                   | Extension with npm dependencies                                                                                     | Package structure with `package.json`                                                                                             |

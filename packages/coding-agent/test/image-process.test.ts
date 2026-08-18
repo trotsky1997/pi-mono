@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { processImage } from "../src/utils/image-process.ts";
 import { detectSupportedImageMimeType } from "../src/utils/mime.ts";
 
@@ -32,7 +32,9 @@ describe("image processing pipeline", () => {
 	});
 
 	it("converts BMP files to PNG attachments when auto-resize is disabled", async () => {
-		const result = await processImage(createTinyBmp1x1Red24bpp(), "image/bmp", { autoResizeImages: false });
+		const result = await processImage(createTinyBmp1x1Red24bpp(), "image/bmp", {
+			autoResizeImages: false,
+		});
 
 		expect(result.ok).toBe(true);
 		if (!result.ok) return;

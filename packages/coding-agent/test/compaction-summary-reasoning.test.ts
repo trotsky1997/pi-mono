@@ -1,6 +1,6 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { AssistantMessage, Context, Model } from "@earendil-works/pi-ai";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
 	type CompactionPreparation,
 	compact,
@@ -260,7 +260,10 @@ describe("generateSummary reasoning options", () => {
 		expect(prompt).toContain("<conversation>");
 		expect(prompt).toContain("more characters truncated");
 		expect(prompt).not.toContain("x".repeat(3000));
-		expect(completeSimpleMock.mock.calls[0][2]).toMatchObject({ cacheRetention: "none", toolChoice: "none" });
+		expect(completeSimpleMock.mock.calls[0][2]).toMatchObject({
+			cacheRetention: "none",
+			toolChoice: "none",
+		});
 		expect(completeSimpleMock.mock.calls[0][2]?.sessionId).not.toBe("routing-session");
 	});
 
@@ -311,7 +314,10 @@ describe("generateSummary reasoning options", () => {
 		expect(prompt).toContain("This is the PREFIX of a turn that was too large to keep");
 		expect(prompt).toContain("more characters truncated");
 		expect(prompt).not.toContain("source conversation may also contain complete earlier turns");
-		expect(completeSimpleMock.mock.calls[0][2]).toMatchObject({ cacheRetention: "none", toolChoice: "none" });
+		expect(completeSimpleMock.mock.calls[0][2]).toMatchObject({
+			cacheRetention: "none",
+			toolChoice: "none",
+		});
 		expect(completeSimpleMock.mock.calls[0][2]?.sessionId).not.toBe("routing-session");
 	});
 

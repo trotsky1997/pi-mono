@@ -1,5 +1,5 @@
 import type { CredentialStore } from "@earendil-works/pi-ai";
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vite-plus/test";
 import { AuthStorage } from "../src/core/auth-storage.ts";
 import { RuntimeCredentials } from "../src/core/runtime-credentials.ts";
 
@@ -18,7 +18,12 @@ describe("RuntimeCredentials", () => {
 
 	test("enumeration merges overrides without exposing keys", async () => {
 		const storage = AuthStorage.inMemory({
-			anthropic: { type: "oauth", access: "access", refresh: "refresh", expires: Date.now() + 60_000 },
+			anthropic: {
+				type: "oauth",
+				access: "access",
+				refresh: "refresh",
+				expires: Date.now() + 60_000,
+			},
 		});
 		const credentials = new RuntimeCredentials(storage);
 		credentials.setRuntimeApiKey("anthropic", "runtime-key");

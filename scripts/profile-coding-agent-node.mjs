@@ -279,7 +279,9 @@ async function waitForExit(child, errorPrefix) {
 }
 
 async function runBuild() {
-	process.stdout.write("Building packages/tui, packages/telemetry, packages/ai, packages/agent, and packages/coding-agent...\n");
+	process.stdout.write(
+		"Building packages/tui, packages/telemetry, packages/ai, packages/agent, and packages/coding-agent...\n",
+	);
 	const startedAt = performance.now();
 	const child = spawn(
 		"npm",
@@ -401,7 +403,10 @@ async function runTuiBenchmarkRun({ runtime, runIndex, measuredIndex, options, p
 	});
 
 	const startedAt = performance.now();
-	const exitCode = await waitForExit(child, `Benchmark ${measuredIndex === undefined ? `warmup ${runNumber}` : `run ${measuredIndex}`}`);
+	const exitCode = await waitForExit(
+		child,
+		`Benchmark ${measuredIndex === undefined ? `warmup ${runNumber}` : `run ${measuredIndex}`}`,
+	);
 	const elapsedMs = performance.now() - startedAt;
 
 	try {
@@ -498,7 +503,10 @@ async function runRpcBenchmarkRun({ runtime, runIndex, measuredIndex, options, p
 	child.stdin.setDefaultEncoding("utf8");
 	child.stdin.write(`${JSON.stringify({ id: requestId, type: "get_state" })}\n`);
 
-	const exitCode = await waitForExit(child, `Benchmark ${measuredIndex === undefined ? `warmup ${runNumber}` : `run ${measuredIndex}`}`);
+	const exitCode = await waitForExit(
+		child,
+		`Benchmark ${measuredIndex === undefined ? `warmup ${runNumber}` : `run ${measuredIndex}`}`,
+	);
 
 	try {
 		if (responseError) {

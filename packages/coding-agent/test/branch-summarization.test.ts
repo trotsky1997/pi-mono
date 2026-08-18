@@ -6,7 +6,7 @@ import {
 	type Model,
 	type SimpleStreamOptions,
 } from "@earendil-works/pi-ai";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { generateBranchSummary } from "../src/core/compaction/index.ts";
 import type { SessionEntry } from "../src/core/session-manager.ts";
 
@@ -50,7 +50,11 @@ describe("branch summarization", () => {
 			requestOptions = options;
 			const stream = createAssistantMessageEventStream();
 			queueMicrotask(() =>
-				stream.push({ type: "done", reason: "stop", message: response([{ type: "text", text: "summary" }]) }),
+				stream.push({
+					type: "done",
+					reason: "stop",
+					message: response([{ type: "text", text: "summary" }]),
+				}),
 			);
 			return stream;
 		};

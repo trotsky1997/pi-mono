@@ -1,7 +1,7 @@
 import type { AgentTool, ThinkingLevel } from "@earendil-works/pi-agent-core";
 import { fauxAssistantMessage, fauxToolCall, type Model, type Usage } from "@earendil-works/pi-ai";
 import { Type } from "typebox";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import type { BuildSystemPromptOptions, ExtensionAPI } from "../../src/index.ts";
 import { createHarness, getAssistantTexts, type Harness } from "./harness.ts";
 
@@ -232,7 +232,11 @@ describe("AgentSession model and extension characterization", () => {
 					pi.on("context", async (event) => ({
 						messages: event.messages.map((message) =>
 							message.role === "user"
-								? { ...message, content: [{ type: "text", text: "rewritten" }], timestamp: message.timestamp }
+								? {
+										...message,
+										content: [{ type: "text", text: "rewritten" }],
+										timestamp: message.timestamp,
+									}
 								: message,
 						),
 					}));

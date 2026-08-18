@@ -2,6 +2,22 @@
 	"name": "@earendil-works/pi-server",
 	"version": "0.84.2",
 	"description": "experimental server package for pi",
+	"keywords": [
+		"pi",
+		"server"
+	],
+	"license": "MIT",
+	"author": "Earendil Works",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/earendil-works/pi.git",
+		"directory": "packages/server"
+	},
+	"files": [
+		"dist",
+		"README.md",
+		"CHANGELOG.md"
+	],
 	"type": "module",
 	"main": "./dist/index.js",
 	"types": "./dist/index.d.ts",
@@ -19,32 +35,13 @@
 			"import": "./dist/transports/unix/index.js"
 		}
 	},
-	"files": [
-		"dist",
-		"README.md",
-		"CHANGELOG.md"
-	],
 	"scripts": {
 		"clean": "shx rm -rf dist",
 		"dev": "tsgo -p tsconfig.build.json --watch --preserveWatchOutput",
 		"build": "tsgo -p tsconfig.build.json",
-		"test": "vitest --run",
+		"test": "vp test --run",
 		"typecheck": "tsgo -p tsconfig.test.json",
 		"prepublishOnly": "npm run clean && npm run build"
-	},
-	"keywords": [
-		"pi",
-		"server"
-	],
-	"author": "Earendil Works",
-	"license": "MIT",
-	"repository": {
-		"type": "git",
-		"url": "git+https://github.com/earendil-works/pi.git",
-		"directory": "packages/server"
-	},
-	"engines": {
-		"node": ">=22.19.0"
 	},
 	"dependencies": {
 		"@earendil-works/pi-ai": "^0.84.2",
@@ -52,6 +49,10 @@
 	},
 	"devDependencies": {
 		"shx": "0.4.0",
-		"vitest": "4.1.9"
+		"vite-plus": "0.2.7",
+		"vitest": "4.1.10"
+	},
+	"engines": {
+		"node": ">=22.19.0"
 	}
 }

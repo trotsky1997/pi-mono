@@ -2,7 +2,7 @@ import { once } from "node:events";
 import { createServer, type RequestListener, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { AuthContext, AuthPrompt, ModelsPublication, ModelsStoreEntry } from "@earendil-works/pi-ai";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { createEventBus } from "../src/core/event-bus.ts";
 import { createExtensionRuntime, loadExtensionFromFactory } from "../src/core/extensions/loader.ts";
 import { LlamaClient, type LlamaProgress, normalizeLlamaServerUrl } from "../src/extensions/llama/client.ts";
@@ -233,7 +233,11 @@ describe("llama.cpp extension", () => {
 						event: "status_change",
 						data: {
 							status: "loading",
-							progress: { stages: ["text_model", "mmproj_model"], current: "text_model", value: 0.5 },
+							progress: {
+								stages: ["text_model", "mmproj_model"],
+								current: "text_model",
+								value: 0.5,
+							},
 						},
 					});
 					status = "loaded";

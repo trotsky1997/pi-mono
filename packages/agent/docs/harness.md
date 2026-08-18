@@ -1,80 +1,81 @@
 # AgentHarness — implementation specification
 
 - [Part 0 — Orientation](#part-0--orientation)
-  - [0.1 What this is](#01-what-this-is)
-  - [0.2 System model](#02-system-model)
-  - [0.3 The three stores](#03-the-three-stores)
-  - [0.4 Worked example — a Slack thread](#04-worked-example--a-slack-thread)
-  - [0.5 Worked example — a crash mid-tool](#05-worked-example--a-crash-mid-tool)
-  - [0.6 Non-goals](#06-non-goals)
-  - [0.7 Notation and source types](#07-notation-and-source-types)
+   - [0.1 What this is](#01-what-this-is)
+   - [0.2 System model](#02-system-model)
+   - [0.3 The three stores](#03-the-three-stores)
+   - [0.4 Worked example — a Slack thread](#04-worked-example--a-slack-thread)
+   - [0.5 Worked example — a crash mid-tool](#05-worked-example--a-crash-mid-tool)
+   - [0.6 Non-goals](#06-non-goals)
+   - [0.7 Notation and source types](#07-notation-and-source-types)
 - [Part 1 — Storage](#part-1--storage)
-  - [1.1 The model](#11-the-model)
-  - [1.2 Identity](#12-identity)
-  - [1.3 Register namespaces](#13-register-namespaces)
-  - [1.4 Transactions](#14-transactions)
-  - [1.5 Queries](#15-queries)
-  - [1.6 Usage ledger](#16-usage-ledger)
-  - [1.7 Backends](#17-backends)
-  - [1.8 Why write-once plus registers](#18-why-write-once-plus-registers)
+   - [1.1 The model](#11-the-model)
+   - [1.2 Identity](#12-identity)
+   - [1.3 Register namespaces](#13-register-namespaces)
+   - [1.4 Transactions](#14-transactions)
+   - [1.5 Queries](#15-queries)
+   - [1.6 Usage ledger](#16-usage-ledger)
+   - [1.7 Backends](#17-backends)
+   - [1.8 Why write-once plus registers](#18-why-write-once-plus-registers)
 - [Part 2 — The conversation tree](#part-2--the-conversation-tree)
-  - [2.1 Entries](#21-entries)
-  - [2.2 Placement](#22-placement)
-  - [2.3 Lanes](#23-lanes)
-  - [2.4 Facts](#24-facts)
-  - [2.5 Branch queries and context](#25-branch-queries-and-context)
-  - [2.6 The branch index](#26-the-branch-index)
-  - [2.7 Forks](#27-forks)
-  - [2.8 Session and repository boundary](#28-session-and-repository-boundary)
-  - [2.9 The precise rewrite](#29-the-precise-rewrite)
+   - [2.1 Entries](#21-entries)
+   - [2.2 Placement](#22-placement)
+   - [2.3 Lanes](#23-lanes)
+   - [2.4 Facts](#24-facts)
+   - [2.5 Branch queries and context](#25-branch-queries-and-context)
+   - [2.6 The branch index](#26-the-branch-index)
+   - [2.7 Forks](#27-forks)
+   - [2.8 Session and repository boundary](#28-session-and-repository-boundary)
+   - [2.9 The precise rewrite](#29-the-precise-rewrite)
 - [Part 3 — The operation state machine](#part-3--the-operation-state-machine)
-  - [3.1 Operations](#31-operations)
-  - [3.2 Operation state — the program counter](#32-operation-state--the-program-counter)
-  - [3.3 Lane state and current-state validity](#33-lane-state-and-current-state-validity)
-  - [3.4 The atomic transition rule](#34-the-atomic-transition-rule)
-  - [3.5 The graph](#35-the-graph)
-  - [3.6 Acceptance](#36-acceptance)
-  - [3.7 Assistant generation](#37-assistant-generation)
-  - [3.8 Tools](#38-tools)
-  - [3.9 Summary generation — compaction and navigation summaries](#39-summary-generation--compaction-and-navigation-summaries)
-  - [3.10 Navigation](#310-navigation)
-  - [3.11 Inbox, queues, deferred writes](#311-inbox-queues-deferred-writes)
-  - [3.12 The checkpoint procedure](#312-the-checkpoint-procedure)
-  - [3.13 Terminal transactions](#313-terminal-transactions)
+   - [3.1 Operations](#31-operations)
+   - [3.2 Operation state — the program counter](#32-operation-state--the-program-counter)
+   - [3.3 Lane state and current-state validity](#33-lane-state-and-current-state-validity)
+   - [3.4 The atomic transition rule](#34-the-atomic-transition-rule)
+   - [3.5 The graph](#35-the-graph)
+   - [3.6 Acceptance](#36-acceptance)
+   - [3.7 Assistant generation](#37-assistant-generation)
+   - [3.8 Tools](#38-tools)
+   - [3.9 Summary generation — compaction and navigation summaries](#39-summary-generation--compaction-and-navigation-summaries)
+   - [3.10 Navigation](#310-navigation)
+   - [3.11 Inbox, queues, deferred writes](#311-inbox-queues-deferred-writes)
+   - [3.12 The checkpoint procedure](#312-the-checkpoint-procedure)
+   - [3.13 Terminal transactions](#313-terminal-transactions)
 - [Part 4 — Execution, recovery, abort, close](#part-4--execution-recovery-abort-close)
-  - [4.1 The interpreter](#41-the-interpreter)
-  - [4.2 The effects boundary](#42-the-effects-boundary)
-  - [4.3 The lane mutation line](#43-the-lane-mutation-line)
-  - [4.4 Restore](#44-restore)
-  - [4.5 Crash positions and recovery policy](#45-crash-positions-and-recovery-policy)
-  - [4.6 Abort](#46-abort)
-  - [4.7 Close — a controlled crash](#47-close--a-controlled-crash)
-  - [4.8 Faults](#48-faults)
-  - [4.9 External finalization](#49-external-finalization)
+   - [4.1 The interpreter](#41-the-interpreter)
+   - [4.2 The effects boundary](#42-the-effects-boundary)
+   - [4.3 The lane mutation line](#43-the-lane-mutation-line)
+   - [4.4 Restore](#44-restore)
+   - [4.5 Crash positions and recovery policy](#45-crash-positions-and-recovery-policy)
+   - [4.6 Abort](#46-abort)
+   - [4.7 Close — a controlled crash](#47-close--a-controlled-crash)
+   - [4.8 Faults](#48-faults)
+   - [4.9 External finalization](#49-external-finalization)
 - [Part 5 — Public surface](#part-5--public-surface)
-  - [5.1 The lane surface](#51-the-lane-surface)
-  - [5.2 The harness](#52-the-harness)
-  - [5.3 SessionTree](#53-sessiontree)
-  - [5.4 Snapshots and subscription](#54-snapshots-and-subscription)
-  - [5.5 Events](#55-events)
-  - [5.6 Hooks](#56-hooks)
-  - [5.7 Agent-loop building blocks](#57-agent-loop-building-blocks)
-  - [5.8 Telemetry](#58-telemetry)
+   - [5.1 The lane surface](#51-the-lane-surface)
+   - [5.2 The harness](#52-the-harness)
+   - [5.3 SessionTree](#53-sessiontree)
+   - [5.4 Snapshots and subscription](#54-snapshots-and-subscription)
+   - [5.5 Events](#55-events)
+   - [5.6 Hooks](#56-hooks)
+   - [5.7 Agent-loop building blocks](#57-agent-loop-building-blocks)
+   - [5.8 Telemetry](#58-telemetry)
 - [Part 6 — Future: partitioned retention (Postgres)](#part-6--future-partitioned-retention-postgres)
 - [Part 7 — Schema evolution](#part-7--schema-evolution)
-  - [7.1 The problem](#71-the-problem)
-  - [7.2 Why this design shrinks the problem](#72-why-this-design-shrinks-the-problem)
-  - [7.3 The mechanism: storage version plus migrate-on-open](#73-the-mechanism-storage-version-plus-migrate-on-open)
-  - [7.4 Migrations are total](#74-migrations-are-total)
-  - [7.5 The three strata, restated as policy](#75-the-three-strata-restated-as-policy)
+   - [7.1 The problem](#71-the-problem)
+   - [7.2 Why this design shrinks the problem](#72-why-this-design-shrinks-the-problem)
+   - [7.3 The mechanism: storage version plus migrate-on-open](#73-the-mechanism-storage-version-plus-migrate-on-open)
+   - [7.4 Migrations are total](#74-migrations-are-total)
+   - [7.5 The three strata, restated as policy](#75-the-three-strata-restated-as-policy)
 - [Part 8 — Build order](#part-8--build-order)
 - [Part 9 — Invariants and tests](#part-9--invariants-and-tests)
-  - [9.1 Invariants](#91-invariants)
-  - [9.2 Race catalog](#92-race-catalog)
-  - [9.3 Test tiers](#93-test-tiers)
+   - [9.1 Invariants](#91-invariants)
+   - [9.2 Race catalog](#92-race-catalog)
+   - [9.3 Test tiers](#93-test-tiers)
 - [Appendix A — Glossary](#appendix-a--glossary)
 - [Appendix B — Coding-agent v3-format compatibility](#appendix-b--coding-agent-v3-format-compatibility)
 - [Appendix C — Open questions](#appendix-c--open-questions)
+
 # Part 0 — Orientation
 
 ## 0.1 What this is
@@ -89,10 +90,10 @@ A session groups related work and has four parts:
 
 - **Entry tree.** An entry is a message, compaction, branch summary, or application-defined custom entry. Entries are immutable. Each branch is a conversational thread; the shared tree enables branching, compaction, forking, and parallel work while preserving history.
 
-  ```text
-  a ── b ── c ── d
-        └── e ── f
-  ```
+   ```text
+   a ── b ── c ── d
+         └── e ── f
+   ```
 
 - **Facts.** Mutable, namespaced key-value state. Built-ins include the session name and entry labels; applications may store custom facts.
 - **Lanes.** Named cursors into the tree. Every session has `main`. A lane owns its leaf, model configuration, queues, and at most one operation. Additional lanes support Slack threads, subagents, and other parallel work over shared history.
@@ -120,11 +121,11 @@ registers      current mutable state — namespaced typed cells, overwrite or de
 usage ledger   cost history — append-only rows
 ```
 
-*Every payload is in an entry, a register, or the ledger; there is no third place.* An entry is the complete conversation record — placement and payload in one row. A register holds its current typed value directly; overwriting discards the old value, and deletion removes the key. Content that durably exists before it has a place in the tree (queued input, deferred writes) waits in a `pending.entry` register and becomes an entry in the transaction that places it. Per-backend projections — branch index, full-text search, stats — are rebuildable from the three stores and carry no authority.
+_Every payload is in an entry, a register, or the ledger; there is no third place._ An entry is the complete conversation record — placement and payload in one row. A register holds its current typed value directly; overwriting discards the old value, and deletion removes the key. Content that durably exists before it has a place in the tree (queued input, deferred writes) waits in a `pending.entry` register and becomes an entry in the transaction that places it. Per-backend projections — branch index, full-text search, stats — are rebuildable from the three stores and carry no authority.
 
 **2. Atomic transactions.** A transaction is a set of entry inserts, usage inserts, and register writes (set or delete), committed all-or-none with strictly increasing sequence numbers. There is no crash state inside a transaction. This is the only write primitive.
 
-**3. The durable program counter.** After every step, the harness overwrites one register — `op.state/{operationId}` — with the *complete* current state of the operation. Recovery does not replay a journal or infer position from what is missing; it reads that register and switches on it. The state is *total* — it never depends on a previous state. Small captured values (configuration, stream options, retry policy) are inline; large stable payloads live in sibling `op.*` registers or are named by id. When the operation ends, the terminal transaction deletes its registers: a finished session holds exactly the conversation, the ledger, and a handful of lane and fact registers. There is no dead state to collect.
+**3. The durable program counter.** After every step, the harness overwrites one register — `op.state/{operationId}` — with the _complete_ current state of the operation. Recovery does not replay a journal or infer position from what is missing; it reads that register and switches on it. The state is _total_ — it never depends on a previous state. Small captured values (configuration, stream options, retry policy) are inline; large stable payloads live in sibling `op.*` registers or are named by id. When the operation ends, the terminal transaction deletes its registers: a finished session holds exactly the conversation, the ledger, and a handful of lane and fact registers. There is no dead state to collect.
 
 **4. The effect sandwich.** Provider requests and real tool calls are wrapped in two commits:
 
@@ -147,10 +148,10 @@ lane.prompt("what changed in auth last week?")
 
 What happens, in order:
 
-1. **Acceptance.** The harness validates, runs the `before_run` hook, and commits one transaction: the user-message entry, the operation's `op.meta` register, and its first `op.state` — *"I am at a checkpoint, and I need an assistant response."*
-2. **Intent.** After an internal ready-state commit, it commits the request intent: *"I am about to make a provider request. The response will be entry `0195c8d1-53a0-7c44-…` and the usage row will be `0195c8d1-53a0-7d18-…`."* Both ids are minted now; nothing has been sent yet.
+1. **Acceptance.** The harness validates, runs the `before_run` hook, and commits one transaction: the user-message entry, the operation's `op.meta` register, and its first `op.state` — _"I am at a checkpoint, and I need an assistant response."_
+2. **Intent.** After an internal ready-state commit, it commits the request intent: _"I am about to make a provider request. The response will be entry `0195c8d1-53a0-7c44-…` and the usage row will be `0195c8d1-53a0-7d18-…`."_ Both ids are minted now; nothing has been sent yet.
 3. **The request.** Streaming happens. This is the only part that is not durable.
-4. **Settlement.** One transaction commits the response entry, its usage row, and the next state: *"the response has tool calls; here is the batch plan, with result ids already assigned."*
+4. **Settlement.** One transaction commits the response entry, its usage row, and the next state: _"the response has tool calls; here is the batch plan, with result ids already assigned."_
 5. Tool calls follow the same intent → effect → settlement shape, one pair of commits each.
 6. When the model stops without tool calls, a terminal transaction deletes the operation's registers, records the outcome in `lane.lastResult`, and leaves the lane idle.
 
@@ -207,7 +208,7 @@ Had the tool declared `replay: "safe"` (a read, a query), the harness would have
 ## 0.6 Non-goals
 
 - **Exactly-once external effects.** See above. Hooks with their own side effects must be idempotent, keyed by operation id.
-- **Provider stream resumption.** Partial streams are process-local, never persisted. A settled response is persisted *completely* before anything classifies it.
+- **Provider stream resumption.** Partial streams are process-local, never persisted. A settled response is persisted _completely_ before anything classifies it.
 - **Multiple writers.** One process per session. The serving layer routes accordingly, and the SQLite backend enforces it with a fenced lease (§1.7). Lanes cover the workload that looks like multi-writer.
 - **Replication.** A session lives in one place.
 - **Durable write history.** Registers hold only current values: an overwritten register is gone, and no API or table exposes write history. Order-of-write assertions in tests use an instrumented storage decorator around `commit()` (Part 9); production auditing belongs to the telemetry layer (§5.8).
@@ -234,7 +235,7 @@ The public `QueueMode` remains `"all" | "one-at-a-time"`. Public `RetryPolicy` r
 
 ```ts
 type SettledAssistantMessage = AssistantMessage & {
-  stopReason: Exclude<StopReason, "pending">;
+	stopReason: Exclude<StopReason, "pending">;
 };
 
 // Provider dispatch resolves the durable { provider, modelId } identity
@@ -257,13 +258,13 @@ type JsonValue = null | boolean | number | string | JsonValue[] | { [k: string]:
     row. Created in exactly one transaction, never modified or deleted. The
     four concrete entry types extending this base are defined in §2.1. */
 interface EntryBase {
-  id: string;                // UUIDv7 (§1.2)
-  parentId: string | null;
-  seq: number;               // storage-assigned at commit
-  timestamp: number;         // Unix ms, storage-assigned at commit
-  type: EntryType;
-  customType?: string;       // when type === "custom"
-  // ...payload fields per entry type (§2.1)
+	id: string; // UUIDv7 (§1.2)
+	parentId: string | null;
+	seq: number; // storage-assigned at commit
+	timestamp: number; // Unix ms, storage-assigned at commit
+	type: EntryType;
+	customType?: string; // when type === "custom"
+	// ...payload fields per entry type (§2.1)
 }
 
 type EntryType = "message" | "compaction" | "branch_summary" | "custom";
@@ -271,20 +272,20 @@ type EntryType = "message" | "compaction" | "branch_summary" | "custom";
 /** The only mutable store. A namespaced key holding its current typed value
     directly. Overwrite replaces the value; delete removes the key. */
 interface Register<N extends RegisterNamespace = RegisterNamespace> {
-  namespace: N;
-  key: string;
-  value: RegisterValues[N];
-  seq: number;               // seq of the write that last set this register
+	namespace: N;
+	key: string;
+	value: RegisterValues[N];
+	seq: number; // seq of the write that last set this register
 }
 
 /** Append-only cost ledger row. Never modified, never deleted (§1.6). */
 interface UsageRow {
-  id: string;                // UUIDv7 (§1.2)
-  seq: number;               // storage-assigned at commit
-  usage: Usage;
-  entryId?: string;          // the entry this cost belongs to, when there is one
-  adjustment: boolean;       // true = caller-supplied reconciliation, not a provider report
-  details?: JsonValue;
+	id: string; // UUIDv7 (§1.2)
+	seq: number; // storage-assigned at commit
+	usage: Usage;
+	entryId?: string; // the entry this cost belongs to, when there is one
+	adjustment: boolean; // true = caller-supplied reconciliation, not a provider report
+	details?: JsonValue;
 }
 ```
 
@@ -306,56 +307,64 @@ Minting rules:
 
 ```ts
 interface RegisterValues {
-  "lane.leaf":       string | null;                // entry id; null = lane at the root
-  "lane.config":     LaneConfiguration;            // §2.3
-  "lane.state":      LaneState;                    // §3.3
-  "lane.lastResult": LaneLastResult;               // §3.13
-  "op.meta":         Operation;                    // §3.1
-  "op.state":        OperationState;               // §3.2 — the program counter
-  "op.tool_args":    Record<string, JsonValue>;    // effective tool arguments (§3.8)
-  "op.preparation":  DurableStructuralPreparation; // §3.9
-  "pending.entry":   PendingEntry;                 // §2.2
-  "fact.name":       string;
-  "fact.label":      string;
-  "fact.custom":     JsonValue;                    // JSON null is a legal value
+	"lane.leaf": string | null; // entry id; null = lane at the root
+	"lane.config": LaneConfiguration; // §2.3
+	"lane.state": LaneState; // §3.3
+	"lane.lastResult": LaneLastResult; // §3.13
+	"op.meta": Operation; // §3.1
+	"op.state": OperationState; // §3.2 — the program counter
+	"op.tool_args": Record<string, JsonValue>; // effective tool arguments (§3.8)
+	"op.preparation": DurableStructuralPreparation; // §3.9
+	"pending.entry": PendingEntry; // §2.2
+	"fact.name": string;
+	"fact.label": string;
+	"fact.custom": JsonValue; // JSON null is a legal value
 }
 type RegisterNamespace = keyof RegisterValues;
 
 /** Unplaced content: current mutable state until the placement transaction
     writes the complete entry and deletes this register (§2.2). */
 interface PendingEntry {
-  type: "message" | "custom";
-  customType?: string;
-  payload?: JsonValue;       // the content that becomes the entry's payload;
-                             // absent = a custom entry with no data
+	type: "message" | "custom";
+	customType?: string;
+	payload?: JsonValue; // the content that becomes the entry's payload;
+	// absent = a custom entry with no data
 }
 
 interface DurableFileOperations {
-  read: string[]; written: string[]; edited: string[];
+	read: string[];
+	written: string[];
+	edited: string[];
 }
 type DurableStructuralPreparation =
-  | { kind: "compaction"; messagesToSummarize: AgentMessage[];
-      turnPrefixMessages: AgentMessage[]; retainedTail: AgentMessage[];
-      isSplitTurn: boolean; tokensBefore: number; previousSummary?: string;
-      fileOps: DurableFileOperations; settings: CompactionSettings }
-  | { kind: "branch_summary"; messages: AgentMessage[];
-      fileOps: DurableFileOperations; totalTokens: number };
+	| {
+			kind: "compaction";
+			messagesToSummarize: AgentMessage[];
+			turnPrefixMessages: AgentMessage[];
+			retainedTail: AgentMessage[];
+			isSplitTurn: boolean;
+			tokensBefore: number;
+			previousSummary?: string;
+			fileOps: DurableFileOperations;
+			settings: CompactionSettings;
+	  }
+	| { kind: "branch_summary"; messages: AgentMessage[]; fileOps: DurableFileOperations; totalTokens: number };
 ```
 
-| Namespace | Key | Value | Meaning |
-|---|---|---|---|
-| `lane.leaf` | lane name | entry id or `null` | where this lane appends next |
-| `lane.config` | lane name | `LaneConfiguration` | total lane configuration |
-| `lane.state` | lane name | `LaneState` (§3.3) | `currentOperationId`, `pendingNextRun` |
-| `lane.lastResult` | lane name | `LaneLastResult` (§3.13) | terminal outcome of the lane's most recent operation |
-| `op.meta` | operation id | `Operation` (§3.1) | acceptance data; written once, never overwritten |
-| `op.state` | operation id | `OperationState` (§3.2) | total operation state — **the program counter** |
-| `op.tool_args` | `{opId}:{stepId}:{sourceIndex}` | effective arguments | written once at tool clearance (§3.8) |
-| `op.preparation` | `{opId}:{taskId}` | `DurableStructuralPreparation` | written once before the decision hook (§3.9) |
-| `pending.entry` | reserved entry id | `PendingEntry` | queued content awaiting placement (§2.2) |
-| `fact.name` | `""` | string | session name |
-| `fact.label` | entry id | string | entry label |
-| `fact.custom` | application key | `JsonValue` | application state |
+| Namespace         | Key                             | Value                          | Meaning                                              |
+| ----------------- | ------------------------------- | ------------------------------ | ---------------------------------------------------- |
+| `lane.leaf`       | lane name                       | entry id or `null`             | where this lane appends next                         |
+| `lane.config`     | lane name                       | `LaneConfiguration`            | total lane configuration                             |
+| `lane.state`      | lane name                       | `LaneState` (§3.3)             | `currentOperationId`, `pendingNextRun`               |
+| `lane.lastResult` | lane name                       | `LaneLastResult` (§3.13)       | terminal outcome of the lane's most recent operation |
+| `op.meta`         | operation id                    | `Operation` (§3.1)             | acceptance data; written once, never overwritten     |
+| `op.state`        | operation id                    | `OperationState` (§3.2)        | total operation state — **the program counter**      |
+| `op.tool_args`    | `{opId}:{stepId}:{sourceIndex}` | effective arguments            | written once at tool clearance (§3.8)                |
+| `op.preparation`  | `{opId}:{taskId}`               | `DurableStructuralPreparation` | written once before the decision hook (§3.9)         |
+| `pending.entry`   | reserved entry id               | `PendingEntry`                 | queued content awaiting placement (§2.2)             |
+| `fact.name`       | `""`                            | string                         | session name                                         |
+| `fact.label`      | entry id                        | string                         | entry label                                          |
+| `fact.custom`     | application key                 | `JsonValue`                    | application state                                    |
 
 That is the complete set. Two lifetimes are visible in the key shape:
 
@@ -376,19 +385,24 @@ pending.entry      lives until its content is placed or cancelled
 ```ts
 /** Mapped discriminated union: the namespace forces the value type. */
 type RegisterSetWrite = {
-  [N in RegisterNamespace]: { kind: "register"; op: "set"; namespace: N;
-                              key: string; value: RegisterValues[N] }
+	[N in RegisterNamespace]: { kind: "register"; op: "set"; namespace: N; key: string; value: RegisterValues[N] };
 }[RegisterNamespace];
 
 type Write =
-  | { kind: "entry"; entry: Omit<Entry, "seq" | "timestamp"> }
-  | { kind: "usage"; row: Omit<UsageRow, "seq"> }
-  | RegisterSetWrite
-  | { kind: "register"; op: "delete"; namespace: RegisterNamespace; key: string };
+	| { kind: "entry"; entry: Omit<Entry, "seq" | "timestamp"> }
+	| { kind: "usage"; row: Omit<UsageRow, "seq"> }
+	| RegisterSetWrite
+	| { kind: "register"; op: "delete"; namespace: RegisterNamespace; key: string };
 
-interface Transaction { writes: Write[] }
+interface Transaction {
+	writes: Write[];
+}
 
-interface CommitResult { firstSeq: number; seqs: number[]; timestamp: number }
+interface CommitResult {
+	firstSeq: number;
+	seqs: number[];
+	timestamp: number;
+}
 ```
 
 Rules:
@@ -408,38 +422,41 @@ One `Storage` instance serves one session. Repository discovery and lifecycle ar
 
 ```ts
 interface Storage {
-  commit(tx: Transaction): Promise<CommitResult>;
+	commit(tx: Transaction): Promise<CommitResult>;
 
-  getEntries(ids: string[]): Promise<ReadonlyMap<string, Entry>>;
+	getEntries(ids: string[]): Promise<ReadonlyMap<string, Entry>>;
 
-  getRegister<N extends RegisterNamespace>(namespace: N, key: string):
-    Promise<Register<N> | undefined>;
-  /** keyPrefix is an indexed prefix listing over (namespace, key); terminal
+	getRegister<N extends RegisterNamespace>(namespace: N, key: string): Promise<Register<N> | undefined>;
+	/** keyPrefix is an indexed prefix listing over (namespace, key); terminal
       cleanup's op.* prefix scans use it (§3.13). */
-  listRegisters<N extends RegisterNamespace>(namespace: N, keyPrefix?: string):
-    Promise<Register<N>[]>;
+	listRegisters<N extends RegisterNamespace>(namespace: N, keyPrefix?: string): Promise<Register<N>[]>;
 
-  scanBranch(q: BranchScan): Promise<Entry[]>;            // §2.5
-  scanBranchStructure(q: BranchScan): Promise<EntryStructure[]>;
-  scanEntries(q: EntryScan): Promise<Entry[]>;            // session-wide tree inventory
-  scanUsage(q: UsageScan): Promise<UsageRow[]>;           // seq-ranged ledger read (§1.6)
-  getStats(): Promise<SessionStats>;                      // maintained projection (§1.6)
+	scanBranch(q: BranchScan): Promise<Entry[]>; // §2.5
+	scanBranchStructure(q: BranchScan): Promise<EntryStructure[]>;
+	scanEntries(q: EntryScan): Promise<Entry[]>; // session-wide tree inventory
+	scanUsage(q: UsageScan): Promise<UsageRow[]>; // seq-ranged ledger read (§1.6)
+	getStats(): Promise<SessionStats>; // maintained projection (§1.6)
 
-  close(): Promise<void>;
+	close(): Promise<void>;
 }
 
 /** Placement metadata without payload fields. */
 type EntryStructure = Pick<Entry, "id" | "parentId" | "seq" | "timestamp" | "type" | "customType">;
 
 interface EntryScan {
-  type?: EntryType; customType?: string;
-  fromSeq?: number; toSeq?: number;
-  order?: "asc" | "desc"; limit?: number;
+	type?: EntryType;
+	customType?: string;
+	fromSeq?: number;
+	toSeq?: number;
+	order?: "asc" | "desc";
+	limit?: number;
 }
 
 interface UsageScan {
-  fromSeq?: number; toSeq?: number;
-  order?: "asc" | "desc"; limit?: number;
+	fromSeq?: number;
+	toSeq?: number;
+	order?: "asc" | "desc";
+	limit?: number;
 }
 ```
 
@@ -470,10 +487,10 @@ Three encodings of one model ship now — Memory, JSONL, SQLite — and all thre
 ### Memory
 
 ```ts
-entries:   Map<string, Entry>
-registers: Map<string, Register>       // key: `${namespace}\u0000${key}`
-usage:     Map<string, UsageRow>
-children:  Map<string, string[]>       // parentId → entry ids, for tree walks
+entries: Map<string, Entry>;
+registers: Map<string, Register>; // key: `${namespace}\u0000${key}`
+usage: Map<string, UsageRow>;
+children: Map<string, string[]>; // parentId → entry ids, for tree walks
 ```
 
 One queue serializes commits. A commit validates and applies writes to temporary transactional state, then publishes the maps together. A register delete is a map delete. Reads are map lookups; `scanBranch` walks `parentId` and filters in RAM. There is no log: Memory holds exactly the live state and nothing else.
@@ -494,13 +511,13 @@ The file is not the state; it is the **replay recipe** for the Memory maps above
 ```
 
 - This is format 4. The incompatible format-4 code currently in the source tree is unfinished and is replaced in place; no migration for it is required. Coding-agent format 3 remains supported (Appendix B).
-- Open replays lines in order into the Memory maps: entries and usage rows accumulate; a later register `set` overwrites the key, `delete` removes it. That is *decoding*, not recovery logic. Open verifies persisted sequence monotonicity — strictly increasing, gaps legal (§1.4) — and timestamps, and never regenerates committed timestamps. All queries then run in RAM.
+- Open replays lines in order into the Memory maps: entries and usage rows accumulate; a later register `set` overwrites the key, `delete` removes it. That is _decoding_, not recovery logic. Open verifies persisted sequence monotonicity — strictly increasing, gaps legal (§1.4) — and timestamps, and never regenerates committed timestamps. All queries then run in RAM.
 - **A torn final line is discarded whole**, including every element of an array, and is truncated before new writes are admitted. This is what makes "no crash prefix inside a transaction" true here.
-- A malformed *interior* line, or a complete-but-invalid transaction, is corruption. The one exception: superseded old-shape register lines from before a schema migration decode leniently as keyed raw JSON during replay (Part 7); compaction retires them.
+- A malformed _interior_ line, or a complete-but-invalid transaction, is corruption. The one exception: superseded old-shape register lines from before a schema migration decode leniently as keyed raw JSON during replay (Part 7); compaction retires them.
 - Durability is process-crash level: a resolved `commit()` survives process death. No fsync promise.
 - Optional: retain `(offset, length)` per entry and load payloads lazily, keeping only structure and registers resident. Do this only if profiling demands it.
 
-**Snapshot compaction.** In SQLite a register `set` is an in-place upsert — a 30-turn run leaves one `op.state` row and then zero. In JSONL every `set` appends, so the same run appends ~10 full `op.state` lines, all dead the moment the terminal `delete` line lands: the file grows with *write history* even though the logical state does not. The fix is rewriting the file as `header + current entries + current registers + usage rows`, via temp file + atomic rename; surviving lines keep their original `seq` values, and the gaps the dropped lines leave are legal (§1.4), so compaction needs no renumbering machinery. For a four-entry run:
+**Snapshot compaction.** In SQLite a register `set` is an in-place upsert — a 30-turn run leaves one `op.state` row and then zero. In JSONL every `set` appends, so the same run appends ~10 full `op.state` lines, all dead the moment the terminal `delete` line lands: the file grows with _write history_ even though the logical state does not. The fix is rewriting the file as `header + current entries + current registers + usage rows`, via temp file + atomic rename; surviving lines keep their original `seq` values, and the gaps the dropped lines leave are legal (§1.4), so compaction needs no renumbering machinery. For a four-entry run:
 
 ```text
 before compaction:  ~10 transaction lines, ~27 writes — op.state revisions,
@@ -609,7 +626,7 @@ Because the file is the session, the precise rewrite (§2.9) and forks are file 
 
 - **Recovery is a read.** Five register point-lookups per lane, then exact-id dereference (§4.4). No reducer exists to have a bug.
 - **Crash states are enumerable.** Between transactions, never inside one.
-- **Cleanup is deletion, not collection.** A 30-turn run overwrites one `op.state` register ~30 times and then deletes it. What remains is exactly the conversation, the ledger, and a handful of lane and fact registers — no dead state values, no history rows, nothing to garbage-collect. (JSONL defers *physical* reclamation to snapshot compaction; the logical state is identical.)
+- **Cleanup is deletion, not collection.** A 30-turn run overwrites one `op.state` register ~30 times and then deletes it. What remains is exactly the conversation, the ledger, and a handful of lane and fact registers — no dead state values, no history rows, nothing to garbage-collect. (JSONL defers _physical_ reclamation to snapshot compaction; the logical state is identical.)
 - **No repair-by-rewrite.** Recovery appends entries and overwrites only the registers it owns, with the same transitions normal execution would commit; interrupt it and rerun it and you get the same result.
 - **Concurrency is trivial.** Readers never see partial state; there is nothing to lock.
 - **The one deliberate double-write.** Queued content is serialized twice: into its `pending.entry` register at enqueue and into its entry at placement. Only queued items pay it — assistant and tool settlements, the hot path, write their entries once. In exchange every queue item is one id, cancellation deletes content outright, and no payload ever exists without an owner.
@@ -623,17 +640,35 @@ Because the file is the session, the precise rewrite (§2.9) and forks are file 
 An **entry** is the complete stored row (§1.1): placement fields and payload together. What `getEntries` and the scans return is exactly what was committed — there is no materialization step and no join.
 
 ```ts
-interface MessageEntry       extends EntryBase { type: "message"; message: AgentMessage;
-                                                 terminate?: true }
-interface CompactionEntry    extends EntryBase { type: "compaction"; summary: string;
-                                                 retainedTail: AgentMessage[]; tokensBefore: number;
-                                                 details?: JsonValue; usage?: Usage; fromHook: boolean }
+interface MessageEntry extends EntryBase {
+	type: "message";
+	message: AgentMessage;
+	terminate?: true;
+}
+interface CompactionEntry extends EntryBase {
+	type: "compaction";
+	summary: string;
+	retainedTail: AgentMessage[];
+	tokensBefore: number;
+	details?: JsonValue;
+	usage?: Usage;
+	fromHook: boolean;
+}
 /** fromId is the summarized branch's pre-navigation leaf: the producing
     operation's sourceLeafId (§3.10). */
-interface BranchSummaryEntry extends EntryBase { type: "branch_summary"; fromId: string;
-                                                 summary: string; details?: JsonValue;
-                                                 usage?: Usage; fromHook: boolean }
-interface CustomEntry        extends EntryBase { type: "custom"; customType: string; data?: JsonValue }
+interface BranchSummaryEntry extends EntryBase {
+	type: "branch_summary";
+	fromId: string;
+	summary: string;
+	details?: JsonValue;
+	usage?: Usage;
+	fromHook: boolean;
+}
+interface CustomEntry extends EntryBase {
+	type: "custom";
+	customType: string;
+	data?: JsonValue;
+}
 
 type Entry = MessageEntry | CompactionEntry | BranchSummaryEntry | CustomEntry;
 ```
@@ -652,7 +687,7 @@ Rules:
 
 The tree's central rule:
 
-> An **entry** is created, complete, when placement happens. Content that is durable *before* placement is current mutable state and waits in a `pending.entry` register; the placement transaction writes the entry and deletes the register. Neither is ever modified after that.
+> An **entry** is created, complete, when placement happens. Content that is durable _before_ placement is current mutable state and waits in a `pending.entry` register; the placement transaction writes the entry and deletes the register. Neither is ever modified after that.
 
 Three cases, all mechanical:
 
@@ -699,9 +734,9 @@ lane.state/{name}   = LaneState
 
 ```ts
 interface LaneConfiguration {
-  model: { provider: string; modelId: string };
-  thinkingLevel: ThinkingLevel;
-  activeToolNames: string[];
+	model: { provider: string; modelId: string };
+	thinkingLevel: ThinkingLevel;
+	activeToolNames: string[];
 }
 ```
 
@@ -735,15 +770,15 @@ Setting a fact to `undefined` deletes its register — real deletion, not a tomb
 
 ```ts
 interface BranchScan {
-  start?: string;               // required at the Storage layer; the Session
-                                // tree view defaults it to the view's lane leaf
-  stopAtType?: EntryType;       // scan ends after the first match, inclusive
-  stopAtId?: string;
-  type?: EntryType;
-  customType?: string;
-  order?: "newestFirst" | "oldestFirst";   // default newestFirst
-  limit?: number;
-  cursor?: EntryCursor;
+	start?: string; // required at the Storage layer; the Session
+	// tree view defaults it to the view's lane leaf
+	stopAtType?: EntryType; // scan ends after the first match, inclusive
+	stopAtId?: string;
+	type?: EntryType;
+	customType?: string;
+	order?: "newestFirst" | "oldestFirst"; // default newestFirst
+	limit?: number;
+	cursor?: EntryCursor;
 }
 type EntryCursor = { seq: number };
 ```
@@ -760,7 +795,7 @@ Semantics: take the path from `start` toward the root, order it (default `newest
 
 An overflow response needs no dedicated omission rule: it is committed with stop reason `error` (§3.7) and is therefore dropped by rule 3 like any other error, and by any downstream `transformMessages` that filters the same way.
 
-**Append-only context invariant.** Across the requests of one lane, provider context must only grow at the tail. An insertion before the previous request's tail invalidates the provider's KV cache and multiplies cost. This is *why* mid-run writes defer to checkpoints, where they append at the tail. Compaction is the one deliberate cache invalidation, and it trades that for a smaller context.
+**Append-only context invariant.** Across the requests of one lane, provider context must only grow at the tail. An insertion before the previous request's tail invalidates the provider's KV cache and multiplies cost. This is _why_ mid-run writes defer to checkpoints, where they append at the tail. Compaction is the one deliberate cache invalidation, and it trades that for a smaller context.
 
 ## 2.6 The branch index
 
@@ -796,9 +831,7 @@ Tests assert these invariants and the required query plans. No wall-clock thresh
 A fork is a repository operation over one coherent source-session snapshot. It copies selected entries, latest facts, lane leaves, and total configuration; it never copies `op.*`, `pending.entry`, or `lane.lastResult` registers or ledger rows — destination lanes start with a fresh empty `LaneState`.
 
 ```ts
-type ForkOptions =
-  | { scope?: "branch"; entryId?: string; position?: "before" | "at" }
-  | { scope: "tree" };
+type ForkOptions = { scope?: "branch"; entryId?: string; position?: "before" | "at" } | { scope: "tree" };
 ```
 
 - Memory and JSONL obtain the snapshot as one job on the source storage queue. SQLite uses one read transaction.
@@ -817,47 +850,46 @@ A source with only fresh/unconfigured `main`—new format 4 or read-only normali
 
 ```ts
 interface SessionMetadata {
-  id: string;
-  createdAt: number;
-  /** Current storage schema version (Part 7). */
-  storageVersion: number;      // starts at 1 for new format-4 sessions
-  cwd?: string;                // working directory, when the application records one
-  parentSessionId?: string;
-  /** Only when a v3 parent path cannot be resolved to an available header id. */
-  legacyParentSessionPath?: string;
+	id: string;
+	createdAt: number;
+	/** Current storage schema version (Part 7). */
+	storageVersion: number; // starts at 1 for new format-4 sessions
+	cwd?: string; // working directory, when the application records one
+	parentSessionId?: string;
+	/** Only when a v3 parent path cannot be resolved to an available header id. */
+	legacyParentSessionPath?: string;
 }
 
 interface SessionCodecOptions {
-  /** Built-in provider-message roles are registered by default. */
-  customMessageSchemas?: Record<string, TSchema>;  // keyed by custom `role`
+	/** Built-in provider-message roles are registered by default. */
+	customMessageSchemas?: Record<string, TSchema>; // keyed by custom `role`
 }
 
-interface SessionRepo<M extends SessionMetadata = SessionMetadata,
-                      C extends { id?: string; parentSessionId?: string } =
-                        { id?: string; parentSessionId?: string },
-                      L = void> {
-  create(options: C): Promise<Session<M>>;
-  open(metadata: M): Promise<Session<M>>;
-  list(options?: L): Promise<M[]>;
-  delete(metadata: M): Promise<void>;
-  fork(source: M, options: ForkOptions & C): Promise<Session<M>>;
+interface SessionRepo<
+	M extends SessionMetadata = SessionMetadata,
+	C extends { id?: string; parentSessionId?: string } = { id?: string; parentSessionId?: string },
+	L = void,
+> {
+	create(options: C): Promise<Session<M>>;
+	open(metadata: M): Promise<Session<M>>;
+	list(options?: L): Promise<M[]>;
+	delete(metadata: M): Promise<void>;
+	fork(source: M, options: ForkOptions & C): Promise<Session<M>>;
 }
 
 interface Session<M extends SessionMetadata = SessionMetadata> extends SessionTree {
-  readonly metadata: M;
-  /** Mints UUIDv7 ids; a supplied timestamp mints a follower id (§1.2). */
-  readonly idGenerator: { next(timestampMs?: number): string };
-  view(lane: string): SessionTree;
+	readonly metadata: M;
+	/** Mints UUIDv7 ids; a supplied timestamp mints a follower id (§1.2). */
+	readonly idGenerator: { next(timestampMs?: number): string };
+	view(lane: string): SessionTree;
 
-  /** Package-internal harness storage surface; validates before delegating to Storage. */
-  commit(tx: Transaction): Promise<CommitResult>;
-  getEntries(ids: string[]): Promise<ReadonlyMap<string, Entry>>;
-  getRegister<N extends RegisterNamespace>(namespace: N, key: string):
-    Promise<Register<N> | undefined>;
-  listRegisters<N extends RegisterNamespace>(namespace: N, keyPrefix?: string):
-    Promise<Register<N>[]>;
+	/** Package-internal harness storage surface; validates before delegating to Storage. */
+	commit(tx: Transaction): Promise<CommitResult>;
+	getEntries(ids: string[]): Promise<ReadonlyMap<string, Entry>>;
+	getRegister<N extends RegisterNamespace>(namespace: N, key: string): Promise<Register<N> | undefined>;
+	listRegisters<N extends RegisterNamespace>(namespace: N, keyPrefix?: string): Promise<Register<N>[]>;
 
-  close(): Promise<void>;
+	close(): Promise<void>;
 }
 ```
 
@@ -874,37 +906,43 @@ How a repository organizes its sessions is its own choice, constrained only by t
 Search is a **standalone service over the repository**, with its own store. The dependency points one way: the service consumes `repo.list()` and read-only session opens; the repository knows nothing about search and exposes no search methods, and no conformance test covers any of this. An application that wants search constructs the service and queries it directly:
 
 ```ts
-const search = createSqliteSearchService({ repo, dbPath });    // reference impl
-await search.sync();                                           // catch up cursors
-events.on("entry_added", (e) => search.notify(e.sessionId));   // optional freshness
+const search = createSqliteSearchService({ repo, dbPath }); // reference impl
+await search.sync(); // catch up cursors
+events.on("entry_added", (e) => search.notify(e.sessionId)); // optional freshness
 
 const hits = await search.searchSessions({ text: "auth migration", limit: 10 });
 ```
 
 ```ts
 interface SessionSearchService {
-  /** Sessions ranked by best match. Required. */
-  searchSessions(query: SearchQuery): Promise<SessionSearchHit[]>;
-  /** Entries ranked by match. Optional capability. */
-  searchEntries?(query: SearchQuery): Promise<EntrySearchHit[]>;
+	/** Sessions ranked by best match. Required. */
+	searchSessions(query: SearchQuery): Promise<SessionSearchHit[]>;
+	/** Entries ranked by match. Optional capability. */
+	searchEntries?(query: SearchQuery): Promise<EntrySearchHit[]>;
 
-  sync(): Promise<void>;              // enumerate sessions, catch up all cursors
-  notify(sessionId: string): void;    // freshness hint; debounced single-session pull
-  remove(sessionId: string): Promise<void>;
-  close(): Promise<void>;
+	sync(): Promise<void>; // enumerate sessions, catch up all cursors
+	notify(sessionId: string): void; // freshness hint; debounced single-session pull
+	remove(sessionId: string): Promise<void>;
+	close(): Promise<void>;
 }
 
-interface SearchQuery { text: string; limit?: number }  // limit counts the method's unit
+interface SearchQuery {
+	text: string;
+	limit?: number;
+} // limit counts the method's unit
 
 interface SessionSearchHit {
-  sessionId: string;
-  score?: number;
-  top?: { entryId: string; snippet?: string; timestamp: number };  // best match, for display
+	sessionId: string;
+	score?: number;
+	top?: { entryId: string; snippet?: string; timestamp: number }; // best match, for display
 }
 
 interface EntrySearchHit {
-  sessionId: string; entryId: string; timestamp: number;
-  snippet?: string; score?: number;
+	sessionId: string;
+	entryId: string;
+	timestamp: number;
+	snippet?: string;
+	score?: number;
 }
 ```
 
@@ -947,20 +985,24 @@ Entries and usage rows are never deleted (§1.2). The sole sanctioned exception 
 
 ```ts
 interface Operation {
-  operationId: string;
-  lane: string;
-  sourceLeafId: string | null;
-  startedAt: number;
-  intent:
-    | { kind: "run"; promptEntryIds: string[];
-        systemPromptOverride?: string; resumeData?: Record<string, JsonValue> }
-    | { kind: "compaction"; customInstructions?: string }
-    | { kind: "navigation"; targetId: string | null; summarize: boolean;
-        label?: string; customInstructions?: string };
+	operationId: string;
+	lane: string;
+	sourceLeafId: string | null;
+	startedAt: number;
+	intent:
+		| { kind: "run"; promptEntryIds: string[]; systemPromptOverride?: string; resumeData?: Record<string, JsonValue> }
+		| { kind: "compaction"; customInstructions?: string }
+		| {
+				kind: "navigation";
+				targetId: string | null;
+				summarize: boolean;
+				label?: string;
+				customInstructions?: string;
+		  };
 }
 ```
 
-Acceptance data lives in the `op.meta/{operationId}` register: written once at acceptance, never overwritten, and deleted by the terminal transaction (§3.13). `sourceLeafId` is the lane's leaf *before* the operation; entries the operation itself appends come after it. `promptEntryIds` name the caller's normalized prompt entries, born placed in the acceptance transaction (§3.6).
+Acceptance data lives in the `op.meta/{operationId}` register: written once at acceptance, never overwritten, and deleted by the terminal transaction (§3.13). `sourceLeafId` is the lane's leaf _before_ the operation; entries the operation itself appends come after it. `promptEntryIds` name the caller's normalized prompt entries, born placed in the acceptance transaction (§3.6).
 
 ## 3.2 Operation state — the program counter
 
@@ -970,63 +1012,76 @@ Acceptance data lives in the `op.meta/{operationId}` register: written once at a
 type OperationState = RunState | CompactionState | NavigationState;
 
 type Control =
-  | { status: "running" }
-  | { status: "cancel_requested"; requestedAt: number;
-      /** Drained queue ids. Their pending.entry registers survive the drain
+	| { status: "running" }
+	| {
+			status: "cancel_requested";
+			requestedAt: number;
+			/** Drained queue ids. Their pending.entry registers survive the drain
           and are deleted only by the terminal transaction (§3.11, §3.13). */
-      drainedSteer: string[]; drainedFollowUp: string[] };
+			drainedSteer: string[];
+			drainedFollowUp: string[];
+	  };
 
 interface RunState {
-  kind: "run";
-  control: Control;
-  /** Captured atomically at acceptance; setters affect later operations. */
-  settings: {
-    compaction: CompactionSettings;
-    steeringMode: QueueMode;
-    followUpMode: QueueMode;
-    toolExecution: "sequential" | "parallel";
-  };
-  phase: RunPhase;
-  inbox: Inbox;
-  /** Newest durable assistant generation/fetch response in this operation. */
-  latestAssistantEntryId: string | null;
+	kind: "run";
+	control: Control;
+	/** Captured atomically at acceptance; setters affect later operations. */
+	settings: {
+		compaction: CompactionSettings;
+		steeringMode: QueueMode;
+		followUpMode: QueueMode;
+		toolExecution: "sequential" | "parallel";
+	};
+	phase: RunPhase;
+	inbox: Inbox;
+	/** Newest durable assistant generation/fetch response in this operation. */
+	latestAssistantEntryId: string | null;
 }
 
 interface CheckpointPhase {
-  kind: "checkpoint";
-  continuation: Continuation;
-  /** Durable correlation source for the next generation step. */
-  triggerEntryId: string;
-  /** Threshold compaction is attempted at most once per trigger boundary. */
-  thresholdCheckedTriggerEntryId?: string;
-  /** Generate before draining another queued input after one-at-a-time drain. */
-  skipInboxOnce?: boolean;
+	kind: "checkpoint";
+	continuation: Continuation;
+	/** Durable correlation source for the next generation step. */
+	triggerEntryId: string;
+	/** Threshold compaction is attempted at most once per trigger boundary. */
+	thresholdCheckedTriggerEntryId?: string;
+	/** Generate before draining another queued input after one-at-a-time drain. */
+	skipInboxOnce?: boolean;
 }
 
 type RunPhase =
-  | CheckpointPhase
-  | { kind: "assistant"; generation: Generation }
-  | { kind: "tools"; batch: ToolBatch }
-  | { kind: "compaction"; reason: "threshold" | "overflow";
-      structural: StructuralDecision; resumeAfter: CheckpointPhase }
-  | { kind: "deferred"; deferred: Deferred }
-  | { kind: "failure_drain"; error: OperationError; provenance:
-      | { kind: "response"; entryId: string }
-      | { kind: "structural"; taskId: string } };
+	| CheckpointPhase
+	| { kind: "assistant"; generation: Generation }
+	| { kind: "tools"; batch: ToolBatch }
+	| {
+			kind: "compaction";
+			reason: "threshold" | "overflow";
+			structural: StructuralDecision;
+			resumeAfter: CheckpointPhase;
+	  }
+	| { kind: "deferred"; deferred: Deferred }
+	| {
+			kind: "failure_drain";
+			error: OperationError;
+			provenance: { kind: "response"; entryId: string } | { kind: "structural"; taskId: string };
+	  };
 
 type Continuation =
-  | { kind: "need_assistant"; overflowRecoveryUsed: boolean }
-  | { kind: "may_finish"; includeFinalAssistant: boolean };
+	{ kind: "need_assistant"; overflowRecoveryUsed: boolean } | { kind: "may_finish"; includeFinalAssistant: boolean };
 
 interface Inbox {
-  /** Reserved entry ids. Payloads — and, for writes, the entry type and
+	/** Reserved entry ids. Payloads — and, for writes, the entry type and
       customType — live in each id's pending.entry register (§1.3, §2.2). */
-  steer: string[];
-  followUp: string[];
-  writes: string[];
+	steer: string[];
+	followUp: string[];
+	writes: string[];
 }
 
-interface OperationError { code: string; message: string; details?: JsonValue }
+interface OperationError {
+	code: string;
+	message: string;
+	details?: JsonValue;
+}
 ```
 
 A queue item is one entry id; everything else about it — payload, write type, `customType` — is dereferenced from its `pending.entry` register.
@@ -1038,28 +1093,36 @@ Any transition that appends conversational input or tool results and requires an
 ### Generation
 
 ```ts
-interface NormalizedRetryPolicy { maxAttempts: number; baseDelayMs: number }
+interface NormalizedRetryPolicy {
+	maxAttempts: number;
+	baseDelayMs: number;
+}
 
 interface GenerationContext {
-  stepId: string;
-  triggerEntryId: string;
-  /** Inline snapshot of the lane configuration at step start. */
-  configuration: LaneConfiguration;
-  streamOptions: AgentHarnessStreamOptions;
-  retryPolicy: NormalizedRetryPolicy;
-  /** Copied from the producing checkpoint's need_assistant continuation so a
+	stepId: string;
+	triggerEntryId: string;
+	/** Inline snapshot of the lane configuration at step start. */
+	configuration: LaneConfiguration;
+	streamOptions: AgentHarnessStreamOptions;
+	retryPolicy: NormalizedRetryPolicy;
+	/** Copied from the producing checkpoint's need_assistant continuation so a
       settlement classified after crash-restore still knows whether overflow
       recovery was already spent (§3.7, §3.9). */
-  overflowRecoveryUsed: boolean;
+	overflowRecoveryUsed: boolean;
 }
 
 type Generation =
-  | { status: "ready"; context: GenerationContext; nextAttempt: number }
-  | { status: "effect_pending"; context: GenerationContext; attempt: number;
-      responseEntryId: string; usageId: string;
-      intendedOutputLimit: number; contextWindow: number }
-  | { status: "retry_wait"; context: GenerationContext; nextAttempt: number;
-      notBefore: number; errorMessage: string };
+	| { status: "ready"; context: GenerationContext; nextAttempt: number }
+	| {
+			status: "effect_pending";
+			context: GenerationContext;
+			attempt: number;
+			responseEntryId: string;
+			usageId: string;
+			intendedOutputLimit: number;
+			contextWindow: number;
+	  }
+	| { status: "retry_wait"; context: GenerationContext; nextAttempt: number; notBefore: number; errorMessage: string };
 ```
 
 The context snapshots configuration, stream options, and retry policy **inline**; `LaneConfiguration` is small. Recovery can therefore report exactly what is missing without resolving anything (§4.4). For each attempt, `before_request` runs from generation `ready` (an elapsed retry wait first returns to `ready`). Its curated patch is composed with the context's captured base stream options, then `intendedOutputLimit` and `contextWindow` are calculated and persisted in the `effect_pending` intent before dispatch. A pre-intent crash may rerun the hook. Harness-owned `before_payload`/`after_response` callbacks are mounted only after intent and cannot be replaced through stream options.
@@ -1068,20 +1131,18 @@ The context snapshots configuration, stream options, and retry policy **inline**
 
 ```ts
 interface ToolBatch {
-  assistantEntryId: string;
-  /** Producing generation/fetch snapshot; active tool names come from here. */
-  configuration: LaneConfiguration;
-  /** The assistant generation step id; recovered tool events use it as turnId. */
-  turnId: string;
-  calls: ToolCall[];
+	assistantEntryId: string;
+	/** Producing generation/fetch snapshot; active tool names come from here. */
+	configuration: LaneConfiguration;
+	/** The assistant generation step id; recovered tool events use it as turnId. */
+	turnId: string;
+	calls: ToolCall[];
 }
 
 type ToolCall =
-  | { status: "planned"; sourceIndex: number; resultEntryId: string }
-  | { status: "effect_pending"; sourceIndex: number; resultEntryId: string;
-      replay: "never" | "safe" }
-  | { status: "completed"; sourceIndex: number; resultEntryId: string;
-      terminate: boolean };
+	| { status: "planned"; sourceIndex: number; resultEntryId: string }
+	| { status: "effect_pending"; sourceIndex: number; resultEntryId: string; replay: "never" | "safe" }
+	| { status: "completed"; sourceIndex: number; resultEntryId: string; terminate: boolean };
 ```
 
 The source call comes from `assistantEntryId` plus `sourceIndex`; large effective arguments live once in the `op.tool_args/{operationId}:{stepId}:{sourceIndex}` register — the producing generation's `stepId` disambiguates batches across turns — written at clearance (§3.8) and located by that deterministic key — the state carries no per-call argument reference. Persist them unconditionally because `prepareArguments`, not only `before_tool`, may change them. Parallel calls may be effect-pending together; result entries commit in source order.
@@ -1090,70 +1151,97 @@ The source call comes from `assistantEntryId` plus `sourceIndex`; large effectiv
 
 ```ts
 type Deferred =
-  | { status: "suspended"; stepId: string; sourceEntryId: string; poll: number;
-      configuration: LaneConfiguration; streamOptions: AgentHarnessStreamOptions }
-  | { status: "effect_pending"; stepId: string; sourceEntryId: string; poll: number;
-      responseEntryId: string; usageId: string;
-      configuration: LaneConfiguration; streamOptions: AgentHarnessStreamOptions };
+	| {
+			status: "suspended";
+			stepId: string;
+			sourceEntryId: string;
+			poll: number;
+			configuration: LaneConfiguration;
+			streamOptions: AgentHarnessStreamOptions;
+	  }
+	| {
+			status: "effect_pending";
+			stepId: string;
+			sourceEntryId: string;
+			poll: number;
+			responseEntryId: string;
+			usageId: string;
+			configuration: LaneConfiguration;
+			streamOptions: AgentHarnessStreamOptions;
+	  };
 ```
 
 One `resume()` performs at most one `fetchDeferred(handle, { wait: 0 })`. Suspended `poll` is the number of completed polls; a fresh intent uses `poll + 1`, and that 1-based value is `before_request.attempt` and the poll turn-id suffix. A poll starts from the original generation's copied base stream options, forces `deferred:false`, runs `before_request`, mounts `before_payload`/`after_response`, then commits its fresh intent and dispatches like assistant generation. Current global stream settings do not affect it. There is no polling retry cap, backoff, or internal loop. A pending response must have a completely equal handle and becomes the next source. A mismatched pending handle is normalized to a durable `error` response explaining the mismatch; response, usage, `latestAssistantEntryId`, and response-provenance `failure_drain` commit atomically.
 
 The complete transition table — every row is one `commit()`; classification order (§3.7) applies to every poll settlement, cancellation first:
 
-| From | Trigger | Transaction | To |
-|---|---|---|---|
-| assistant `effect_pending` | settlement classifies `deferred` with a valid handle | §3.7's deferred row | suspended, `poll: 0`, `sourceEntryId: R` |
-| suspended, poll *k* | `resume()`: the poll's `before_request` settlement commits its intent, consuming the invocation's single poll permit | mint fresh R′ and U′, then `TX[ S(deferred{effect_pending, poll k+1, responseEntryId R′, usageId U′}) ]` | effect_pending, poll *k*+1 |
-| effect_pending, poll *k*+1 | fetch returns **pending** with a completely equal handle | `TX[ insert response entry R′, upsert lane.leaf = R′, insert usage U′, S(latestAssistantEntryId=R′, deferred{suspended, sourceEntryId R′, poll k+1}) ]` — the pending response becomes the next source and the operation re-suspends; no second poll this invocation | suspended, poll *k*+1 |
-| effect_pending | fetch returns **pending** with a mismatched handle | normalize to a durable `error` response explaining the mismatch: `TX[ insert normalized response R′, upsert lane.leaf = R′, insert usage U′, S(latestAssistantEntryId=R′, failure_drain{error, provenance:response R′}) ]` | failure_drain |
-| effect_pending | fetch returns **ready** with tool calls | `TX[ insert response R′, upsert lane.leaf = R′, insert usage U′, S(latestAssistantEntryId=R′, tools{plan with reserved result ids}) ]` — result ids minted as followers of R′ (§1.2) | tools |
-| effect_pending | fetch returns **ready** without tool calls | `TX[ insert response R′, upsert lane.leaf = R′, insert usage U′, S(latestAssistantEntryId=R′, checkpoint{may_finish, includeFinalAssistant:true}) ]` | checkpoint |
-| effect_pending | fetch settles as a provider `error` | `TX[ insert response R′, upsert lane.leaf = R′, insert usage U′, S(latestAssistantEntryId=R′, failure_drain{error, provenance:response R′}) ]` — polls have no retry path | failure_drain |
-| effect_pending, restored, running control | crash left the poll's outcome unknown; the next `resume()` replaces it | mint fresh R″/U″ and commit a fresh intent at the **same** poll number — an unknown-outcome poll never completed, so `poll` does not increment; the old reserved id strings are abandoned, never materialized | effect_pending, poll *k*+1 |
-| effect_pending, cancelled control | reconciliation, live or restored (§4.5, §4.6) | synthetic settlement under the **existing** reserved ids: `TX[ insert synthetic aborted response R′, upsert lane.leaf = R′, insert zero usage U′, S(latestAssistantEntryId=R′, cancelled checkpoint{may_finish}) ]` | cancelled checkpoint → aborted finish |
-| suspended, cancelled control | reconciliation | no fetch starts; best-effort `cancel_deferred` targets the newest source (§4.6), and the operation finishes through the aborted terminal transaction | terminal |
+| From                                      | Trigger                                                                                                              | Transaction                                                                                                                                                                                                                                                          | To                                       |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| assistant `effect_pending`                | settlement classifies `deferred` with a valid handle                                                                 | §3.7's deferred row                                                                                                                                                                                                                                                  | suspended, `poll: 0`, `sourceEntryId: R` |
+| suspended, poll _k_                       | `resume()`: the poll's `before_request` settlement commits its intent, consuming the invocation's single poll permit | mint fresh R′ and U′, then `TX[ S(deferred{effect_pending, poll k+1, responseEntryId R′, usageId U′}) ]`                                                                                                                                                             | effect_pending, poll _k_+1               |
+| effect_pending, poll _k_+1                | fetch returns **pending** with a completely equal handle                                                             | `TX[ insert response entry R′, upsert lane.leaf = R′, insert usage U′, S(latestAssistantEntryId=R′, deferred{suspended, sourceEntryId R′, poll k+1}) ]` — the pending response becomes the next source and the operation re-suspends; no second poll this invocation | suspended, poll _k_+1                    |
+| effect_pending                            | fetch returns **pending** with a mismatched handle                                                                   | normalize to a durable `error` response explaining the mismatch: `TX[ insert normalized response R′, upsert lane.leaf = R′, insert usage U′, S(latestAssistantEntryId=R′, failure_drain{error, provenance:response R′}) ]`                                           | failure_drain                            |
+| effect_pending                            | fetch returns **ready** with tool calls                                                                              | `TX[ insert response R′, upsert lane.leaf = R′, insert usage U′, S(latestAssistantEntryId=R′, tools{plan with reserved result ids}) ]` — result ids minted as followers of R′ (§1.2)                                                                                 | tools                                    |
+| effect_pending                            | fetch returns **ready** without tool calls                                                                           | `TX[ insert response R′, upsert lane.leaf = R′, insert usage U′, S(latestAssistantEntryId=R′, checkpoint{may_finish, includeFinalAssistant:true}) ]`                                                                                                                 | checkpoint                               |
+| effect_pending                            | fetch settles as a provider `error`                                                                                  | `TX[ insert response R′, upsert lane.leaf = R′, insert usage U′, S(latestAssistantEntryId=R′, failure_drain{error, provenance:response R′}) ]` — polls have no retry path                                                                                            | failure_drain                            |
+| effect_pending, restored, running control | crash left the poll's outcome unknown; the next `resume()` replaces it                                               | mint fresh R″/U″ and commit a fresh intent at the **same** poll number — an unknown-outcome poll never completed, so `poll` does not increment; the old reserved id strings are abandoned, never materialized                                                        | effect_pending, poll _k_+1               |
+| effect_pending, cancelled control         | reconciliation, live or restored (§4.5, §4.6)                                                                        | synthetic settlement under the **existing** reserved ids: `TX[ insert synthetic aborted response R′, upsert lane.leaf = R′, insert zero usage U′, S(latestAssistantEntryId=R′, cancelled checkpoint{may_finish}) ]`                                                  | cancelled checkpoint → aborted finish    |
+| suspended, cancelled control              | reconciliation                                                                                                       | no fetch starts; best-effort `cancel_deferred` targets the newest source (§4.6), and the operation finishes through the aborted terminal transaction                                                                                                                 | terminal                                 |
 
 ### Structural work
 
 ```ts
 type StructuralDecision = { taskId: string } & (
-  | { status: "deciding" }
-  | { status: "generating"; generation: SummaryGeneration }
+	{ status: "deciding" } | { status: "generating"; generation: SummaryGeneration }
 );
 
 interface SummaryContext {
-  taskId: string;
-  resultEntryId: string;
-  kind: "compaction" | "branch_summary";
-  configuration: LaneConfiguration;
-  streamOptions: AgentHarnessStreamOptions;
-  retryPolicy: NormalizedRetryPolicy;
-  reason?: "manual" | "threshold" | "overflow";
+	taskId: string;
+	resultEntryId: string;
+	kind: "compaction" | "branch_summary";
+	configuration: LaneConfiguration;
+	streamOptions: AgentHarnessStreamOptions;
+	retryPolicy: NormalizedRetryPolicy;
+	reason?: "manual" | "threshold" | "overflow";
 }
 
 type SummaryGeneration =
-  | { status: "ready"; context: SummaryContext; nextAttempt: number }
-  | { status: "effect_pending"; context: SummaryContext; attempt: number;
-      /** Current nested request intent; absent between requests. */
-      request?: { index: number; usageId: string };
-      usageIds: string[] }
-  | { status: "retry_wait"; context: SummaryContext; nextAttempt: number;
-      notBefore: number; errorMessage: string };
+	| { status: "ready"; context: SummaryContext; nextAttempt: number }
+	| {
+			status: "effect_pending";
+			context: SummaryContext;
+			attempt: number;
+			/** Current nested request intent; absent between requests. */
+			request?: { index: number; usageId: string };
+			usageIds: string[];
+	  }
+	| { status: "retry_wait"; context: SummaryContext; nextAttempt: number; notBefore: number; errorMessage: string };
 
 interface CompactionState {
-  kind: "compaction";
-  control: Control;
-  customInstructions?: string;
-  structural: StructuralDecision;
+	kind: "compaction";
+	control: Control;
+	customInstructions?: string;
+	structural: StructuralDecision;
 }
 
 type NavigationState =
-  | { kind: "navigation"; control: Control; targetId: string | null; label?: string;
-      summarize: false; phase: { kind: "ready_to_commit" } }
-  | { kind: "navigation"; control: Control; targetId: string; label?: string;
-      customInstructions?: string; summarize: true;
-      phase: { kind: "summary"; structural: StructuralDecision } };
+	| {
+			kind: "navigation";
+			control: Control;
+			targetId: string | null;
+			label?: string;
+			summarize: false;
+			phase: { kind: "ready_to_commit" };
+	  }
+	| {
+			kind: "navigation";
+			control: Control;
+			targetId: string;
+			label?: string;
+			customInstructions?: string;
+			summarize: true;
+			phase: { kind: "summary"; structural: StructuralDecision };
+	  };
 ```
 
 Structural preparation is built from the reserved source leaf and settings snapshot, normalized (`Set<string>` file-operation fields become sorted arrays), and written once to the `op.preparation/{operationId}:{taskId}` register before the decision hook, in the same transaction as the `deciding` state (§3.9). State carries only `taskId`; the deterministic key locates the register, and hooks/generators hydrate arrays back to the source preparation types. Reopen never rebuilds it from current settings, so the provider sees the same summary input the hook approved.
@@ -1164,9 +1252,9 @@ One structural attempt may make one or two provider requests using the existing 
 
 ```ts
 interface LaneState {
-  currentOperationId: string | null;
-  /** Reserved entry ids; payloads in pending.entry registers (§2.2). */
-  pendingNextRun: string[];
+	currentOperationId: string | null;
+	/** Reserved entry ids; payloads in pending.entry registers (§2.2). */
+	pendingNextRun: string[];
 }
 ```
 
@@ -1244,12 +1332,12 @@ A declined summarized navigation moves nothing: the leaf stays at the source, an
 
 ## 3.6 Acceptance
 
-| From | Trigger | Transaction |
-|---|---|---|
-| idle lane | `prompt()` after `before_run` | `TX[ insert entries for captured nextRun items (payloads from their pending.entry registers) and the new messages (caller prompt, hook injections) in order, delete the captured pending.entry registers, upsert lane.leaf = newest entry, upsert op.meta/O, S(run{captured settings, checkpoint need_assistant(false), trigger = newest entry, skipInboxOnce, empty inbox}), L({currentOperationId: O, captured ids removed from pendingNextRun}) ]` |
-| reserved idle lane | `compact()` with non-empty preparation | `TX[ upsert op.preparation/O:{taskId} = P, upsert op.meta/O, S(compaction{deciding, taskId}), L({currentOperationId: O}) ]` |
-| idle lane | unsummarized `navigateTree()` after validation | `TX[ upsert op.meta/O, S(navigation{ready_to_commit}), L ]` |
-| reserved idle lane | summarized `navigateTree()` with preparation | `TX[ upsert op.preparation/O:{taskId} = P, upsert op.meta/O, S(navigation{summary.deciding, taskId}), L ]` |
+| From               | Trigger                                        | Transaction                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ------------------ | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| idle lane          | `prompt()` after `before_run`                  | `TX[ insert entries for captured nextRun items (payloads from their pending.entry registers) and the new messages (caller prompt, hook injections) in order, delete the captured pending.entry registers, upsert lane.leaf = newest entry, upsert op.meta/O, S(run{captured settings, checkpoint need_assistant(false), trigger = newest entry, skipInboxOnce, empty inbox}), L({currentOperationId: O, captured ids removed from pendingNextRun}) ]` |
+| reserved idle lane | `compact()` with non-empty preparation         | `TX[ upsert op.preparation/O:{taskId} = P, upsert op.meta/O, S(compaction{deciding, taskId}), L({currentOperationId: O}) ]`                                                                                                                                                                                                                                                                                                                           |
+| idle lane          | unsummarized `navigateTree()` after validation | `TX[ upsert op.meta/O, S(navigation{ready_to_commit}), L ]`                                                                                                                                                                                                                                                                                                                                                                                           |
+| reserved idle lane | summarized `navigateTree()` with preparation   | `TX[ upsert op.preparation/O:{taskId} = P, upsert op.meta/O, S(navigation{summary.deciding, taskId}), L ]`                                                                                                                                                                                                                                                                                                                                            |
 
 Captured `nextRun` items already have their payloads in `pending.entry` registers; acceptance inserts their entries from those payloads, deletes the registers, and removes the ids from `pendingNextRun` — the placement half of the one deliberate double write (§1.8). A late-captured item keeps its enqueue-minted id (§1.2).
 
@@ -1261,18 +1349,18 @@ Pre-acceptance rejections write **nothing**: `LaneBusy`, `NothingToCompact`, `In
 
 ## 3.7 Assistant generation
 
-| From | Trigger | Transaction | To |
-|---|---|---|---|
-| checkpoint `need_assistant` | drive | conditionally snapshot current lane config, stream options, and normalized retry policy inline into the context in `TX[ S(assistant{ready, nextAttempt:1}) ]` | ready |
-| assistant `ready` | `before_request` aggregate completes | mint R and U, then `TX[ S(assistant{effect_pending, attempt=nextAttempt, responseEntryId R, usageId U, intendedOutputLimit, contextWindow}) ]` | effect_pending |
-| effect_pending | settles with tool calls | `TX[ insert response entry R, upsert lane.leaf = R, insert usage U, S(latestAssistantEntryId=R, tools{plan with reserved result ids}) ]` | tools |
-| effect_pending | retryable error, attempts remain | `TX[ insert response entry R, upsert lane.leaf = R, insert usage U, S(latestAssistantEntryId=R, assistant{retry_wait, nextAttempt k+1, notBefore}) ]` | retry_wait |
-| effect_pending | first overflow, preparation non-empty | `TX[ insert response entry R **normalized to error**, upsert lane.leaf = R, insert usage U, upsert op.preparation/O:{taskId} = P, S(latestAssistantEntryId=R, compaction{reason:overflow, structural:{deciding, taskId}, resumeAfter:{checkpoint, prior trigger, need_assistant(true)}}) ]` | compaction |
-| effect_pending | first overflow, preparation empty | `TX[ insert normalized response entry R, upsert lane.leaf = R, insert usage U, S(latestAssistantEntryId=R, failure_drain{error, provenance:response R}) ]` | failure_drain |
-| effect_pending | `stopReason: "deferred"` | `TX[ insert response entry R, upsert lane.leaf = R, insert usage U, S(latestAssistantEntryId=R, deferred{suspended, sourceEntryId R, poll 0, configuration/options copied}) ]` | deferred |
-| effect_pending | `stop` or genuine `length` | `TX[ insert response entry R, upsert lane.leaf = R, insert usage U, S(latestAssistantEntryId=R, checkpoint{may_finish, includeFinalAssistant:true}) ]` | checkpoint |
-| effect_pending | terminal error, retries exhausted, or 2nd overflow | `TX[ insert response entry R, upsert lane.leaf = R, insert usage U, S(latestAssistantEntryId=R, failure_drain{error, provenance:response R}) ]` | failure_drain |
-| retry_wait | `notBefore` elapsed | `TX[ S(assistant{ready, nextAttempt:k+1}) ]` | ready |
+| From                        | Trigger                                            | Transaction                                                                                                                                                                                                                                                                                 | To             |
+| --------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| checkpoint `need_assistant` | drive                                              | conditionally snapshot current lane config, stream options, and normalized retry policy inline into the context in `TX[ S(assistant{ready, nextAttempt:1}) ]`                                                                                                                               | ready          |
+| assistant `ready`           | `before_request` aggregate completes               | mint R and U, then `TX[ S(assistant{effect_pending, attempt=nextAttempt, responseEntryId R, usageId U, intendedOutputLimit, contextWindow}) ]`                                                                                                                                              | effect_pending |
+| effect_pending              | settles with tool calls                            | `TX[ insert response entry R, upsert lane.leaf = R, insert usage U, S(latestAssistantEntryId=R, tools{plan with reserved result ids}) ]`                                                                                                                                                    | tools          |
+| effect_pending              | retryable error, attempts remain                   | `TX[ insert response entry R, upsert lane.leaf = R, insert usage U, S(latestAssistantEntryId=R, assistant{retry_wait, nextAttempt k+1, notBefore}) ]`                                                                                                                                       | retry_wait     |
+| effect_pending              | first overflow, preparation non-empty              | `TX[ insert response entry R **normalized to error**, upsert lane.leaf = R, insert usage U, upsert op.preparation/O:{taskId} = P, S(latestAssistantEntryId=R, compaction{reason:overflow, structural:{deciding, taskId}, resumeAfter:{checkpoint, prior trigger, need_assistant(true)}}) ]` | compaction     |
+| effect_pending              | first overflow, preparation empty                  | `TX[ insert normalized response entry R, upsert lane.leaf = R, insert usage U, S(latestAssistantEntryId=R, failure_drain{error, provenance:response R}) ]`                                                                                                                                  | failure_drain  |
+| effect_pending              | `stopReason: "deferred"`                           | `TX[ insert response entry R, upsert lane.leaf = R, insert usage U, S(latestAssistantEntryId=R, deferred{suspended, sourceEntryId R, poll 0, configuration/options copied}) ]`                                                                                                              | deferred       |
+| effect_pending              | `stop` or genuine `length`                         | `TX[ insert response entry R, upsert lane.leaf = R, insert usage U, S(latestAssistantEntryId=R, checkpoint{may_finish, includeFinalAssistant:true}) ]`                                                                                                                                      | checkpoint     |
+| effect_pending              | terminal error, retries exhausted, or 2nd overflow | `TX[ insert response entry R, upsert lane.leaf = R, insert usage U, S(latestAssistantEntryId=R, failure_drain{error, provenance:response R}) ]`                                                                                                                                             | failure_drain  |
+| retry_wait                  | `notBefore` elapsed                                | `TX[ S(assistant{ready, nextAttempt:k+1}) ]`                                                                                                                                                                                                                                                | ready          |
 
 **There is never a durable "response without usage" or "response and usage without a decision."** All three land together or none do. `R` and `U` are minted at intent and exist only as strings in the state until settlement inserts the complete rows (§2.2). A settlement that plans tools mints each `resultEntryId` as a follower of `R`, inheriting its 48-bit timestamp (§1.2), so the assistant and its results form one id-cohesive group by construction.
 
@@ -1280,14 +1368,14 @@ Pre-acceptance rejections write **nothing**: `LaneBusy`, `NothingToCompact`, `In
 
 Pure, computed in memory before the settlement transaction. First match wins.
 
-| Condition | Result |
-|---|---|
-| `control.status === "cancel_requested"` | normalize stop reason to `aborted`; commit `checkpoint{may_finish, includeFinalAssistant:true}` under cancelled control, then reconcile writes/finish |
-| overflow: adapter-reported, or `error` whose message matches the context-limit patterns, or `length` with output below `intendedOutputLimit` | **normalize stop reason to `error`**; compact (first time) or `failure_drain` (second) |
-| `deferred` with a valid handle | deferred suspended |
-| retryable `error`, attempts remain / otherwise | retry_wait / failure_drain |
-| `toolUse`, or an accepted response carrying calls | tools |
-| `stop` or genuine output-limit `length` | checkpoint `may_finish` |
+| Condition                                                                                                                                    | Result                                                                                                                                                |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `control.status === "cancel_requested"`                                                                                                      | normalize stop reason to `aborted`; commit `checkpoint{may_finish, includeFinalAssistant:true}` under cancelled control, then reconcile writes/finish |
+| overflow: adapter-reported, or `error` whose message matches the context-limit patterns, or `length` with output below `intendedOutputLimit` | **normalize stop reason to `error`**; compact (first time) or `failure_drain` (second)                                                                |
+| `deferred` with a valid handle                                                                                                               | deferred suspended                                                                                                                                    |
+| retryable `error`, attempts remain / otherwise                                                                                               | retry_wait / failure_drain                                                                                                                            |
+| `toolUse`, or an accepted response carrying calls                                                                                            | tools                                                                                                                                                 |
+| `stop` or genuine output-limit `length`                                                                                                      | checkpoint `may_finish`                                                                                                                               |
 
 Two normalizations happen at commit, and both are deliberate. A cancelled response commits as `aborted`. An overflow-classified response commits as `error`. In both cases the original stop reason is overwritten and the reason is preserved in human-readable form in `errorMessage`.
 
@@ -1303,16 +1391,16 @@ Overflow is checked before retryable error, so an oversized request compacts rat
 
 **`aborted` is not a classification input.** It means the harness's own abort signal fired (§4.6), and `abort()` commits `control` before signalling — so a settled `aborted` response always has `control.status === "cancel_requested"` and is caught by the first row. An `aborted` response with `control.status === "running"` is unreachable and is corruption (Part 9).
 
-An overflow classification never produces a tool plan. A *genuine* `length` that carries tool calls does produce the full plan, executes nothing, and appends one `isError: true` result per call explaining that truncation may have corrupted the arguments — those results then require another assistant turn.
+An overflow classification never produces a tool plan. A _genuine_ `length` that carries tool calls does produce the full plan, executes nothing, and appends one `isError: true` result per call explaining that truncation may have corrupted the arguments — those results then require another assistant turn.
 
 ## 3.8 Tools
 
-| From | Trigger | Transaction | To |
-|---|---|---|---|
-| call *i* `planned` | clearance passed (`before_tool`, lookup, arg validation) | `TX[ upsert op.tool_args/O:{stepId}:{i} = effective args, S(call i = effect_pending, replay) ]` | dispatch |
-| call *i* `effect_pending` | effect settled, `after_tool` applied | `TX[ insert result entry, upsert lane.leaf, insert tool usage row (if reported), S(call i = completed, terminate) ]` | tools or checkpoint |
-| call *i* `planned` | unknown tool / invalid args / `before_tool` blocks or throws / control cancelled | `TX[ insert synthetic error result entry, upsert lane.leaf, S(call i = completed, terminate from an intentional block, otherwise false) ]` | tools |
-| all calls completed | — | folded into the last settlement, which also deletes the batch's `op.tool_args/{O}:{stepId}:*` registers | checkpoint |
+| From                      | Trigger                                                                          | Transaction                                                                                                                                | To                  |
+| ------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------- |
+| call _i_ `planned`        | clearance passed (`before_tool`, lookup, arg validation)                         | `TX[ upsert op.tool_args/O:{stepId}:{i} = effective args, S(call i = effect_pending, replay) ]`                                            | dispatch            |
+| call _i_ `effect_pending` | effect settled, `after_tool` applied                                             | `TX[ insert result entry, upsert lane.leaf, insert tool usage row (if reported), S(call i = completed, terminate) ]`                       | tools or checkpoint |
+| call _i_ `planned`        | unknown tool / invalid args / `before_tool` blocks or throws / control cancelled | `TX[ insert synthetic error result entry, upsert lane.leaf, S(call i = completed, terminate from an intentional block, otherwise false) ]` | tools               |
+| all calls completed       | —                                                                                | folded into the last settlement, which also deletes the batch's `op.tool_args/{O}:{stepId}:*` registers                                    | checkpoint          |
 
 The batch's completion transition is:
 
@@ -1334,30 +1422,30 @@ Calls are tracked internally by `sourceIndex`. Hooks, events, and tool context s
 
 Both operations generate a summary through the same `deciding → generating → result` machinery, which is why they are specified together. The axes:
 
-| | compaction | navigation |
-|---|---|---|
+|                          | compaction                         | navigation                  |
+| ------------------------ | ---------------------------------- | --------------------------- |
 | **standalone operation** | `lane.compact()` — reason `manual` | `lane.navigateTree(target)` |
-| **phase inside a run** | reasons `threshold`, `overflow` | — |
+| **phase inside a run**   | reasons `threshold`, `overflow`    | —                           |
 
-| reason | who asked | on hook decline |
-|---|---|---|
-| `manual` | the caller | operation finishes `declined` |
+| reason      | who asked                          | on hook decline                  |
+| ----------- | ---------------------------------- | -------------------------------- |
+| `manual`    | the caller                         | operation finishes `declined`    |
 | `threshold` | context-size check at a checkpoint | back to the stored `resumeAfter` |
-| `overflow` | a request that did not fit | `failure_drain` |
+| `overflow`  | a request that did not fit         | `failure_drain`                  |
 
 "Auto compaction" is the in-run row: `threshold` and `overflow`. Non-empty preparation and the transition into `deciding` commit together (`upsert op.preparation/O:{taskId}` plus the structural state and, for threshold, marked `resumeAfter`). Preparation returning `undefined` never creates `StructuralDecision`: threshold atomically marks the checkpoint checked and continues; overflow atomically enters response-provenance `failure_drain` using the normalized overflow response. Neither path emits structural lifecycle. Empty standalone preparation is rejected before acceptance.
 
-| From | Trigger | Transaction |
-|---|---|---|
-| deciding | hook declines | standalone: the terminal transaction (§3.13) with outcome `declined` · threshold: `TX[ S(restore marked resumeAfter) ]` · overflow: `TX[ S(failure_drain{error, provenance:structural taskId}) ]` |
-| deciding | hook supplies compaction | standalone: `TX[ insert hook usage row?, insert compaction entry, upsert lane.leaf, terminal writes (§3.13) ]`; in-run: same result-publication writes plus `S(resumeAfter)` |
-| deciding | hook supplies navigation summary | use §3.10's final transaction with the hook usage/result |
-| deciding | hook selects generation | conditionally snapshot current config/policy inline in `TX[ S(generating{ready}) ]` — **the decision hook will never run again** |
-| generating ready / retry elapsed | drive | `TX[ S(effect_pending, attempt k) ]` |
-| generating effect_pending | one nested request returns | `TX[ insert usage row under request.usageId, S(effect_pending, request cleared, usageIds += id) ]`; commit another request intent before request two |
-| generating effect_pending | retryable attempt outcome | usage is already durable; `TX[ S(retry_wait) ]` |
-| generating effect_pending | terminal or attempts exhausted | standalone: the terminal transaction (§3.13) with outcome `failed` · in-run: `TX[ S(failure_drain{provenance:structural taskId}) ]` |
-| generating effect_pending | compaction succeeded | standalone: `TX[ insert result entry, upsert lane.leaf, terminal writes (§3.13) ]`; in-run: result-publication writes plus `S(resumeAfter)` |
+| From                             | Trigger                          | Transaction                                                                                                                                                                                       |
+| -------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| deciding                         | hook declines                    | standalone: the terminal transaction (§3.13) with outcome `declined` · threshold: `TX[ S(restore marked resumeAfter) ]` · overflow: `TX[ S(failure_drain{error, provenance:structural taskId}) ]` |
+| deciding                         | hook supplies compaction         | standalone: `TX[ insert hook usage row?, insert compaction entry, upsert lane.leaf, terminal writes (§3.13) ]`; in-run: same result-publication writes plus `S(resumeAfter)`                      |
+| deciding                         | hook supplies navigation summary | use §3.10's final transaction with the hook usage/result                                                                                                                                          |
+| deciding                         | hook selects generation          | conditionally snapshot current config/policy inline in `TX[ S(generating{ready}) ]` — **the decision hook will never run again**                                                                  |
+| generating ready / retry elapsed | drive                            | `TX[ S(effect_pending, attempt k) ]`                                                                                                                                                              |
+| generating effect_pending        | one nested request returns       | `TX[ insert usage row under request.usageId, S(effect_pending, request cleared, usageIds += id) ]`; commit another request intent before request two                                              |
+| generating effect_pending        | retryable attempt outcome        | usage is already durable; `TX[ S(retry_wait) ]`                                                                                                                                                   |
+| generating effect_pending        | terminal or attempts exhausted   | standalone: the terminal transaction (§3.13) with outcome `failed` · in-run: `TX[ S(failure_drain{provenance:structural taskId}) ]`                                                               |
+| generating effect_pending        | compaction succeeded             | standalone: `TX[ insert result entry, upsert lane.leaf, terminal writes (§3.13) ]`; in-run: result-publication writes plus `S(resumeAfter)`                                                       |
 
 Structural provider streams are internal: they emit **no** public assistant-message lifecycle. The existing summary generator is retained, but its one/two request callback uses the nested request intent/effect/usage boundaries from §3.2 and §4.2. Intermediate content is not persisted; a crash before the final transaction makes the whole attempt unknown, and a later numbered attempt starts only under the captured retry policy. Failed-attempt usage stays in the ledger regardless — terminal cleanup deletes registers, never ledger rows (§1.6).
 
@@ -1401,7 +1489,7 @@ The tail ends on `e_40`, a tool result, which is the correct shape for a request
    ✗ (error, out of context)
 ```
 
-`e_41` remains in the tree forever as durable history — a request was made and billed. If the retry overflows *again*, `overflowRecoveryUsed` is already `true` and the run goes to `failure_drain` rather than compacting in a loop. Consuming new user input appends to the tree and resets the flag to `false`.
+`e_41` remains in the tree forever as durable history — a request was made and billed. If the retry overflows _again_, `overflowRecoveryUsed` is already `true` and the run goes to `failure_drain` rather than compacting in a loop. Consuming new user input appends to the tree and resets the flag to `false`.
 
 ## 3.10 Navigation
 
@@ -1426,18 +1514,18 @@ Writes apply in order inside the transaction. Generated provider usage was alrea
 
 Every queued admission mints the item's entry id (§1.2) and writes its payload once into `pending.entry/{id}`; queue lists carry only the id.
 
-| Public input | Admitted when | Transaction |
-|---|---|---|
-| `nextRun(msg)` | any state, including idle | `TX[ upsert pending.entry/{id} = payload, L(pendingNextRun += id) ]` — never starts a run |
-| `steer(msg)` | open run with running control — including deferred suspension; under `cancel_requested` → `NoActiveRun` | `TX[ upsert pending.entry/{id} = payload, S(inbox.steer += id) ]` |
-| `followUp(msg)` | open run with running control — including deferred suspension; under `cancel_requested` → `NoActiveRun` | `TX[ upsert pending.entry/{id} = payload, S(inbox.followUp += id) ]` |
-| tree write, run active | including suspended and cancelling | `TX[ upsert pending.entry/{id} = payload, S(inbox.writes += id) ]` — survives abort |
-| tree write, lane idle | idle | `TX[ insert entry, upsert lane.leaf ]` |
-| tree write, structural op open | — | wait for the operation to end, then re-evaluate |
-| `cancelQueued(id)` | item still pending | `TX[ S or L with the id removed, delete pending.entry/{id} ]` |
-| checkpoint consumes input | eligible | `TX[ insert entries from the register payloads, delete their pending.entry registers, upsert lane.leaf, S(ids removed, continuation → need_assistant(false), triggerEntryId = newest entry, skipInboxOnce = true) ]` |
-| first `abort()` | run active | `TX[ S(control = cancel_requested, requestedAt, drainedSteer, drainedFollowUp, steer/followUp emptied) ]` — drained pending.entry registers are **not** deleted |
-| finish | inbox empty, no required continuation | the terminal transaction (§3.13) |
+| Public input                   | Admitted when                                                                                           | Transaction                                                                                                                                                                                                          |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nextRun(msg)`                 | any state, including idle                                                                               | `TX[ upsert pending.entry/{id} = payload, L(pendingNextRun += id) ]` — never starts a run                                                                                                                            |
+| `steer(msg)`                   | open run with running control — including deferred suspension; under `cancel_requested` → `NoActiveRun` | `TX[ upsert pending.entry/{id} = payload, S(inbox.steer += id) ]`                                                                                                                                                    |
+| `followUp(msg)`                | open run with running control — including deferred suspension; under `cancel_requested` → `NoActiveRun` | `TX[ upsert pending.entry/{id} = payload, S(inbox.followUp += id) ]`                                                                                                                                                 |
+| tree write, run active         | including suspended and cancelling                                                                      | `TX[ upsert pending.entry/{id} = payload, S(inbox.writes += id) ]` — survives abort                                                                                                                                  |
+| tree write, lane idle          | idle                                                                                                    | `TX[ insert entry, upsert lane.leaf ]`                                                                                                                                                                               |
+| tree write, structural op open | —                                                                                                       | wait for the operation to end, then re-evaluate                                                                                                                                                                      |
+| `cancelQueued(id)`             | item still pending                                                                                      | `TX[ S or L with the id removed, delete pending.entry/{id} ]`                                                                                                                                                        |
+| checkpoint consumes input      | eligible                                                                                                | `TX[ insert entries from the register payloads, delete their pending.entry registers, upsert lane.leaf, S(ids removed, continuation → need_assistant(false), triggerEntryId = newest entry, skipInboxOnce = true) ]` |
+| first `abort()`                | run active                                                                                              | `TX[ S(control = cancel_requested, requestedAt, drainedSteer, drainedFollowUp, steer/followUp emptied) ]` — drained pending.entry registers are **not** deleted                                                      |
+| finish                         | inbox empty, no required continuation                                                                   | the terminal transaction (§3.13)                                                                                                                                                                                     |
 
 `cancelQueued` triage, in order: the id is still pending in a queue list → remove it and delete its `pending.entry` register in one transaction; the content is gone, never having touched the tree, and the call returns `cancelled`. An entry under that id exists → `already_consumed`. Neither → `not_found` — previously cancelled, cleared by abort, or never existed. A client retrying a lost cancel treats `not_found` as success. There are no disposition registers, and nothing here is ever a recovery input.
 
@@ -1471,16 +1559,15 @@ The result is computed in memory, pre-commit, from the final operation state —
 
 ```ts
 type LaneLastResult = {
-  operationId: string;
-  kind: "run" | "compaction" | "navigation";
-  leafId: string | null;
-  /** Newest settled assistant, when the outcome includes one (runs only). */
-  finalAssistantEntryId?: string;
+	operationId: string;
+	kind: "run" | "compaction" | "navigation";
+	leafId: string | null;
+	/** Newest settled assistant, when the outcome includes one (runs only). */
+	finalAssistantEntryId?: string;
 } & (
-  | { outcome: "failed"; error: OperationError; runCompletion?: never }
-  | { outcome: "completed"; error?: never;
-      runCompletion?: "assistant" | "terminated_tools" }
-  | { outcome: "declined" | "aborted"; error?: never; runCompletion?: never }
+	| { outcome: "failed"; error: OperationError; runCompletion?: never }
+	| { outcome: "completed"; error?: never; runCompletion?: "assistant" | "terminated_tools" }
+	| { outcome: "declined" | "aborted"; error?: never; runCompletion?: never }
 );
 ```
 
@@ -1533,185 +1620,199 @@ The runtime plans from total durable state plus a small process-local scheduler.
 
 ```ts
 interface CurrentOperation {
-  operation: Operation;
-  state: OperationState;
-  /** Register seqs at load time; conditional commits compare these (§3.4). */
-  operationStateSeq: number;
-  laneState: LaneState;
-  laneStateSeq: number;
-  leafId: string | null;
-  configuration: LaneConfiguration;
-  configurationSeq: number;
+	operation: Operation;
+	state: OperationState;
+	/** Register seqs at load time; conditional commits compare these (§3.4). */
+	operationStateSeq: number;
+	laneState: LaneState;
+	laneStateSeq: number;
+	leafId: string | null;
+	configuration: LaneConfiguration;
+	configurationSeq: number;
 }
 
 type EffectKey = string; // deterministic from durable step/attempt or assistant/sourceIndex
 
-interface LiveEffect { plan: EffectPlan; promise: Promise<EffectOutput> }
+interface LiveEffect {
+	plan: EffectPlan;
+	promise: Promise<EffectOutput>;
+}
 
 interface DriveState {
-  deferredPollsRemaining: 0 | 1;
-  running: Map<EffectKey, LiveEffect>;
-  /** One context/tool-definition snapshot per live or restored batch. */
-  /** toolContext resolved once per batch; key: assistantEntryId. */
-  toolBatches: Map<string, unknown>;
-  /** Process-local best-effort attempts; reopen may attempt again. */
-  deferredCancellations: Set<string>;
+	deferredPollsRemaining: 0 | 1;
+	running: Map<EffectKey, LiveEffect>;
+	/** One context/tool-definition snapshot per live or restored batch. */
+	/** toolContext resolved once per batch; key: assistantEntryId. */
+	toolBatches: Map<string, unknown>;
+	/** Process-local best-effort attempts; reopen may attempt again. */
+	deferredCancellations: Set<string>;
 }
 
 type EffectPlan = { telemetryContext: TelemetryContext } & (
-  | { kind: "assistant"; key: EffectKey;
-      generation: Extract<Generation, { status: "effect_pending" }>;
-      streamOptions: AgentHarnessStreamOptions }
-  | { kind: "summary"; key: EffectKey;
-      generation: Extract<SummaryGeneration, { status: "effect_pending" }> }
-  | { kind: "tool"; key: EffectKey; assistantEntryId: string;
-      sourceIndex: number;
-      /** Full op.tool_args register key: {opId}:{stepId}:{sourceIndex} (§3.8). */
-      argsKey: string }
-  | { kind: "deferred"; key: EffectKey;
-      deferred: Extract<Deferred, { status: "effect_pending" }>;
-      streamOptions: AgentHarnessStreamOptions }
-  | { kind: "cancel_deferred"; key: EffectKey; sourceEntryId: string;
-      handle: DeferredHandle }
-  | { kind: "hook"; key: EffectKey; name: keyof HookMap; event: unknown }
+	| {
+			kind: "assistant";
+			key: EffectKey;
+			generation: Extract<Generation, { status: "effect_pending" }>;
+			streamOptions: AgentHarnessStreamOptions;
+	  }
+	| { kind: "summary"; key: EffectKey; generation: Extract<SummaryGeneration, { status: "effect_pending" }> }
+	| {
+			kind: "tool";
+			key: EffectKey;
+			assistantEntryId: string;
+			sourceIndex: number;
+			/** Full op.tool_args register key: {opId}:{stepId}:{sourceIndex} (§3.8). */
+			argsKey: string;
+	  }
+	| {
+			kind: "deferred";
+			key: EffectKey;
+			deferred: Extract<Deferred, { status: "effect_pending" }>;
+			streamOptions: AgentHarnessStreamOptions;
+	  }
+	| { kind: "cancel_deferred"; key: EffectKey; sourceEntryId: string; handle: DeferredHandle }
+	| { kind: "hook"; key: EffectKey; name: keyof HookMap; event: unknown }
 );
 
 type SummaryAttemptOutcome =
-  | { kind: "success"; result: CompactResult | BranchSummaryResult }
-  | { kind: "retry" | "failure"; error: OperationError };
+	| { kind: "success"; result: CompactResult | BranchSummaryResult }
+	| { kind: "retry" | "failure"; error: OperationError };
 
 type EffectOutput =
-  | { kind: "not_started"; key: EffectKey }
-  | { kind: "assistant" | "deferred"; key: EffectKey;
-      message: SettledAssistantMessage }
-  | { kind: "summary"; key: EffectKey; outcome: SummaryAttemptOutcome }
-  | { kind: "tool_raw"; key: EffectKey;
-      result: AgentToolResult<unknown>; isError: boolean }
-  | { kind: "hook"; key: EffectKey; result: unknown }
-  | { kind: "cancel_deferred"; key: EffectKey };
+	| { kind: "not_started"; key: EffectKey }
+	| { kind: "assistant" | "deferred"; key: EffectKey; message: SettledAssistantMessage }
+	| { kind: "summary"; key: EffectKey; outcome: SummaryAttemptOutcome }
+	| { kind: "tool_raw"; key: EffectKey; result: AgentToolResult<unknown>; isError: boolean }
+	| { kind: "hook"; key: EffectKey; result: unknown }
+	| { kind: "cancel_deferred"; key: EffectKey };
 
-type SettlementOutput = Exclude<EffectOutput, { kind: "tool_raw" }> |
-  { kind: "tool"; key: EffectKey; result: AgentToolResult<unknown>;
-    isError: boolean; terminate: boolean };
+type SettlementOutput =
+	| Exclude<EffectOutput, { kind: "tool_raw" }>
+	| { kind: "tool"; key: EffectKey; result: AgentToolResult<unknown>; isError: boolean; terminate: boolean };
 
 interface SettlementResult {
-  current: CurrentOperation;
-  /** Immediate live dispatch prepared by a successful pre-intent hook. */
-  dispatch?: EffectPlan;
-  /** Identity resolution failed while durable state was still safely dispatchable. */
-  suspend?: OperationResult;
-  /** Poll intent committed; consume this resume invocation's sole permit. */
-  consumeDeferredPoll?: true;
+	current: CurrentOperation;
+	/** Immediate live dispatch prepared by a successful pre-intent hook. */
+	dispatch?: EffectPlan;
+	/** Identity resolution failed while durable state was still safely dispatchable. */
+	suspend?: OperationResult;
+	/** Poll intent committed; consume this resume invocation's sole permit. */
+	consumeDeferredPoll?: true;
 }
 
 interface RuntimeSnapshot {
-  settingsRevision: number;
-  streamOptions: AgentHarnessStreamOptions;
-  retryPolicy: NormalizedRetryPolicy;
+	settingsRevision: number;
+	streamOptions: AgentHarnessStreamOptions;
+	retryPolicy: NormalizedRetryPolicy;
 }
 
 type PlannerInputs = {
-  /** Exact process-local plans; never reconstruct a live plan from durable ids. */
-  running: ReadonlyMap<EffectKey, EffectPlan>;
-  deferredPollsRemaining: 0 | 1;
-  deferredCancellations: ReadonlySet<string>;
-  /** Entries plus loaded op.tool_args/op.preparation/pending.entry register
+	/** Exact process-local plans; never reconstruct a live plan from durable ids. */
+	running: ReadonlyMap<EffectKey, EffectPlan>;
+	deferredPollsRemaining: 0 | 1;
+	deferredCancellations: ReadonlySet<string>;
+	/** Entries plus loaded op.tool_args/op.preparation/pending.entry register
       values — written once per key or stable until consumed, so safe as
       immutable planner inputs. Keyed by entry id or register key. */
-  loaded: ReadonlyMap<string, Entry | Register>;
-  runtime: RuntimeSnapshot;
-  context?: AgentMessage[];
-  now: number;
+	loaded: ReadonlyMap<string, Entry | Register>;
+	runtime: RuntimeSnapshot;
+	context?: AgentMessage[];
+	now: number;
 };
 
 type OperationResult = RunOutcome | CompactionOutcome | NavigationOutcome;
 
 type Action =
-  | { kind: "transition"; next: OperationState; telemetryContext: TelemetryContext;
-      /** Required when this transition snapshots current mutable request state. */
-      expectedConfigurationSeq?: number;
-      expectedSettingsRevision?: number }
-  | { kind: "dispatch"; intent?: OperationState; effect: EffectPlan;
-      consumeDeferredPoll?: true }
-  | { kind: "await_effect"; key: EffectKey }
-  | { kind: "wait"; until: number; telemetryContext: TelemetryContext }
-  | { kind: "suspend"; result: OperationResult }
-  | { kind: "finish"; result: OperationResult };
+	| {
+			kind: "transition";
+			next: OperationState;
+			telemetryContext: TelemetryContext;
+			/** Required when this transition snapshots current mutable request state. */
+			expectedConfigurationSeq?: number;
+			expectedSettingsRevision?: number;
+	  }
+	| { kind: "dispatch"; intent?: OperationState; effect: EffectPlan; consumeDeferredPoll?: true }
+	| { kind: "await_effect"; key: EffectKey }
+	| { kind: "wait"; until: number; telemetryContext: TelemetryContext }
+	| { kind: "suspend"; result: OperationResult }
+	| { kind: "finish"; result: OperationResult };
 
 async function drive(current: CurrentOperation, live: DriveState): Promise<OperationResult> {
-  while (true) {
-    const inputs = await loadPlannerInputs(current, live); // bounded entry/register reads
-    const action = nextAction(current.state, inputs);       // pure and exhaustive
+	while (true) {
+		const inputs = await loadPlannerInputs(current, live); // bounded entry/register reads
+		const action = nextAction(current.state, inputs); // pure and exhaustive
 
-    switch (action.kind) {
-      case "transition": {
-        const committed = await commitTransitionIfCurrent(
-          current, action.next, action.telemetryContext,
-          action.expectedConfigurationSeq, action.expectedSettingsRevision);
-        current = committed ?? await reloadCurrent(current.operation.operationId);
-        break;
-      }
+		switch (action.kind) {
+			case "transition": {
+				const committed = await commitTransitionIfCurrent(
+					current,
+					action.next,
+					action.telemetryContext,
+					action.expectedConfigurationSeq,
+					action.expectedSettingsRevision,
+				);
+				current = committed ?? (await reloadCurrent(current.operation.operationId));
+				break;
+			}
 
-      case "dispatch": {
-        if (action.intent) {
-          const committed = await commitTransitionIfCurrent(
-            current, action.intent, action.effect.telemetryContext);
-          if (!committed) {
-            current = await reloadCurrent(current.operation.operationId);
-            break;                         // a lane mutation won; do not dispatch
-          }
-          current = committed;
-        }
-        if (action.consumeDeferredPoll) live.deferredPollsRemaining = 0;
-        if (action.effect.kind === "cancel_deferred")
-          live.deferredCancellations.add(action.effect.sourceEntryId);
-        live.running.set(action.effect.key,
-          { plan: action.effect, promise: fx.run(action.effect) });
-        break;                             // permits source-ordered parallel dispatch
-      }
+			case "dispatch": {
+				if (action.intent) {
+					const committed = await commitTransitionIfCurrent(
+						current,
+						action.intent,
+						action.effect.telemetryContext,
+					);
+					if (!committed) {
+						current = await reloadCurrent(current.operation.operationId);
+						break; // a lane mutation won; do not dispatch
+					}
+					current = committed;
+				}
+				if (action.consumeDeferredPoll) live.deferredPollsRemaining = 0;
+				if (action.effect.kind === "cancel_deferred") live.deferredCancellations.add(action.effect.sourceEntryId);
+				live.running.set(action.effect.key, { plan: action.effect, promise: fx.run(action.effect) });
+				break; // permits source-ordered parallel dispatch
+			}
 
-      case "await_effect": {
-        const liveEffect = live.running.get(action.key);
-        if (!liveEffect) throw new Error("planned effect is not running");
-        const { plan } = liveEffect;
-        const output = await liveEffect.promise;
-        live.running.delete(action.key);
-        if (plan.kind === "cancel_deferred") {
-          current = await reloadCurrent(current.operation.operationId); // no durable write
-          break;
-        }
-        let settlement: SettlementOutput;
-        if (output.kind === "tool_raw") {
-          if (plan.kind !== "tool") throw new Error("tool output/plan mismatch");
-          settlement = await fx.finalizeTool(plan, output); // source-ordered after_tool
-        } else {
-          settlement = output; // not_started settles synthetically without hooks
-        }
-        const settled = await commitEffectSettlement(
-          current, plan, settlement, plan.telemetryContext);
-        current = settled.current;
-        if (settled.suspend) return settled.suspend;
-        if (settled.consumeDeferredPoll) live.deferredPollsRemaining = 0;
-        if (settled.dispatch)
-          live.running.set(settled.dispatch.key,
-            { plan: settled.dispatch, promise: fx.run(settled.dispatch) });
-        break;
-      }
+			case "await_effect": {
+				const liveEffect = live.running.get(action.key);
+				if (!liveEffect) throw new Error("planned effect is not running");
+				const { plan } = liveEffect;
+				const output = await liveEffect.promise;
+				live.running.delete(action.key);
+				if (plan.kind === "cancel_deferred") {
+					current = await reloadCurrent(current.operation.operationId); // no durable write
+					break;
+				}
+				let settlement: SettlementOutput;
+				if (output.kind === "tool_raw") {
+					if (plan.kind !== "tool") throw new Error("tool output/plan mismatch");
+					settlement = await fx.finalizeTool(plan, output); // source-ordered after_tool
+				} else {
+					settlement = output; // not_started settles synthetically without hooks
+				}
+				const settled = await commitEffectSettlement(current, plan, settlement, plan.telemetryContext);
+				current = settled.current;
+				if (settled.suspend) return settled.suspend;
+				if (settled.consumeDeferredPoll) live.deferredPollsRemaining = 0;
+				if (settled.dispatch)
+					live.running.set(settled.dispatch.key, { plan: settled.dispatch, promise: fx.run(settled.dispatch) });
+				break;
+			}
 
-      case "wait":
-        await fx.sleep(
-          Math.max(0, action.until - Date.now()), action.telemetryContext);
-        current = await reloadCurrent(current.operation.operationId);
-        break;
+			case "wait":
+				await fx.sleep(Math.max(0, action.until - Date.now()), action.telemetryContext);
+				current = await reloadCurrent(current.operation.operationId);
+				break;
 
-      case "finish":
-        current = await fx.commitTerminal(current, action.result) ?? current;
-        return action.result;
+			case "finish":
+				current = (await fx.commitTerminal(current, action.result)) ?? current;
+				return action.result;
 
-      case "suspend":
-        return action.result;
-    }
-  }
+			case "suspend":
+				return action.result;
+		}
+	}
 }
 ```
 
@@ -1737,44 +1838,52 @@ A fresh operation drive starts with zero deferred permits; `resume()` starts wit
 Every operation-procedure commit, provider request, tool invocation, hook call, and timer crosses exactly one injected `Effects` (`fx`) method. Procedures receive `fx`, their telemetry context, and a read-only runtime view — never `Session`, `Models`, the tool registry, or the hook runner directly. Ungated lane-surface commits—acceptance, queue/configuration calls, facts, lane creation, and idle writes—use the same lane mutation line and typed `Session` transaction API directly.
 
 ```ts
-type SummaryRequestOutput =
-  | { kind: "response"; message: SettledAssistantMessage }
-  | { kind: "not_started" };
+type SummaryRequestOutput = { kind: "response"; message: SettledAssistantMessage } | { kind: "not_started" };
 
 interface Effects {
-  commitTransition(current: CurrentOperation, next: OperationState,
-                   telemetry: TelemetryContext,
-                   expectedConfigurationSeq?: number,
-                   expectedSettingsRevision?: number):
-    Promise<CurrentOperation | undefined>;
-  commitEffectSettlement(current: CurrentOperation, plan: EffectPlan,
-                         output: SettlementOutput, telemetry: TelemetryContext):
-    Promise<SettlementResult>;
-  /** The terminal transaction (§3.13): register deletes, lane.lastResult,
+	commitTransition(
+		current: CurrentOperation,
+		next: OperationState,
+		telemetry: TelemetryContext,
+		expectedConfigurationSeq?: number,
+		expectedSettingsRevision?: number,
+	): Promise<CurrentOperation | undefined>;
+	commitEffectSettlement(
+		current: CurrentOperation,
+		plan: EffectPlan,
+		output: SettlementOutput,
+		telemetry: TelemetryContext,
+	): Promise<SettlementResult>;
+	/** The terminal transaction (§3.13): register deletes, lane.lastResult,
       lane.state clear — plus any final entry/label writes the outcome carries
       (§3.10). Conditional on op.state still being present at its expected seq;
       undefined = externally finalized first (§4.9). Transition commits derive
       their entry/usage writes from the state diff the same way. */
-  commitTerminal(current: CurrentOperation, result: OperationResult):
-    Promise<CurrentOperation | undefined>;
-  /** Runs after_tool for the raw phase-two result selected in source order. */
-  finalizeTool(plan: Extract<EffectPlan, { kind: "tool" }>,
-               output: Extract<EffectOutput, { kind: "tool_raw" }>):
-    Promise<Extract<SettlementOutput, { kind: "tool" }>>;
-  /** Composite summary plans use this reentrantly for each provider request. */
-  runSummaryRequest(plan: { taskId: string; attempt: number; requestIndex: number;
-                            usageId: string; configuration: LaneConfiguration;
-                            messages: AgentMessage[];
-                            telemetryContext: TelemetryContext }):
-    Promise<SummaryRequestOutput>;
-  settleSummaryRequest(current: CurrentOperation,
-                       plan: { taskId: string; attempt: number; requestIndex: number;
-                               usageId: string },
-                       response: SettledAssistantMessage,
-                       telemetry: TelemetryContext): Promise<CurrentOperation>;
-  /** Revalidates/registers effect start on the lane mutation line before execution. */
-  run(plan: EffectPlan): Promise<EffectOutput>;
-  sleep(delayMs: number, telemetry: TelemetryContext): Promise<void>;
+	commitTerminal(current: CurrentOperation, result: OperationResult): Promise<CurrentOperation | undefined>;
+	/** Runs after_tool for the raw phase-two result selected in source order. */
+	finalizeTool(
+		plan: Extract<EffectPlan, { kind: "tool" }>,
+		output: Extract<EffectOutput, { kind: "tool_raw" }>,
+	): Promise<Extract<SettlementOutput, { kind: "tool" }>>;
+	/** Composite summary plans use this reentrantly for each provider request. */
+	runSummaryRequest(plan: {
+		taskId: string;
+		attempt: number;
+		requestIndex: number;
+		usageId: string;
+		configuration: LaneConfiguration;
+		messages: AgentMessage[];
+		telemetryContext: TelemetryContext;
+	}): Promise<SummaryRequestOutput>;
+	settleSummaryRequest(
+		current: CurrentOperation,
+		plan: { taskId: string; attempt: number; requestIndex: number; usageId: string },
+		response: SettledAssistantMessage,
+		telemetry: TelemetryContext,
+	): Promise<CurrentOperation>;
+	/** Revalidates/registers effect start on the lane mutation line before execution. */
+	run(plan: EffectPlan): Promise<EffectOutput>;
+	sleep(delayMs: number, telemetry: TelemetryContext): Promise<void>;
 }
 ```
 
@@ -1807,40 +1916,44 @@ Consequence: every race between two public calls has exactly **two** possible du
 Recovery is point lookups against registers. No history, no folding, no journal replay, no tree walk. Per lane:
 
 ```ts
-async function restore(lane: string): Promise<
-  { kind: "idle"; lane: string } | { kind: "suspended"; current: CurrentOperation }
-> {
-  const config = await storage.getRegister("lane.config", lane);
-  const state  = await storage.getRegister("lane.state", lane);
-  const leaf   = await storage.getRegister("lane.leaf", lane);
+async function restore(
+	lane: string,
+): Promise<{ kind: "idle"; lane: string } | { kind: "suspended"; current: CurrentOperation }> {
+	const config = await storage.getRegister("lane.config", lane);
+	const state = await storage.getRegister("lane.state", lane);
+	const leaf = await storage.getRegister("lane.leaf", lane);
 
-  const opId = state.value.currentOperationId;
-  const meta    = opId ? await storage.getRegister("op.meta", opId) : undefined;
-  const opState = opId ? await storage.getRegister("op.state", opId) : undefined;
+	const opId = state.value.currentOperationId;
+	const meta = opId ? await storage.getRegister("op.meta", opId) : undefined;
+	const opState = opId ? await storage.getRegister("op.state", opId) : undefined;
 
-  // Idle lanes are validated too: leaf existence and every pendingNextRun
-  // id's pending.entry register (§3.3). Only the operation checks are
-  // conditional on an open operation.
-  const entryIds     = directEntryIds(opState?.value, meta?.value, state.value, leaf.value);
-  const registerKeys = directRegisterKeys(opState?.value, state.value);
-  const [entries, registers] = await Promise.all([
-    storage.getEntries(entryIds), getRegisters(registerKeys),
-  ]);
-  validateCurrent({ config, state, leaf, meta, opState }, entries, registers); // §3.3
+	// Idle lanes are validated too: leaf existence and every pendingNextRun
+	// id's pending.entry register (§3.3). Only the operation checks are
+	// conditional on an open operation.
+	const entryIds = directEntryIds(opState?.value, meta?.value, state.value, leaf.value);
+	const registerKeys = directRegisterKeys(opState?.value, state.value);
+	const [entries, registers] = await Promise.all([storage.getEntries(entryIds), getRegisters(registerKeys)]);
+	validateCurrent({ config, state, leaf, meta, opState }, entries, registers); // §3.3
 
-  if (!opId) {
-    // lane.lastResult is there if the application wants to reconcile a
-    // pre-crash outcome; restore itself never reads it.
-    return { kind: "idle", lane };
-  }
+	if (!opId) {
+		// lane.lastResult is there if the application wants to reconcile a
+		// pre-crash outcome; restore itself never reads it.
+		return { kind: "idle", lane };
+	}
 
-  return { kind: "suspended", current: {
-    operation: meta.value, state: opState.value,
-    operationStateSeq: opState.seq,
-    laneState: state.value, laneStateSeq: state.seq,
-    leafId: leaf.value,
-    configuration: config.value, configurationSeq: config.seq,
-  } };
+	return {
+		kind: "suspended",
+		current: {
+			operation: meta.value,
+			state: opState.value,
+			operationStateSeq: opState.seq,
+			laneState: state.value,
+			laneStateSeq: state.seq,
+			leafId: leaf.value,
+			configuration: config.value,
+			configurationSeq: config.seq,
+		},
+	};
 }
 ```
 
@@ -1851,7 +1964,7 @@ Five register point-lookups: three lane registers, then — only when an operati
 - **entries:** `triggerEntryId`, `latestAssistantEntryId`, `batch.assistantEntryId`, deferred `sourceEntryId`, completed `resultEntryId`s, the lane leaf, and from `op.meta` — `meta.value` is a hydration input, not merely presence-checked — `promptEntryIds`, a non-null `sourceLeafId`, and a navigation intent's non-null `targetId`;
 - **registers:** `op.tool_args/…` for effect-pending calls, `op.preparation/…` for structural work, `pending.entry/…` for every `inbox.*`, `control.drained*`, and `pendingNextRun` id.
 
-Then §3.3's bounded validation over exactly that set: every named thing exists and has the right shape; reserved ids that *are* materialized contain what the intent promised; tool call indices are complete and unique. Configuration, stream options, and retry policy need no lookups at all — they are inline in the state itself.
+Then §3.3's bounded validation over exactly that set: every named thing exists and has the right shape; reserved ids that _are_ materialized contain what the intent promised; tool call indices are complete and unique. Configuration, stream options, and retry policy need no lookups at all — they are inline in the state itself.
 
 What restore never does: read register history (none exists), fold anything, scan tables, build provider context, probe for missing planned entries, audit completed operations, or infer state from what is absent.
 
@@ -1884,7 +1997,7 @@ Same shape for tools (replay only if the captured **and** current declarations s
 ### Per backend
 
 - **Memory:** the maps are the state; nothing to do.
-- **JSONL:** replay the file into the entry/register/usage maps — that is *decoding*, not recovery logic (§1.7); a torn final line is discarded whole. After decoding, restore is the same register reads.
+- **JSONL:** replay the file into the entry/register/usage maps — that is _decoding_, not recovery logic (§1.7); a torn final line is discarded whole. After decoding, restore is the same register reads.
 - **SQLite** (and future Postgres): literally the point lookups above.
 
 ### Missing identities
@@ -1895,25 +2008,25 @@ Admission resolves configured identities and returns `Err(MissingIdentities)` be
 
 Atomic transactions have no internal prefix, so for any repeat-sensitive effect there are exactly these durable positions:
 
-| Crash point | What is durable | Recovery |
-|---|---|---|
-| before the intent commit | the previous state | plan the effect normally, as if nothing happened |
-| after intent, before dispatch | `effect_pending`; the effect did not run, or you cannot tell | apply the policy below |
-| during or after the effect, before settlement | `effect_pending`; the outcome is unknown | same |
-| after the settlement commit | output + usage + next state | continue; never re-settle |
-| before / after a queue-application commit | the item is fully pending / the entry exists and its register is gone | apply later / never apply twice |
-| before the final structural commit | source leaf intact, generated work uncommitted | recompute per the current state and policy |
-| after the final structural commit | move + summary entry + label + usage + terminal cleanup | done |
-| after the first abort commit | cancellation and drained ids durable; drained payloads still in their pending registers | start no new ordinary effects; reconcile |
-| after the terminal commit | op registers deleted, `lane.lastResult` written, `currentOperationId` null | the lane is idle |
+| Crash point                                   | What is durable                                                                         | Recovery                                         |
+| --------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| before the intent commit                      | the previous state                                                                      | plan the effect normally, as if nothing happened |
+| after intent, before dispatch                 | `effect_pending`; the effect did not run, or you cannot tell                            | apply the policy below                           |
+| during or after the effect, before settlement | `effect_pending`; the outcome is unknown                                                | same                                             |
+| after the settlement commit                   | output + usage + next state                                                             | continue; never re-settle                        |
+| before / after a queue-application commit     | the item is fully pending / the entry exists and its register is gone                   | apply later / never apply twice                  |
+| before the final structural commit            | source leaf intact, generated work uncommitted                                          | recompute per the current state and policy       |
+| after the final structural commit             | move + summary entry + label + usage + terminal cleanup                                 | done                                             |
+| after the first abort commit                  | cancellation and drained ids durable; drained payloads still in their pending registers | start no new ordinary effects; reconcile         |
+| after the terminal commit                     | op registers deleted, `lane.lastResult` written, `currentOperationId` null              | the lane is idle                                 |
 
 **The one uncertain interval in the entire system is: intent durable, settlement absent.** Three policies cover it:
 
-| Restored state | Policy |
-|---|---|
+| Restored state              | Policy                                                                                                                                                                                                                                                   |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | generation `effect_pending` | start a later numbered attempt only if the **captured** retry policy allows. Otherwise persist a synthetic error under the already-reserved response id. If cancellation is durable, persist synthetic `aborted` under that id instead, and never retry. |
-| tool `effect_pending` | re-execute the persisted `op.tool_args` arguments only if the stored declaration **and** the current tool declaration both say `safe`. Otherwise append a synthetic `interrupted` error under the reserved result id. |
-| deferred `effect_pending` | with running control, wait for the application's next `resume()`, which reserves fresh poll/response/usage ids; with cancelled control, synthetically settle the existing reserved response/usage ids as `aborted`. No cap. |
+| tool `effect_pending`       | re-execute the persisted `op.tool_args` arguments only if the stored declaration **and** the current tool declaration both say `safe`. Otherwise append a synthetic `interrupted` error under the reserved result id.                                    |
+| deferred `effect_pending`   | with running control, wait for the application's next `resume()`, which reserves fresh poll/response/usage ids; with cancelled control, synthetically settle the existing reserved response/usage ids as `aborted`. No cap.                              |
 
 ## 4.6 Abort
 
@@ -1977,48 +2090,61 @@ Expected rejection returns `Result.err`. Accepted operations return `Result.ok`,
 
 ```ts
 interface AgentLane {
-  readonly name: string;
-  getLeafId(): Promise<string | null>;
-  /** The lane's most recent terminal outcome (§3.13); undefined before the
+	readonly name: string;
+	getLeafId(): Promise<string | null>;
+	/** The lane's most recent terminal outcome (§3.13); undefined before the
       first terminal transaction. Never consulted by recovery. */
-  getLastResult(): Promise<LaneLastResult | undefined>;
+	getLastResult(): Promise<LaneLastResult | undefined>;
 
-  prompt(text: string, images?: ImageContent[]): Promise<RunResult>;
-  prompt(message: AgentMessage | AgentMessage[]): Promise<RunResult>;
-  skill(name: string, additionalInstructions?: string): Promise<RunResult>;
-  promptFromTemplate(name: string, args?: string[]): Promise<RunResult>;
-  compact(options?: { customInstructions?: string }): Promise<CompactionResult>;
-  navigateTree(targetId: string | null, options?: NavigateOptions): Promise<NavigationResult>;
-  resume(): Promise<ResumeResult>;
-  abort(): Promise<AbortResult>;
+	prompt(text: string, images?: ImageContent[]): Promise<RunResult>;
+	prompt(message: AgentMessage | AgentMessage[]): Promise<RunResult>;
+	skill(name: string, additionalInstructions?: string): Promise<RunResult>;
+	promptFromTemplate(name: string, args?: string[]): Promise<RunResult>;
+	compact(options?: { customInstructions?: string }): Promise<CompactionResult>;
+	navigateTree(targetId: string | null, options?: NavigateOptions): Promise<NavigationResult>;
+	resume(): Promise<ResumeResult>;
+	abort(): Promise<AbortResult>;
 
-  steer(message: string | AgentMessage, images?: ImageContent[]): Promise<QueueResult>;
-  followUp(message: string | AgentMessage, images?: ImageContent[]): Promise<QueueResult>;
-  nextRun(message: string | AgentMessage, images?: ImageContent[]): Promise<NextRunResult>;
-  cancelQueued(entryId: string): Promise<CancelQueuedResult>;
+	steer(message: string | AgentMessage, images?: ImageContent[]): Promise<QueueResult>;
+	followUp(message: string | AgentMessage, images?: ImageContent[]): Promise<QueueResult>;
+	nextRun(message: string | AgentMessage, images?: ImageContent[]): Promise<NextRunResult>;
+	cancelQueued(entryId: string): Promise<CancelQueuedResult>;
 
-  recordUsage(usage: Usage, options?: { entryId?: string; details?: JsonValue }):
-    Promise<RecordUsageResult>;
-  waitForIdle(): Promise<void>;
-  runWhenIdle(callback: () => void | Promise<void>): Promise<void>;
+	recordUsage(usage: Usage, options?: { entryId?: string; details?: JsonValue }): Promise<RecordUsageResult>;
+	waitForIdle(): Promise<void>;
+	runWhenIdle(callback: () => void | Promise<void>): Promise<void>;
 
-  peekAction(): Promise<ActionInfo | undefined>;
-  executeAction(): Promise<ActionInfo | undefined>;
-  runToCompletion(): Promise<void>;
+	peekAction(): Promise<ActionInfo | undefined>;
+	executeAction(): Promise<ActionInfo | undefined>;
+	runToCompletion(): Promise<void>;
 
-  /** Undefined when the durable provider/model identity is not registered. */
-  getModel(): Promise<Model | undefined>;
-  setModel(model: Model): Promise<void>;
-  getThinkingLevel(): Promise<ThinkingLevel>; setThinkingLevel(l: ThinkingLevel): Promise<void>;
-  getActiveTools(): Promise<string[]>;        setActiveTools(names: string[]): Promise<void>;
+	/** Undefined when the durable provider/model identity is not registered. */
+	getModel(): Promise<Model | undefined>;
+	setModel(model: Model): Promise<void>;
+	getThinkingLevel(): Promise<ThinkingLevel>;
+	setThinkingLevel(l: ThinkingLevel): Promise<void>;
+	getActiveTools(): Promise<string[]>;
+	setActiveTools(names: string[]): Promise<void>;
 
-  session: SessionTree;
-  watch(): Promise<WatchHandle<LaneSnapshot>>;
+	session: SessionTree;
+	watch(): Promise<WatchHandle<LaneSnapshot>>;
 }
 
-interface NavigateOptions { summarize?: boolean; label?: string; customInstructions?: string }
-interface ActionInfo { kind: string; description: string; details?: JsonValue }
-interface WatchHandle<T> { snapshot: T; start(listener: EventListener): void; unsubscribe(): void }
+interface NavigateOptions {
+	summarize?: boolean;
+	label?: string;
+	customInstructions?: string;
+}
+interface ActionInfo {
+	kind: string;
+	description: string;
+	details?: JsonValue;
+}
+interface WatchHandle<T> {
+	snapshot: T;
+	start(listener: EventListener): void;
+	unsubscribe(): void;
+}
 ```
 
 Skill/template expansion precedes storage. Prompt intent names only normalized caller messages, excluding captured `nextRun` and hook injections.
@@ -2033,80 +2159,86 @@ Skill/template expansion precedes storage. Prompt intent names only normalized c
 
 ```ts
 type Result<T, E> = { ok: true; value: T } | { ok: false; error: E };
-type Tagged<Tag extends string, P extends object = Record<never, never>> =
-  Error & { readonly _tag: Tag } & Readonly<P>;
+type Tagged<Tag extends string, P extends object = Record<never, never>> = Error & { readonly _tag: Tag } & Readonly<P>;
 
 type OptionalFinalAssistant =
-  | { finalEntryId: string; finalMessage: AssistantMessage }
-  | { finalEntryId?: never; finalMessage?: never };
+	{ finalEntryId: string; finalMessage: AssistantMessage } | { finalEntryId?: never; finalMessage?: never };
 
 type MissingIdentitySuspension = {
-  kind: "suspended"; reason: "missing_identities";
-  missing: { tools: string[]; models: string[] };
+	kind: "suspended";
+	reason: "missing_identities";
+	missing: { tools: string[]; models: string[] };
 };
 
 type RunOutcome =
-  | ({ kind: "completed"; leafId: string } & OptionalFinalAssistant)
-  | ({ kind: "aborted"; leafId: string } & OptionalFinalAssistant)
-  | ({ kind: "failed"; leafId: string; error: OperationError } & OptionalFinalAssistant)
-  | { kind: "suspended"; reason: "deferred"; leafId: string;
-      finalEntryId: string; deferred: DeferredHandle }
-  | (MissingIdentitySuspension & { leafId: string });
+	| ({ kind: "completed"; leafId: string } & OptionalFinalAssistant)
+	| ({ kind: "aborted"; leafId: string } & OptionalFinalAssistant)
+	| ({ kind: "failed"; leafId: string; error: OperationError } & OptionalFinalAssistant)
+	| { kind: "suspended"; reason: "deferred"; leafId: string; finalEntryId: string; deferred: DeferredHandle }
+	| (MissingIdentitySuspension & { leafId: string });
 
 type CompactionOutcome =
-  | { kind: "completed"; leafId: string; entry: CompactionEntry }
-  | { kind: "declined" | "aborted"; leafId: string }
-  | { kind: "failed"; leafId: string; error: OperationError }
-  | (MissingIdentitySuspension & { leafId: string });
+	| { kind: "completed"; leafId: string; entry: CompactionEntry }
+	| { kind: "declined" | "aborted"; leafId: string }
+	| { kind: "failed"; leafId: string; error: OperationError }
+	| (MissingIdentitySuspension & { leafId: string });
 
 type NavigationOutcome =
-  | { kind: "completed"; oldLeafId: string | null; newLeafId: string | null;
-      summaryEntry?: BranchSummaryEntry }
-  | { kind: "declined" | "aborted"; leafId: string | null }
-  | { kind: "failed"; leafId: string | null; error: OperationError }
-  | (MissingIdentitySuspension & { leafId: string | null });
+	| { kind: "completed"; oldLeafId: string | null; newLeafId: string | null; summaryEntry?: BranchSummaryEntry }
+	| { kind: "declined" | "aborted"; leafId: string | null }
+	| { kind: "failed"; leafId: string | null; error: OperationError }
+	| (MissingIdentitySuspension & { leafId: string | null });
 
 type ResumeOutcome =
-  | ({ operation: "run"; runId: string } & RunOutcome)
-  | ({ operation: "compaction"; runId: string } & CompactionOutcome)
-  | ({ operation: "navigation"; runId: string } & NavigationOutcome);
+	| ({ operation: "run"; runId: string } & RunOutcome)
+	| ({ operation: "compaction"; runId: string } & CompactionOutcome)
+	| ({ operation: "navigation"; runId: string } & NavigationOutcome);
 ```
 
 A completed run may omit final assistant fields when every finalized tool result terminates. The two fields are always both present or both absent.
 
 Expected errors use the existing `TaggedError` implementation in `harness/result.ts`:
 
-| tag | fields beyond `message` |
-|---|---|
-| `LaneBusy` | `lane`, `operationId`, `operationKind` |
-| `MissingIdentities` | `lane`, `tools`, `models` |
-| `NoActiveRun`, `NoActiveOperation`, `NothingToResume`, `NothingToCompact` | `lane` |
-| `InvalidMessage`, `InvalidNavigation` | `lane`, `reason` |
-| `UnknownSkill`, `UnknownTemplate` | `name` |
-| `UnknownTarget` | `targetId` |
-| `LaneExists`, `InvalidLane` | `lane` (`InvalidLane` also has `reason`) |
-| `Closed` | none |
+| tag                                                                       | fields beyond `message`                  |
+| ------------------------------------------------------------------------- | ---------------------------------------- |
+| `LaneBusy`                                                                | `lane`, `operationId`, `operationKind`   |
+| `MissingIdentities`                                                       | `lane`, `tools`, `models`                |
+| `NoActiveRun`, `NoActiveOperation`, `NothingToResume`, `NothingToCompact` | `lane`                                   |
+| `InvalidMessage`, `InvalidNavigation`                                     | `lane`, `reason`                         |
+| `UnknownSkill`, `UnknownTemplate`                                         | `name`                                   |
+| `UnknownTarget`                                                           | `targetId`                               |
+| `LaneExists`, `InvalidLane`                                               | `lane` (`InvalidLane` also has `reason`) |
+| `Closed`                                                                  | none                                     |
 
 ```ts
-type RunResult = Result<{ runId: string } & RunOutcome,
-  LaneBusy | MissingIdentities | InvalidMessage | UnknownSkill | UnknownTemplate | Closed>;
-type CompactionResult = Result<{ runId: string } & CompactionOutcome,
-  LaneBusy | MissingIdentities | NothingToCompact | Closed>;
-type NavigationResult = Result<{ runId: string } & NavigationOutcome,
-  LaneBusy | MissingIdentities | InvalidNavigation | UnknownTarget | Closed>;
-type ResumeResult = Result<ResumeOutcome,
-  LaneBusy | NothingToResume | MissingIdentities | Closed>;
+type RunResult = Result<
+	{ runId: string } & RunOutcome,
+	LaneBusy | MissingIdentities | InvalidMessage | UnknownSkill | UnknownTemplate | Closed
+>;
+type CompactionResult = Result<
+	{ runId: string } & CompactionOutcome,
+	LaneBusy | MissingIdentities | NothingToCompact | Closed
+>;
+type NavigationResult = Result<
+	{ runId: string } & NavigationOutcome,
+	LaneBusy | MissingIdentities | InvalidNavigation | UnknownTarget | Closed
+>;
+type ResumeResult = Result<ResumeOutcome, LaneBusy | NothingToResume | MissingIdentities | Closed>;
 type QueueResult = Result<{ entryId: string }, NoActiveRun | InvalidMessage | Closed>;
 type NextRunResult = Result<{ entryId: string }, InvalidMessage | Closed>;
-type CancelQueuedResult = Result<
-  { kind: "cancelled" | "already_consumed" | "not_found" }, Closed>;
-type AbortResult = Result<{ runId: string; steer: AgentMessage[]; followUp: AgentMessage[] },
-  NoActiveOperation | Closed>;
+type CancelQueuedResult = Result<{ kind: "cancelled" | "already_consumed" | "not_found" }, Closed>;
+type AbortResult = Result<
+	{ runId: string; steer: AgentMessage[]; followUp: AgentMessage[] },
+	NoActiveOperation | Closed
+>;
 type RecordUsageResult = Result<{ usageId: string }, Closed>;
 
 class HarnessFault extends Error {
-  readonly cause: unknown;
-  constructor(message: string, cause: unknown) { super(message); this.cause = cause; }
+	readonly cause: unknown;
+	constructor(message: string, cause: unknown) {
+		super(message);
+		this.cause = cause;
+	}
 }
 class HarnessClosed extends Error {}
 ```
@@ -2118,61 +2250,72 @@ class HarnessClosed extends Error {}
 ## 5.2 The harness
 
 ```ts
-class AgentHarness<TContext extends object | undefined = object | undefined>
-  implements AgentLane {
-  /** Initializes an unconfigured main when needed, then restores every lane
+class AgentHarness<TContext extends object | undefined = object | undefined> implements AgentLane {
+	/** Initializes an unconfigured main when needed, then restores every lane
       without starting provider, tool, hook, or timer effects. One suspension
       descriptor per lane with an open operation. */
-  static create<TContext extends object | undefined>(options: AgentHarnessOptions<TContext>): Promise<{
-    harness: AgentHarness<TContext>;
-    suspended: SuspendedOperation[];
-  }>;
+	static create<TContext extends object | undefined>(
+		options: AgentHarnessOptions<TContext>,
+	): Promise<{
+		harness: AgentHarness<TContext>;
+		suspended: SuspendedOperation[];
+	}>;
 
-  lane(name: string): Promise<AgentLane | undefined>;      // lookup, never creates
-  createLane(name: string, at: string | null): Promise<Result<AgentLane, LaneExists | InvalidLane | UnknownTarget | Closed>>;
-  lanes(): Promise<LaneInfo[]>;                            // always includes "main"
+	lane(name: string): Promise<AgentLane | undefined>; // lookup, never creates
+	createLane(
+		name: string,
+		at: string | null,
+	): Promise<Result<AgentLane, LaneExists | InvalidLane | UnknownTarget | Closed>>;
+	lanes(): Promise<LaneInfo[]>; // always includes "main"
 
-  // Harness-global. Tool implementations are code and cannot persist; active
-  // names live in each lane's configuration. setTools replaces only the registry.
-  getTools(): Promise<AgentHarnessTool<TContext>[]>;
-  setTools(t: AgentHarnessTool<TContext>[]): Promise<void>;
-  getResources(): Promise<Resources>;            setResources(r: Resources): Promise<void>;
-  getStreamOptions(): Promise<AgentHarnessStreamOptions>;
-  setStreamOptions(o: AgentHarnessStreamOptions): Promise<void>;
-  getRetryPolicy(): Promise<RetryPolicy>;        setRetryPolicy(p: RetryPolicy): Promise<void>;
-  getCompactionSettings(): Promise<CompactionSettings>;
-                                                 setCompactionSettings(s: CompactionSettings): Promise<void>;
-  getSteeringMode(): Promise<QueueMode>;         setSteeringMode(m: QueueMode): Promise<void>;
-  getFollowUpMode(): Promise<QueueMode>;         setFollowUpMode(m: QueueMode): Promise<void>;
+	// Harness-global. Tool implementations are code and cannot persist; active
+	// names live in each lane's configuration. setTools replaces only the registry.
+	getTools(): Promise<AgentHarnessTool<TContext>[]>;
+	setTools(t: AgentHarnessTool<TContext>[]): Promise<void>;
+	getResources(): Promise<Resources>;
+	setResources(r: Resources): Promise<void>;
+	getStreamOptions(): Promise<AgentHarnessStreamOptions>;
+	setStreamOptions(o: AgentHarnessStreamOptions): Promise<void>;
+	getRetryPolicy(): Promise<RetryPolicy>;
+	setRetryPolicy(p: RetryPolicy): Promise<void>;
+	getCompactionSettings(): Promise<CompactionSettings>;
+	setCompactionSettings(s: CompactionSettings): Promise<void>;
+	getSteeringMode(): Promise<QueueMode>;
+	setSteeringMode(m: QueueMode): Promise<void>;
+	getFollowUpMode(): Promise<QueueMode>;
+	setFollowUpMode(m: QueueMode): Promise<void>;
 
-  watchSession(): Promise<{ snapshot: SessionSnapshot;
-                            start: (l: EventListener) => void; unsubscribe: () => void }>;
+	watchSession(): Promise<{ snapshot: SessionSnapshot; start: (l: EventListener) => void; unsubscribe: () => void }>;
 
-  hooks: Hooks;
-  events: Events;
+	hooks: Hooks;
+	events: Events;
 
-  /** Detach cleanly (§4.7). Open operations stay resumable. */
-  close(): Promise<void>;
+	/** Detach cleanly (§4.7). Open operations stay resumable. */
+	close(): Promise<void>;
 }
 
 interface LaneInfo {
-  name: string;
-  leafId: string | null;
-  operation: null | { id: string; kind: "run" | "compaction" | "navigation";
-                      status: "running" | "suspended" | "aborting" };
+	name: string;
+	leafId: string | null;
+	operation: null | {
+		id: string;
+		kind: "run" | "compaction" | "navigation";
+		status: "running" | "suspended" | "aborting";
+	};
 }
 
 interface SuspendedOperation {
-  lane: string; operationId: string;
-  kind: "run" | "compaction" | "navigation";
-  reason: "crash" | "deferred" | "missing_identities";
-  startedAt: number;
-  prompt?: AgentMessage[];
-  deferred?: DeferredHandle;
-  /** Payloads dereferenced from the drained items' surviving pending.entry
+	lane: string;
+	operationId: string;
+	kind: "run" | "compaction" | "navigation";
+	reason: "crash" | "deferred" | "missing_identities";
+	startedAt: number;
+	prompt?: AgentMessage[];
+	deferred?: DeferredHandle;
+	/** Payloads dereferenced from the drained items' surviving pending.entry
       registers (§4.6). */
-  aborting?: { steer: AgentMessage[]; followUp: AgentMessage[] };
-  missing: { tools: string[]; models: string[] };
+	aborting?: { steer: AgentMessage[]; followUp: AgentMessage[] };
+	missing: { tools: string[]; models: string[] };
 }
 
 // QueueMode, RetryPolicy, and CompactionSettings use the source types named in §0.7.
@@ -2184,38 +2327,37 @@ interface SuspendedOperation {
 /** AgentHarnessStreamOptions is the curated source type from §0.7. It excludes
     signal and provider lifecycle callbacks, which the harness owns. */
 interface AgentHarnessOptions<TContext extends object | undefined = object | undefined> {
-  session: Session;
-  models: Models;
+	session: Session;
+	models: Models;
 
-  // Immutable lane seed captured at create(). Initializes main when the session
-  // is first attached, and every lane later created by this harness. Never a
-  // fallback for a lane that already has a configuration.
-  model: Model;
-  thinkingLevel?: ThinkingLevel;          // default "off"
-  activeToolNames?: string[];             // default: initial tool names
+	// Immutable lane seed captured at create(). Initializes main when the session
+	// is first attached, and every lane later created by this harness. Never a
+	// fallback for a lane that already has a configuration.
+	model: Model;
+	thinkingLevel?: ThinkingLevel; // default "off"
+	activeToolNames?: string[]; // default: initial tool names
 
-  tools?: AgentHarnessTool<TContext>[];
-  toolContext?: TContext | (() => TContext | Promise<TContext>);
-  systemPrompt?: string | ((ctx: TContext) => string | Promise<string>);  // per request
-  resources?: Resources;                  // skills, prompt templates
+	tools?: AgentHarnessTool<TContext>[];
+	toolContext?: TContext | (() => TContext | Promise<TContext>);
+	systemPrompt?: string | ((ctx: TContext) => string | Promise<string>); // per request
+	resources?: Resources; // skills, prompt templates
 
-  streamOptions?: AgentHarnessStreamOptions;
-  retry?: RetryPolicy;
-  compaction?: CompactionSettings;
-  steeringMode?: QueueMode;
-  followUpMode?: QueueMode;
-  toolExecution?: "sequential" | "parallel";   // default parallel
-  drive?: "automatic" | "manual";              // default automatic
+	streamOptions?: AgentHarnessStreamOptions;
+	retry?: RetryPolicy;
+	compaction?: CompactionSettings;
+	steeringMode?: QueueMode;
+	followUpMode?: QueueMode;
+	toolExecution?: "sequential" | "parallel"; // default parallel
+	drive?: "automatic" | "manual"; // default automatic
 
-  toProviderMessages?: (m: AgentMessage[]) => Message[] | Promise<Message[]>;
-  entryProjectors?: Record<string, EntryProjector>;
-  /** Existing typed telemetry contract; defaults to no-op. */
-  telemetryContext?: TelemetryContext;
+	toProviderMessages?: (m: AgentMessage[]) => Message[] | Promise<Message[]>;
+	entryProjectors?: Record<string, EntryProjector>;
+	/** Existing typed telemetry contract; defaults to no-op. */
+	telemetryContext?: TelemetryContext;
 }
 
 type Resources = AgentHarnessResources<Skill, PromptTemplate>;
-type EntryProjector = (entry: CustomEntry) =>
-  AgentMessage[] | undefined | Promise<AgentMessage[] | undefined>;
+type EntryProjector = (entry: CustomEntry) => AgentMessage[] | undefined | Promise<AgentMessage[] | undefined>;
 ```
 
 `create()` copies the three seed fields into one immutable `LaneConfiguration`, storing the model as `{ provider, modelId }`. Before restore, it commits that seed as the first `lane.config` for a fresh or normalized-v3 `main`. Existing lanes use only their current config; the seed never overrides them. A configuration-less lane in a format-4 session is corrupt.
@@ -2230,37 +2372,45 @@ Initial, replacement, and hook-patched stream options are normalized to detached
 
 ```ts
 interface SessionTree {
-  getLeafId(): Promise<string | null>;
-  getEntry(id: string): Promise<Entry | undefined>;
-  getStats(): Promise<SessionStats>;
+	getLeafId(): Promise<string | null>;
+	getEntry(id: string): Promise<Entry | undefined>;
+	getStats(): Promise<SessionStats>;
 
-  // Global facts. Latest wins; not branch-scoped. undefined deletes the
-  // register; JSON null is a legitimate custom value. Custom keys cannot
-  // collide with name or labels.
-  getName(): Promise<string | undefined>;
-  setName(name: string | undefined): Promise<void>;
-  getLabel(targetId: string): Promise<string | undefined>;
-  setLabel(targetId: string, label: string | undefined): Promise<void>;
-  getCustomFact(key: string): Promise<JsonValue | undefined>;
-  setCustomFact(key: string, value: JsonValue | undefined): Promise<void>;
+	// Global facts. Latest wins; not branch-scoped. undefined deletes the
+	// register; JSON null is a legitimate custom value. Custom keys cannot
+	// collide with name or labels.
+	getName(): Promise<string | undefined>;
+	setName(name: string | undefined): Promise<void>;
+	getLabel(targetId: string): Promise<string | undefined>;
+	setLabel(targetId: string, label: string | undefined): Promise<void>;
+	getCustomFact(key: string): Promise<JsonValue | undefined>;
+	setCustomFact(key: string, value: JsonValue | undefined): Promise<void>;
 
-  /** Session-wide, all branches, sequence order. */
-  findEntries(query?: EntryQuery): Promise<Entry[]>;
-  findEntry(query?: EntryQuery): Promise<Entry | undefined>;
+	/** Session-wide, all branches, sequence order. */
+	findEntries(query?: EntryQuery): Promise<Entry[]>;
+	findEntry(query?: EntryQuery): Promise<Entry | undefined>;
 
-  /** Branch-scoped: the path from start toward root (§2.5). */
-  findEntriesOnBranch(query?: BranchScan): Promise<Entry[]>;
-  findEntryOnBranch(query?: BranchScan): Promise<Entry | undefined>;
+	/** Branch-scoped: the path from start toward root (§2.5). */
+	findEntriesOnBranch(query?: BranchScan): Promise<Entry[]>;
+	findEntryOnBranch(query?: BranchScan): Promise<Entry | undefined>;
 
-  // Writes resolve on durable acceptance; the returned id is the entry id,
-  // reserved when the write defers.
-  appendMessage(message: AgentMessage): Promise<string>;
-  appendCustomEntry(customType: string, data?: JsonValue): Promise<string>;
+	// Writes resolve on durable acceptance; the returned id is the entry id,
+	// reserved when the write defers.
+	appendMessage(message: AgentMessage): Promise<string>;
+	appendCustomEntry(customType: string, data?: JsonValue): Promise<string>;
 }
 
-interface EntryQuery { type?: EntryType; customType?: string;
-                       order?: "asc" | "desc"; limit?: number; cursor?: EntryCursor }
-interface SessionStats { messageCount: number; usage: Usage }
+interface EntryQuery {
+	type?: EntryType;
+	customType?: string;
+	order?: "asc" | "desc";
+	limit?: number;
+	cursor?: EntryCursor;
+}
+interface SessionStats {
+	messageCount: number;
+	usage: Usage;
+}
 ```
 
 Global queries filter first, then apply the exclusive cursor, then `limit`; default order is `"desc"`. A descending cursor retains `seq < cursor.seq`, and an ascending cursor retains `seq > cursor.seq`.
@@ -2273,41 +2423,42 @@ Useful patterns: effective extension state is `findEntryOnBranch({ type: "custom
 
 ```ts
 const { snapshot, start, unsubscribe } = await lane.watch();
-await send(client, { kind: "snapshot", snapshot });   // snapshot on the wire first
-start((event) => send(client, event));                // flush buffer in order, then live
+await send(client, { kind: "snapshot", snapshot }); // snapshot on the wire first
+start((event) => send(client, event)); // flush buffer in order, then live
 ```
 
 `watch()` atomically snapshots and begins buffering. `start(listener)` flushes in order, then delivers live; each event arrives once, in order, without sequence numbers or registration races. `unsubscribe()` drops the watcher and its buffer. A never-started watcher buffers without bound.
 
 ```ts
-interface QueuedItem { entryId: string; message: AgentMessage }
+interface QueuedItem {
+	entryId: string;
+	message: AgentMessage;
+}
 
 interface LaneSnapshot {
-  lane: string;
-  transcript: Entry[];       // this lane's context window plus its compaction entry
-  leafId: string | null;
+	lane: string;
+	transcript: Entry[]; // this lane's context window plus its compaction entry
+	leafId: string | null;
 
-  operation: null | {
-    id: string;
-    kind: "run" | "compaction" | "navigation";
-    status: "running" | "suspended" | "aborting";
-    startedAt: number;
-    suspended?: SuspendedOperation;
-    streamingMessage?: AssistantMessage;     // message_start until entry commit
-    runningTools: { toolCallId: string; toolName: string; args: unknown;
-                    partialResult?: AgentToolResult<unknown> }[];
-    retry?: { attempt: number; maxAttempts: number; nextAttemptAt: number };
-  };
+	operation: null | {
+		id: string;
+		kind: "run" | "compaction" | "navigation";
+		status: "running" | "suspended" | "aborting";
+		startedAt: number;
+		suspended?: SuspendedOperation;
+		streamingMessage?: AssistantMessage; // message_start until entry commit
+		runningTools: { toolCallId: string; toolName: string; args: unknown; partialResult?: AgentToolResult<unknown> }[];
+		retry?: { attempt: number; maxAttempts: number; nextAttemptAt: number };
+	};
 
-  queues: { steer: QueuedItem[]; followUp: QueuedItem[]; nextRun: QueuedItem[] };
-  pendingWrites: { entryId: string; type: EntryType; customType?: string;
-                   message?: AgentMessage; data?: JsonValue }[];
-  faulted: boolean;
+	queues: { steer: QueuedItem[]; followUp: QueuedItem[]; nextRun: QueuedItem[] };
+	pendingWrites: { entryId: string; type: EntryType; customType?: string; message?: AgentMessage; data?: JsonValue }[];
+	faulted: boolean;
 }
 
 interface SessionSnapshot {
-  lanes: (LaneInfo & { suspended?: SuspendedOperation })[];
-  faulted: boolean;
+	lanes: (LaneInfo & { suspended?: SuspendedOperation })[];
+	faulted: boolean;
 }
 ```
 
@@ -2330,110 +2481,135 @@ Durable-fact events fire **after** commit — `entry_added` means queryable. Mul
 
 ```ts
 type HarnessEventPayload =
-  // Run lifecycle
-  | { type: "run_start"; runId: string }
-  | { type: "run_resume"; runId: string }
-  | { type: "run_suspend"; runId: string; reason: "deferred";
-      deferred: DeferredHandle }
-  | { type: "run_suspend"; runId: string; reason: "missing_identities";
-      missing: { tools: string[]; models: string[] } }
-  | { type: "run_abort"; runId: string; steer: AgentMessage[]; followUp: AgentMessage[] }
-  | ({ type: "run_end"; runId: string; leafId: string | null } & (
-      | ({ outcome: "completed" | "aborted" } & OptionalFinalAssistant)
-      | ({ outcome: "failed"; error: OperationError } & OptionalFinalAssistant)))
-  | { type: "fault"; code: string; message: string }
-  | ({ type: "handler_error"; error: string; stack?: string } &
-     ({ kind: "hook"; hook: string } | { kind: "event"; event: string }))
+	// Run lifecycle
+	| { type: "run_start"; runId: string }
+	| { type: "run_resume"; runId: string }
+	| { type: "run_suspend"; runId: string; reason: "deferred"; deferred: DeferredHandle }
+	| {
+			type: "run_suspend";
+			runId: string;
+			reason: "missing_identities";
+			missing: { tools: string[]; models: string[] };
+	  }
+	| { type: "run_abort"; runId: string; steer: AgentMessage[]; followUp: AgentMessage[] }
+	| ({ type: "run_end"; runId: string; leafId: string | null } & (
+			| ({ outcome: "completed" | "aborted" } & OptionalFinalAssistant)
+			| ({ outcome: "failed"; error: OperationError } & OptionalFinalAssistant)
+	  ))
+	| { type: "fault"; code: string; message: string }
+	| ({ type: "handler_error"; error: string; stack?: string } & (
+			{ kind: "hook"; hook: string } | { kind: "event"; event: string }
+	  ))
 
-  // Steps and retries. First-try success emits no retry events.
-  | { type: "turn_start"; runId: string; turnId: string }
-  | { type: "turn_end"; runId: string; turnId: string;
-      message: AssistantMessage; toolResults: ToolResultMessage[] }
-  | { type: "retry_scheduled"; runId: string; step: string; attempt: number;
-      maxAttempts: number; delayMs: number; errorMessage: string }
-  | { type: "retry_start"; runId: string; step: string; attempt: number }
-  | { type: "retry_end"; runId: string; step: string; attempt: number;
-      success: boolean; finalError?: string }
+	// Steps and retries. First-try success emits no retry events.
+	| { type: "turn_start"; runId: string; turnId: string }
+	| { type: "turn_end"; runId: string; turnId: string; message: AssistantMessage; toolResults: ToolResultMessage[] }
+	| {
+			type: "retry_scheduled";
+			runId: string;
+			step: string;
+			attempt: number;
+			maxAttempts: number;
+			delayMs: number;
+			errorMessage: string;
+	  }
+	| { type: "retry_start"; runId: string; step: string; attempt: number }
+	| { type: "retry_end"; runId: string; step: string; attempt: number; success: boolean; finalError?: string }
 
-  // Messages
-  | { type: "message_start"; runId?: string; message: AgentMessage }
-  | { type: "message_update"; runId: string; message: AgentMessage;
-      event: AssistantMessageEvent }
-  | { type: "message_end"; runId?: string; message: AgentMessage; entryId?: string }
+	// Messages
+	| { type: "message_start"; runId?: string; message: AgentMessage }
+	| { type: "message_update"; runId: string; message: AgentMessage; event: AssistantMessageEvent }
+	| { type: "message_end"; runId?: string; message: AgentMessage; entryId?: string }
 
-  // Tools
-  | { type: "tool_start"; runId: string; turnId: string; toolCallId: string;
-      toolName: string; args: unknown }
-  | { type: "tool_update"; runId: string; turnId: string; toolCallId: string;
-      toolName: string; partialResult: AgentToolResult<unknown> }
-  | { type: "tool_end"; runId: string; turnId: string; toolCallId: string;
-      toolName: string; result: AgentToolResult<unknown>; isError: boolean; terminate: boolean }
+	// Tools
+	| { type: "tool_start"; runId: string; turnId: string; toolCallId: string; toolName: string; args: unknown }
+	| {
+			type: "tool_update";
+			runId: string;
+			turnId: string;
+			toolCallId: string;
+			toolName: string;
+			partialResult: AgentToolResult<unknown>;
+	  }
+	| {
+			type: "tool_end";
+			runId: string;
+			turnId: string;
+			toolCallId: string;
+			toolName: string;
+			result: AgentToolResult<unknown>;
+			isError: boolean;
+			terminate: boolean;
+	  }
 
-  // Tree, queues, facts
-  | { type: "entry_added"; entry: Entry }
-  | { type: "write_pending"; runId: string; entryId: string; entryType: EntryType }
-  | { type: "queue_update"; steer: QueuedItem[]; followUp: QueuedItem[];
-      nextRun: QueuedItem[] }
-  | ({ type: "fact_update" } & (
-      | { fact: "name"; name: string | undefined }
-      | { fact: "label"; targetId: string; label: string | undefined }
-      | { fact: "custom"; key: string; value: JsonValue | undefined }))
+	// Tree, queues, facts
+	| { type: "entry_added"; entry: Entry }
+	| { type: "write_pending"; runId: string; entryId: string; entryType: EntryType }
+	| { type: "queue_update"; steer: QueuedItem[]; followUp: QueuedItem[]; nextRun: QueuedItem[] }
+	| ({ type: "fact_update" } & (
+			| { fact: "name"; name: string | undefined }
+			| { fact: "label"; targetId: string; label: string | undefined }
+			| { fact: "custom"; key: string; value: JsonValue | undefined }
+	  ))
 
-  // Configuration
-  | ({ type: "config_update" } & (
-      | { property: "model"; value: { provider: string; modelId: string }; previous: unknown }
-      | { property: "thinkingLevel"; value: ThinkingLevel; previous: ThinkingLevel }
-      | { property: "activeTools"; value: string[]; previous: string[] }
-      | { property: "tools" | "resources" | "streamOptions" | "retryPolicy"
-                  | "compactionSettings" | "steeringMode" | "followUpMode" }))
+	// Configuration
+	| ({ type: "config_update" } & (
+			| { property: "model"; value: { provider: string; modelId: string }; previous: unknown }
+			| { property: "thinkingLevel"; value: ThinkingLevel; previous: ThinkingLevel }
+			| { property: "activeTools"; value: string[]; previous: string[] }
+			| {
+					property:
+						| "tools"
+						| "resources"
+						| "streamOptions"
+						| "retryPolicy"
+						| "compactionSettings"
+						| "steeringMode"
+						| "followUpMode";
+			  }
+	  ))
 
-  // Structural
-  | { type: "compaction_start"; runId: string; reason: "manual" | "threshold" | "overflow" }
-  | ({ type: "compaction_end"; runId: string; reason: "manual" | "threshold" | "overflow" } & (
-      | { outcome: "completed"; entry: CompactionEntry; fromHook: boolean }
-      | { outcome: "declined" | "aborted" }
-      | { outcome: "failed"; error: OperationError }))
-  | { type: "navigation_start"; runId: string; targetId: string | null }
-  | ({ type: "navigation_end"; runId: string;
-       oldLeafId: string | null; newLeafId: string | null } & (
-      | { outcome: "completed"; summaryEntry?: BranchSummaryEntry }
-      | { outcome: "declined" | "aborted"; summaryEntry?: never; error?: never }
-      | { outcome: "failed"; error: OperationError; summaryEntry?: never }))
+	// Structural
+	| { type: "compaction_start"; runId: string; reason: "manual" | "threshold" | "overflow" }
+	| ({ type: "compaction_end"; runId: string; reason: "manual" | "threshold" | "overflow" } & (
+			| { outcome: "completed"; entry: CompactionEntry; fromHook: boolean }
+			| { outcome: "declined" | "aborted" }
+			| { outcome: "failed"; error: OperationError }
+	  ))
+	| { type: "navigation_start"; runId: string; targetId: string | null }
+	| ({ type: "navigation_end"; runId: string; oldLeafId: string | null; newLeafId: string | null } & (
+			| { outcome: "completed"; summaryEntry?: BranchSummaryEntry }
+			| { outcome: "declined" | "aborted"; summaryEntry?: never; error?: never }
+			| { outcome: "failed"; error: OperationError; summaryEntry?: never }
+	  ))
 
-  // Lanes and cost
-  | { type: "lane_created"; at: string | null }
-  | { type: "usage"; lane: string; row: UsageRow; totals: Usage };
+	// Lanes and cost
+	| { type: "lane_created"; at: string | null }
+	| { type: "usage"; lane: string; row: UsageRow; totals: Usage };
 
-type SpecialEventPayload = Extract<HarnessEventPayload,
-  { type: "fault" | "fact_update" | "usage" | "config_update" | "handler_error" }>;
+type SpecialEventPayload = Extract<
+	HarnessEventPayload,
+	{ type: "fault" | "fact_update" | "usage" | "config_update" | "handler_error" }
+>;
 type LaneEventPayload = Exclude<HarnessEventPayload, SpecialEventPayload>;
 type ConfigEventPayload = Extract<HarnessEventPayload, { type: "config_update" }>;
-type LaneConfigEventPayload = Extract<ConfigEventPayload,
-  { property: "model" | "thinkingLevel" | "activeTools" }>;
+type LaneConfigEventPayload = Extract<ConfigEventPayload, { property: "model" | "thinkingLevel" | "activeTools" }>;
 type GlobalConfigEventPayload = Exclude<ConfigEventPayload, LaneConfigEventPayload>;
 type HandlerErrorPayload = Extract<HarnessEventPayload, { type: "handler_error" }>;
 
 type HarnessEvent =
-  | (LaneEventPayload & { lane: string; recovery?: true })
-  | (LaneConfigEventPayload & { lane: string; recovery?: true })
-  | (Extract<HarnessEventPayload, { type: "fault" | "fact_update" }> &
-      { lane?: never; recovery?: never })
-  | (Extract<HarnessEventPayload, { type: "usage" }> & { recovery?: never })
-  | (GlobalConfigEventPayload & { lane?: never; recovery?: never })
-  | (HandlerErrorPayload & (
-      | { lane: string; recovery?: true }
-      | { lane?: never; recovery?: never }
-    ));
+	| (LaneEventPayload & { lane: string; recovery?: true })
+	| (LaneConfigEventPayload & { lane: string; recovery?: true })
+	| (Extract<HarnessEventPayload, { type: "fault" | "fact_update" }> & { lane?: never; recovery?: never })
+	| (Extract<HarnessEventPayload, { type: "usage" }> & { recovery?: never })
+	| (GlobalConfigEventPayload & { lane?: never; recovery?: never })
+	| (HandlerErrorPayload & ({ lane: string; recovery?: true } | { lane?: never; recovery?: never }));
 
 type HarnessEventType = HarnessEvent["type"];
-type EventListener<E extends HarnessEvent = HarnessEvent> =
-  (event: E) => void | Promise<void>;
+type EventListener<E extends HarnessEvent = HarnessEvent> = (event: E) => void | Promise<void>;
 
 interface Events {
-  on<T extends HarnessEventType>(
-    type: T,
-    listener: EventListener<Extract<HarnessEvent, { type: T }>>,
-  ): () => void;
+	on<T extends HarnessEventType>(type: T, listener: EventListener<Extract<HarnessEvent, { type: T }>>): () => void;
 }
 ```
 
@@ -2482,80 +2658,101 @@ Hooks are awaited interception points. Registration is harness-global; every pay
 
 ```ts
 type BeforeResumePrepared =
-  | { kind: "run"; prompt: AgentMessage[]; systemPromptOverride?: string }
-  | { kind: "compaction"; sourceLeafId: string | null;
-      customInstructions?: string }
-  | { kind: "navigation"; sourceLeafId: string | null; targetId: string | null;
-      summarize: boolean; label?: string; customInstructions?: string };
+	| { kind: "run"; prompt: AgentMessage[]; systemPromptOverride?: string }
+	| { kind: "compaction"; sourceLeafId: string | null; customInstructions?: string }
+	| {
+			kind: "navigation";
+			sourceLeafId: string | null;
+			targetId: string | null;
+			summarize: boolean;
+			label?: string;
+			customInstructions?: string;
+	  };
 
 interface HookMap {
-  before_run: {
-    event: { prompt: AgentMessage[]; systemPrompt: string; resources: Resources };
-    result: { messages?: AgentMessage[]; systemPrompt?: string; resumeData?: JsonValue } | undefined;
-  };
-  before_resume: {
-    event: BeforeResumePrepared & { resumeData?: JsonValue };
-    result: void;
-  };
-  before_run_end: {
-    event: { runId: string; messages: AgentMessage[] };
-    result: { followUp?: string } | undefined;
-  };
-  transform_context: {
-    event: { messages: AgentMessage[] };
-    result: { messages: AgentMessage[] } | undefined;
-  };
-  before_request: {
-    event: { model: Model;
-             step: "assistant" | "deferred" | "compaction" | "branch_summary";
-             attempt: number; streamOptions: AgentHarnessStreamOptions };
-    result: { streamOptions?: AgentHarnessStreamOptionsPatch } | undefined;
-  };
-  before_payload: {
-    event: { model: Model; payload: unknown };
-    result: { payload: unknown } | undefined;
-  };
-  after_response: {
-    event: { status?: number; headers?: Record<string, string>;
-             message: SettledAssistantMessage };
-    result: { message?: SettledAssistantMessage } | undefined;
-  };
-  before_tool: {
-    event: { toolCallId: string; toolName: string; args: Record<string, JsonValue> };
-    result: { args?: Record<string, JsonValue>;
-              block?: { reason: string; terminate?: boolean } } | undefined;
-  };
-  after_tool: {
-    event: { toolCallId: string; toolName: string; args: Record<string, JsonValue>;
-             content: AgentToolResult<unknown>["content"]; details?: JsonValue;
-             isError: boolean; usage?: Usage };
-    result: { content?: AgentToolResult<unknown>["content"]; details?: JsonValue;
-              isError?: boolean; usage?: Usage; terminate?: boolean } | undefined;
-  };
-  before_compaction: {
-    event: { reason: "manual" | "threshold" | "overflow";
-             preparation: CompactionPreparation; customInstructions?: string };
-    result: { decline?: boolean; compaction?: CompactResult } | undefined;
-  };
-  before_navigation: {
-    event: { targetId: string; preparation: BranchPreparation;
-             customInstructions?: string };
-    result: { decline?: boolean; summary?: BranchSummaryResult } | undefined;
-  };
+	before_run: {
+		event: { prompt: AgentMessage[]; systemPrompt: string; resources: Resources };
+		result: { messages?: AgentMessage[]; systemPrompt?: string; resumeData?: JsonValue } | undefined;
+	};
+	before_resume: {
+		event: BeforeResumePrepared & { resumeData?: JsonValue };
+		result: void;
+	};
+	before_run_end: {
+		event: { runId: string; messages: AgentMessage[] };
+		result: { followUp?: string } | undefined;
+	};
+	transform_context: {
+		event: { messages: AgentMessage[] };
+		result: { messages: AgentMessage[] } | undefined;
+	};
+	before_request: {
+		event: {
+			model: Model;
+			step: "assistant" | "deferred" | "compaction" | "branch_summary";
+			attempt: number;
+			streamOptions: AgentHarnessStreamOptions;
+		};
+		result: { streamOptions?: AgentHarnessStreamOptionsPatch } | undefined;
+	};
+	before_payload: {
+		event: { model: Model; payload: unknown };
+		result: { payload: unknown } | undefined;
+	};
+	after_response: {
+		event: { status?: number; headers?: Record<string, string>; message: SettledAssistantMessage };
+		result: { message?: SettledAssistantMessage } | undefined;
+	};
+	before_tool: {
+		event: { toolCallId: string; toolName: string; args: Record<string, JsonValue> };
+		result: { args?: Record<string, JsonValue>; block?: { reason: string; terminate?: boolean } } | undefined;
+	};
+	after_tool: {
+		event: {
+			toolCallId: string;
+			toolName: string;
+			args: Record<string, JsonValue>;
+			content: AgentToolResult<unknown>["content"];
+			details?: JsonValue;
+			isError: boolean;
+			usage?: Usage;
+		};
+		result:
+			| {
+					content?: AgentToolResult<unknown>["content"];
+					details?: JsonValue;
+					isError?: boolean;
+					usage?: Usage;
+					terminate?: boolean;
+			  }
+			| undefined;
+	};
+	before_compaction: {
+		event: {
+			reason: "manual" | "threshold" | "overflow";
+			preparation: CompactionPreparation;
+			customInstructions?: string;
+		};
+		result: { decline?: boolean; compaction?: CompactResult } | undefined;
+	};
+	before_navigation: {
+		event: { targetId: string; preparation: BranchPreparation; customInstructions?: string };
+		result: { decline?: boolean; summary?: BranchSummaryResult } | undefined;
+	};
 }
 
 type HookName = keyof HookMap;
 type HookInvocation<K extends HookName> = HookMap[K]["event"] & {
-  lane: string;
-  /** Durable operation id, provisional for pre-acceptance before_run. */
-  runId: string;
+	lane: string;
+	/** Durable operation id, provisional for pre-acceptance before_run. */
+	runId: string;
 };
-type HookHandler<K extends HookName> =
-  (event: HookInvocation<K>) => Promise<HookMap[K]["result"]> | HookMap[K]["result"];
+type HookHandler<K extends HookName> = (
+	event: HookInvocation<K>,
+) => Promise<HookMap[K]["result"]> | HookMap[K]["result"];
 
 interface Hooks {
-  on<K extends HookName>(name: K, handler: HookHandler<K>,
-                         options?: { id?: string }): () => void;
+	on<K extends HookName>(name: K, handler: HookHandler<K>, options?: { id?: string }): () => void;
 }
 ```
 
@@ -2575,34 +2772,34 @@ One `EffectPlan{kind:"hook"}` runs the complete registered pipeline for that hoo
 - `before_compaction`/`before_navigation` stop at the first decline or supplied result; if all handlers return neither, generation is selected. Returning decline plus a result is a handler error and is ignored like a throw.
 - `before_run_end` uses the latest defined follow-up.
 
-| Hook | When | Event | Result |
-|---|---|---|---|
-| `before_run` | once, before acceptance, outside the mutation line | `{ prompt, systemPrompt, resources }` | `{ messages?, systemPrompt?, resumeData? }` |
-| `before_resume` | on `resume()`, before any effect; must be idempotent | `BeforeResumePrepared + { lane, runId, resumeData? }` | `void` |
-| `before_run_end` | at a normal finish boundary | `{ runId, messages }` | `{ followUp? }` |
-| `transform_context` | per request, `AgentMessage` level, before `toProviderMessages` | `{ messages }` | `{ messages }` |
-| `before_request` | per request, provider-neutral options | `{ model, step, attempt, streamOptions }` | `{ streamOptions? }` |
-| `before_payload` | per request, provider-specific wire payload | `{ model, payload }` | `{ payload }` |
-| `after_response` | per response, after streaming settles, before `message_end` and the commit | `{ status, headers, message }` | `{ message? }` (must keep role) |
-| `before_tool` | after validation, before execution | `{ toolCallId, toolName, args }` | `{ args?, block?: { reason: string; terminate?: boolean } }` |
-| `after_tool` | after execution, before the result commits; patch semantics | `{ toolCallId, toolName, args, content, details, isError, usage? }` | `{ content?, details?, isError?, usage?, terminate? }` |
-| `before_compaction` | in `deciding` | `{ reason, preparation, customInstructions? }` | `{ decline?, compaction? }` |
-| `before_navigation` | in `deciding` | `{ targetId, preparation, customInstructions? }` | `{ decline?, summary? }` |
+| Hook                | When                                                                       | Event                                                               | Result                                                       |
+| ------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `before_run`        | once, before acceptance, outside the mutation line                         | `{ prompt, systemPrompt, resources }`                               | `{ messages?, systemPrompt?, resumeData? }`                  |
+| `before_resume`     | on `resume()`, before any effect; must be idempotent                       | `BeforeResumePrepared + { lane, runId, resumeData? }`               | `void`                                                       |
+| `before_run_end`    | at a normal finish boundary                                                | `{ runId, messages }`                                               | `{ followUp? }`                                              |
+| `transform_context` | per request, `AgentMessage` level, before `toProviderMessages`             | `{ messages }`                                                      | `{ messages }`                                               |
+| `before_request`    | per request, provider-neutral options                                      | `{ model, step, attempt, streamOptions }`                           | `{ streamOptions? }`                                         |
+| `before_payload`    | per request, provider-specific wire payload                                | `{ model, payload }`                                                | `{ payload }`                                                |
+| `after_response`    | per response, after streaming settles, before `message_end` and the commit | `{ status, headers, message }`                                      | `{ message? }` (must keep role)                              |
+| `before_tool`       | after validation, before execution                                         | `{ toolCallId, toolName, args }`                                    | `{ args?, block?: { reason: string; terminate?: boolean } }` |
+| `after_tool`        | after execution, before the result commits; patch semantics                | `{ toolCallId, toolName, args, content, details, isError, usage? }` | `{ content?, details?, isError?, usage?, terminate? }`       |
+| `before_compaction` | in `deciding`                                                              | `{ reason, preparation, customInstructions? }`                      | `{ decline?, compaction? }`                                  |
+| `before_navigation` | in `deciding`                                                              | `{ targetId, preparation, customInstructions? }`                    | `{ decline?, summary? }`                                     |
 
 `before_request` receives `AgentHarnessStreamOptions` and returns `AgentHarnessStreamOptionsPatch`; neither can contain a signal or provider lifecycle callback. `after_response` must preserve the assistant role and may return `aborted` only when the harness signal is already aborted. `before_navigation` runs only for summarized navigation; unsummarized navigation cannot decline.
 
 Replay across retry and resume:
 
-| Hook | fresh | retry | resume |
-|---|---|---|---|
-| `before_run` | once | no | no (persisted in `Operation`) |
-| `before_resume` | no | no | yes, idempotent |
-| `transform_context`, `before_request`, `before_payload` | per request | yes | yes |
-| `after_response` | per response unless abort wins before it starts | per response | same rule |
-| `before_tool` | per call | — | not when the call is already `effect_pending` |
-| `after_tool` | per executed result unless abort wins before it starts | — | on safe replay only, with the same abort rule |
-| `before_compaction`, `before_navigation` | once, until a structural source commits | no | never once `generating` is durable |
-| `before_run_end` | per normal finish boundary | — | at the boundary resume reaches (may repeat); never for abort, terminal failure, or exhausted auto-compaction |
+| Hook                                                    | fresh                                                  | retry        | resume                                                                                                       |
+| ------------------------------------------------------- | ------------------------------------------------------ | ------------ | ------------------------------------------------------------------------------------------------------------ |
+| `before_run`                                            | once                                                   | no           | no (persisted in `Operation`)                                                                                |
+| `before_resume`                                         | no                                                     | no           | yes, idempotent                                                                                              |
+| `transform_context`, `before_request`, `before_payload` | per request                                            | yes          | yes                                                                                                          |
+| `after_response`                                        | per response unless abort wins before it starts        | per response | same rule                                                                                                    |
+| `before_tool`                                           | per call                                               | —            | not when the call is already `effect_pending`                                                                |
+| `after_tool`                                            | per executed result unless abort wins before it starts | —            | on safe replay only, with the same abort rule                                                                |
+| `before_compaction`, `before_navigation`                | once, until a structural source commits                | no           | never once `generating` is durable                                                                           |
+| `before_run_end`                                        | per normal finish boundary                             | —            | at the boundary resume reaches (may repeat); never for abort, terminal failure, or exhausted auto-compaction |
 
 `before_run_end` may fire again after a crash at the same boundary. Handlers that must not double-fire keep their own durable marker. This is the exactly-once non-goal (§0.6) surfacing in the hook layer.
 
@@ -2612,62 +2809,76 @@ The existing `agent-loop.ts` remains behavior-compatible and is refactored into 
 
 ```ts
 interface StreamAssistantConfig {
-  model: Model;
-  thinkingLevel: ThinkingLevel;
-  systemPrompt?: string;
-  tools?: AgentTool[];
-  transformContext?: (messages: AgentMessage[], signal: AbortSignal) =>
-    Promise<AgentMessage[]>;
-  toProviderMessages: (messages: AgentMessage[]) => Message[] | Promise<Message[]>;
-  models: Models;                           // resolves identity + auth per request
-  streamOptions?: AgentHarnessStreamOptions;
-  /** Harness-owned before_payload adapter; undefined keeps the payload. */
-  transformPayload?: (payload: unknown, model: Model) =>
-    unknown | undefined | Promise<unknown | undefined>;
-  /** Final settled-message transform used by after_response, before message_end. */
-  transformResponse?: (message: SettledAssistantMessage,
-                       metadata: { status?: number; headers?: Record<string, string> }) =>
-    Promise<SettledAssistantMessage>;
-  telemetryContext: TelemetryContext;
-  signal: AbortSignal;
+	model: Model;
+	thinkingLevel: ThinkingLevel;
+	systemPrompt?: string;
+	tools?: AgentTool[];
+	transformContext?: (messages: AgentMessage[], signal: AbortSignal) => Promise<AgentMessage[]>;
+	toProviderMessages: (messages: AgentMessage[]) => Message[] | Promise<Message[]>;
+	models: Models; // resolves identity + auth per request
+	streamOptions?: AgentHarnessStreamOptions;
+	/** Harness-owned before_payload adapter; undefined keeps the payload. */
+	transformPayload?: (payload: unknown, model: Model) => unknown | undefined | Promise<unknown | undefined>;
+	/** Final settled-message transform used by after_response, before message_end. */
+	transformResponse?: (
+		message: SettledAssistantMessage,
+		metadata: { status?: number; headers?: Record<string, string> },
+	) => Promise<SettledAssistantMessage>;
+	telemetryContext: TelemetryContext;
+	signal: AbortSignal;
 }
 
-function streamAssistant(messages: AgentMessage[], config: StreamAssistantConfig,
-                         emit: AgentEventSink): Promise<SettledAssistantMessage>;
+function streamAssistant(
+	messages: AgentMessage[],
+	config: StreamAssistantConfig,
+	emit: AgentEventSink,
+): Promise<SettledAssistantMessage>;
 // The implementation converts curated streamOptions to provider options and
 // installs harness-owned payload/response callbacks; callers cannot replace them.
 // Existing summary helpers keep their Models-based request path.
 
-type PreparedToolCall = { kind: "prepared"; toolCall: AgentToolCall;
-  tool: AgentTool; args: Record<string, JsonValue> };
-type ImmediateOutcome = { kind: "immediate"; result: AgentToolResult<unknown>;
-  isError: true; terminate: boolean };
-type FinalizedToolCall = { toolCall: AgentToolCall; result: AgentToolResult<unknown>;
-  isError: boolean; terminate: boolean };
+type PreparedToolCall = { kind: "prepared"; toolCall: AgentToolCall; tool: AgentTool; args: Record<string, JsonValue> };
+type ImmediateOutcome = { kind: "immediate"; result: AgentToolResult<unknown>; isError: true; terminate: boolean };
+type FinalizedToolCall = {
+	toolCall: AgentToolCall;
+	result: AgentToolResult<unknown>;
+	isError: boolean;
+	terminate: boolean;
+};
 
 interface ToolCallbacks {
-  beforeToolCall?(call: AgentToolCall, args: Record<string, JsonValue>):
-    Promise<HookMap["before_tool"]["result"]>;
-  afterToolCall?(call: AgentToolCall, args: Record<string, JsonValue>,
-                 result: AgentToolResult<unknown>, isError: boolean):
-    Promise<HookMap["after_tool"]["result"]>;
-  executeTool?(call: PreparedToolCall):
-    Promise<{ result: AgentToolResult<unknown>; isError: boolean }>;
-  onToolStart?(call: AgentToolCall, effectiveArgs: Record<string, JsonValue>): Promise<void>;
-  onToolResult?(call: AgentToolCall, message: ToolResultMessage,
-                terminate: boolean): Promise<void>;
+	beforeToolCall?(call: AgentToolCall, args: Record<string, JsonValue>): Promise<HookMap["before_tool"]["result"]>;
+	afterToolCall?(
+		call: AgentToolCall,
+		args: Record<string, JsonValue>,
+		result: AgentToolResult<unknown>,
+		isError: boolean,
+	): Promise<HookMap["after_tool"]["result"]>;
+	executeTool?(call: PreparedToolCall): Promise<{ result: AgentToolResult<unknown>; isError: boolean }>;
+	onToolStart?(call: AgentToolCall, effectiveArgs: Record<string, JsonValue>): Promise<void>;
+	onToolResult?(call: AgentToolCall, message: ToolResultMessage, terminate: boolean): Promise<void>;
 }
 
-function prepareToolCall(call: AgentToolCall, tools: AgentTool[], callbacks: ToolCallbacks,
-                         telemetry: TelemetryContext, signal: AbortSignal):
-  Promise<PreparedToolCall | ImmediateOutcome>;
-function executeToolCall(call: PreparedToolCall, emit: AgentEventSink,
-                         telemetry: TelemetryContext, signal: AbortSignal):
-  Promise<{ result: AgentToolResult<unknown>; isError: boolean }>;
-function finalizeToolCall(call: PreparedToolCall,
-                          executed: { result: AgentToolResult<unknown>; isError: boolean },
-                          callbacks: ToolCallbacks, telemetry: TelemetryContext,
-                          signal: AbortSignal): Promise<FinalizedToolCall>;
+function prepareToolCall(
+	call: AgentToolCall,
+	tools: AgentTool[],
+	callbacks: ToolCallbacks,
+	telemetry: TelemetryContext,
+	signal: AbortSignal,
+): Promise<PreparedToolCall | ImmediateOutcome>;
+function executeToolCall(
+	call: PreparedToolCall,
+	emit: AgentEventSink,
+	telemetry: TelemetryContext,
+	signal: AbortSignal,
+): Promise<{ result: AgentToolResult<unknown>; isError: boolean }>;
+function finalizeToolCall(
+	call: PreparedToolCall,
+	executed: { result: AgentToolResult<unknown>; isError: boolean },
+	callbacks: ToolCallbacks,
+	telemetry: TelemetryContext,
+	signal: AbortSignal,
+): Promise<FinalizedToolCall>;
 ```
 
 External output that violates durable JSON/schema contracts is converted before settlement: an invalid provider message becomes a synthetic assistant `error` under the reserved response id; an invalid tool result becomes a synthetic error under its planned result id. Valid reported usage is retained when it can be validated independently, otherwise the synthetic entry reports zero. Invalid hook output is handled like a throwing handler (`before_tool` still fails closed); invalid caller input returns `InvalidMessage` before acceptance. No invalid payload reaches `Storage.commit()`.
@@ -2713,7 +2924,7 @@ Everything else a real deployment would need — retention policy, per-session v
 
 ## 7.1 The problem
 
-Full durability means snapshotting in-flight state, and in-flight state has the shape of *today's* state machine. Ship a new version with a different machine and the durable state written by the old one still exists — mid-run, mid-batch, mid-drain. Most durable-execution systems answer this badly or not at all. This design cannot: sessions are long-lived by intent.
+Full durability means snapshotting in-flight state, and in-flight state has the shape of _today's_ state machine. Ship a new version with a different machine and the durable state written by the old one still exists — mid-run, mid-batch, mid-drain. Most durable-execution systems answer this badly or not at all. This design cannot: sessions are long-lived by intent.
 
 ## 7.2 Why this design shrinks the problem
 
@@ -2785,26 +2996,26 @@ One shared slice lands the complete type surface; everything after it splits int
 
 Each slice implements its named behavior end to end and adds focused tests for its normal path, every state it introduces, every owned crash boundary, and both orders of owned races. Passing those tests and `npm run check` is its acceptance criterion. If implementation exposes a design contradiction, missing transition, or materially simpler design, stop and send it for review — do not silently improvise a new durable contract inside a slice.
 
-| # | Slice | Implement | Required focused tests |
-|---|---|---|---|
-| 1 | **Types** | The complete shared type surface, behavior-free: `Entry`/`Register`/`UsageRow` and `RegisterValues` including the full Part 3 state tree, `Write`/`Transaction`/`Storage`/`Session`/`SessionTree`/`SessionRepo`, scans, the id-generator and `SessionSearchService` interfaces, `storageVersion`, and the Part 5 surface types (results, errors, events, snapshots, hooks). Delete `packages/agent/src/harness/**` and its tests outright; patch remaining consumers. The repo may not compile mid-slice; it compiles again — `npm run check` clean — at the end. | Type-level only; no behavior. |
-| 2 | **Session layer, Memory, conformance** | Entry materialization with inline payloads, lane/config/state registers, facts, branch/global queries, context projection, `SessionTree`/views, codec plus runtime entry/register/custom-message schemas, UUIDv7 generator with follower minting, stats projection, the Memory backend with repository lifecycle/forks and the `storageVersion` gate at open, the backend conformance suite, and the instrumented-storage decorator (Part 9). | Rollback, sequence order, duplicate ids, register set/delete/recreate, delete-of-absent-key no-op, fact deletion vs JSON `null`, schema validation, unknown custom roles, immutable reads, stats-equals-ledger, follower minting, placement, divergence, filters/cursors/stops, custom entries with and without data, context projection, fork before first attachment, configured fork snapshots/facts/zero ledger, close. |
-| S1 | **JSONL** | Format 4: single-item/array transaction lines, register set/delete replay, header `storageVersion`, torn-tail handling, snapshot compaction (GC keep-predicate), the file-based repository, format-3 read normalization and first-write temp/rename conversion with id re-minting (Appendix B). Replace the unfinished current v4 without migration. | Backend conformance, corrupt interior/final lines, whole-array tear, compaction logical-equivalence, every format-3 rule including id re-minting and reference remapping, resolved/unresolved parent paths, aggregate imported usage adjustment. |
-| S2 | **SQLite** | One database file per session: entries/registers/usage-ledger tables, one-row session/lease rows, transactions, `storageVersion`, the file-based repository, segmented branch cache, `VACUUM INTO`-based rewrite/fork, and explicit repair. No values table, no `slot_history`, no `getLog`, no search projection, no migration. | Shared conformance, `BEGIN IMMEDIATE`, fencing, query plans, segment-chain soundness, register upsert/delete, forks/stats/repair. |
-| S3 | **Search** | The standalone `SessionSearchService` (§2.8): durable per-session cursors, `sync()` enumeration and catch-up, debounced `notify()`, `remove()`/reconciliation, `(sessionId, storeGeneration)` cursor keys, and the reference SQLite FTS5 implementation working over any backend's repository. | Cursor catch-up from empty against existing sessions, idempotent re-index after crash mid-batch, notify/sweep equivalence, sessions-vs-entries queries and ranking, removal and reconciliation, shared-index multi-process discipline. |
-| S4 | **Dev TUI and Client** | A minimal `AgentClient` over one lane — `LaneSnapshot` plus `watch()` events, `prompt`/`steer`/`followUp`/`abort`/`resume`/`cancelQueued`, `lane.lastResult` read — and a throwaway alt-screen TUI on `packages/tui`: transcript from snapshot and events, input box, status/queue display, abort key. Built first against a scripted fake client on the slice-1 types; binds to the real harness as Track R lands. Not final. | Compiles; fake-client smoke test. No durability obligations. |
-| R1 | **Runtime shell** | Lane/settings mutation lines, total-state validation (idle lanes included), register-seq CAS tokens, runtime snapshots, `Effects`, manual scheduler/gate, hook/event primitives, restore inventory (five register reads plus bounded hydration), dispatch-time identity resolution, fault/close plumbing. Public operations may still report not implemented. | State/action exhaustiveness, seq-token settlement, parallel scheduler order, hook aggregation, event buffering, gate nesting, zero effects while parked, restore without history reads, idle-lane validation. |
-| R2 | **Minimal no-tool run** | Prompt expansion, `before_run`, atomic acceptance with pending-capture placement, captured request options/thinking inline, payload/response hooks, one generation intent/effect/settlement, usage, the terminal transaction (register cleanup plus `lane.lastResult`), results, basic events/telemetry. | Successful run with final assistant fields, invalid caller/provider/hook output, exact transaction/event order, terminal cleanup completeness and `lastResult`, automatic/manual identical state, close at every boundary. |
-| R3 | **Generation recovery and retry** | Retry waits, unknown-effect recovery, synthetic cap settlement, ordinary stop/error/deferred classification, provider-compliant `aborted`, and failure-drain foundation. Overflow classification remains explicitly unimplemented until R9. | Every generation state before/after reopen, caps/backoff, stop/error/aborted/deferred classification, missing identities. |
-| R4 | **Tools** | Refactor the existing loop into three phases, bind `AgentHarnessTool` context, durable complete plans, `op.tool_args/{opId}:{stepId}:{i}` registers with batch-completion deletion, replay, sequential/parallel modes, blocked terminate, genuine-length results, tool events/hooks/usage. | Existing loop compatibility plus a built-in context-bound tool, invalid args/results, every planned/pending/completed state, tool-args register lifecycle including crash-leak prefix cleanup, safe/unsafe replay, ordering, termination, abort-ready states. |
-| R5 | **Inbox, configuration, and writes** | `nextRun`/steer/follow-up via `pending.entry` registers, `cancelQueued` triage (`not_found`), durable drain markers, checkpoint consumption with register deletion, immediate total config setters, deferred tree writes, adjustments. | Capture/cancel/consume races, repeated cancellation answering `not_found`, one-at-a-time crash after one drain, register/entry exclusivity at every boundary, custom-write continuation, config-step race, writes surviving reopen. |
-| R6 | **Abort, close, and failure drain** | Orthogonal control, drained ids in control with surviving pending registers, signalling, per-phase reconciliation, best-effort cancellation of the current deferred source, waiters/run-when-idle, controlled-crash close, terminal deletion of inbox-and-drained registers, and the external-finalization stop on absent operation registers (§4.9). | Abort at every existing state, repeated abort, deferred cancellation, live/restore tool outcomes, writes before finish, drained-register survival and terminal deletion, close races, an externally finalized operation stopping the drive without writes and resolving from `lastResult`, failure revived only by projecting input. |
-| R7 | **Deferred provider redemption** | One poll per resume, copied configuration/options inline, per-poll request hooks, exact source lineage/equality, fresh intent after unknown poll, mismatch-to-error, ready tools, and advancement of R6 cancellation to each newest source. | Repeated pending, ready/error/aborted/mismatch, crash positions, no cap/backoff/loop, newest-handle cancellation. |
-| R8 | **Manual compaction** | Reserved-lane admission, the `op.preparation/{opId}:{taskId}` register, total structural state, hook/generated sources, nested request intents/usage, retained tail, retry/recovery/abort. | Empty/reservation race, hook decline/result, crash after request one of split-turn generation, every state/crash, no public summary-stream messages. |
-| R9 | **Threshold and overflow compaction** | In-run structural decision, durable once-per-trigger threshold marker, continuation preservation, all overflow predicates, atomic response/preparation publication, specified normalization/projection, one overflow recovery flag, bounded second failure. | Threshold decline/empty across reopen, all overflow classifier/preparation inputs, no overflow tool plan, genuine length, crash/reopen at every transition. |
-| R10 | **Navigation** | Validation, summarized decision/generation, and one final transaction combining move/summary/leaf/label with the terminal writes; summary-only navigation hook. | Root/current/unknown rejection, summarized/unsummarized paths, final leaf at summary, abort race, exact atomic publication including register cleanup. |
-| R11 | **Schema version and migrations** | Chained migrate-on-open under the writer lease, migration registry with total register mappings — open operations' `op.meta`/`op.state` included (§7.4), JSONL lenient old-shape replay and mandatory post-migration compaction, refuse-newer. | Version gate (equal/older/newer), chained idempotent migrations across crash, an open-operation state mapped across a state-machine change and resuming correctly, lenient replay of superseded shapes, compaction retiring old bytes. |
-| R12 | **Surface completion** | Complete snapshots/watch, event catalog/order/filtering, telemetry instrumentation/schema freshness, public exports, backend parity, and remove any remaining dead scaffold code — including the S4 fake client. | Snapshot/event gap, attach during every live state, sensitive-event/content-free-telemetry assertions, full race/crash matrix on all backends. |
+| #   | Slice                                  | Implement                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Required focused tests                                                                                                                                                                                                                                                                                                                                                                                                      |
+| --- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | **Types**                              | The complete shared type surface, behavior-free: `Entry`/`Register`/`UsageRow` and `RegisterValues` including the full Part 3 state tree, `Write`/`Transaction`/`Storage`/`Session`/`SessionTree`/`SessionRepo`, scans, the id-generator and `SessionSearchService` interfaces, `storageVersion`, and the Part 5 surface types (results, errors, events, snapshots, hooks). Delete `packages/agent/src/harness/**` and its tests outright; patch remaining consumers. The repo may not compile mid-slice; it compiles again — `npm run check` clean — at the end. | Type-level only; no behavior.                                                                                                                                                                                                                                                                                                                                                                                               |
+| 2   | **Session layer, Memory, conformance** | Entry materialization with inline payloads, lane/config/state registers, facts, branch/global queries, context projection, `SessionTree`/views, codec plus runtime entry/register/custom-message schemas, UUIDv7 generator with follower minting, stats projection, the Memory backend with repository lifecycle/forks and the `storageVersion` gate at open, the backend conformance suite, and the instrumented-storage decorator (Part 9).                                                                                                                     | Rollback, sequence order, duplicate ids, register set/delete/recreate, delete-of-absent-key no-op, fact deletion vs JSON `null`, schema validation, unknown custom roles, immutable reads, stats-equals-ledger, follower minting, placement, divergence, filters/cursors/stops, custom entries with and without data, context projection, fork before first attachment, configured fork snapshots/facts/zero ledger, close. |
+| S1  | **JSONL**                              | Format 4: single-item/array transaction lines, register set/delete replay, header `storageVersion`, torn-tail handling, snapshot compaction (GC keep-predicate), the file-based repository, format-3 read normalization and first-write temp/rename conversion with id re-minting (Appendix B). Replace the unfinished current v4 without migration.                                                                                                                                                                                                              | Backend conformance, corrupt interior/final lines, whole-array tear, compaction logical-equivalence, every format-3 rule including id re-minting and reference remapping, resolved/unresolved parent paths, aggregate imported usage adjustment.                                                                                                                                                                            |
+| S2  | **SQLite**                             | One database file per session: entries/registers/usage-ledger tables, one-row session/lease rows, transactions, `storageVersion`, the file-based repository, segmented branch cache, `VACUUM INTO`-based rewrite/fork, and explicit repair. No values table, no `slot_history`, no `getLog`, no search projection, no migration.                                                                                                                                                                                                                                  | Shared conformance, `BEGIN IMMEDIATE`, fencing, query plans, segment-chain soundness, register upsert/delete, forks/stats/repair.                                                                                                                                                                                                                                                                                           |
+| S3  | **Search**                             | The standalone `SessionSearchService` (§2.8): durable per-session cursors, `sync()` enumeration and catch-up, debounced `notify()`, `remove()`/reconciliation, `(sessionId, storeGeneration)` cursor keys, and the reference SQLite FTS5 implementation working over any backend's repository.                                                                                                                                                                                                                                                                    | Cursor catch-up from empty against existing sessions, idempotent re-index after crash mid-batch, notify/sweep equivalence, sessions-vs-entries queries and ranking, removal and reconciliation, shared-index multi-process discipline.                                                                                                                                                                                      |
+| S4  | **Dev TUI and Client**                 | A minimal `AgentClient` over one lane — `LaneSnapshot` plus `watch()` events, `prompt`/`steer`/`followUp`/`abort`/`resume`/`cancelQueued`, `lane.lastResult` read — and a throwaway alt-screen TUI on `packages/tui`: transcript from snapshot and events, input box, status/queue display, abort key. Built first against a scripted fake client on the slice-1 types; binds to the real harness as Track R lands. Not final.                                                                                                                                    | Compiles; fake-client smoke test. No durability obligations.                                                                                                                                                                                                                                                                                                                                                                |
+| R1  | **Runtime shell**                      | Lane/settings mutation lines, total-state validation (idle lanes included), register-seq CAS tokens, runtime snapshots, `Effects`, manual scheduler/gate, hook/event primitives, restore inventory (five register reads plus bounded hydration), dispatch-time identity resolution, fault/close plumbing. Public operations may still report not implemented.                                                                                                                                                                                                     | State/action exhaustiveness, seq-token settlement, parallel scheduler order, hook aggregation, event buffering, gate nesting, zero effects while parked, restore without history reads, idle-lane validation.                                                                                                                                                                                                               |
+| R2  | **Minimal no-tool run**                | Prompt expansion, `before_run`, atomic acceptance with pending-capture placement, captured request options/thinking inline, payload/response hooks, one generation intent/effect/settlement, usage, the terminal transaction (register cleanup plus `lane.lastResult`), results, basic events/telemetry.                                                                                                                                                                                                                                                          | Successful run with final assistant fields, invalid caller/provider/hook output, exact transaction/event order, terminal cleanup completeness and `lastResult`, automatic/manual identical state, close at every boundary.                                                                                                                                                                                                  |
+| R3  | **Generation recovery and retry**      | Retry waits, unknown-effect recovery, synthetic cap settlement, ordinary stop/error/deferred classification, provider-compliant `aborted`, and failure-drain foundation. Overflow classification remains explicitly unimplemented until R9.                                                                                                                                                                                                                                                                                                                       | Every generation state before/after reopen, caps/backoff, stop/error/aborted/deferred classification, missing identities.                                                                                                                                                                                                                                                                                                   |
+| R4  | **Tools**                              | Refactor the existing loop into three phases, bind `AgentHarnessTool` context, durable complete plans, `op.tool_args/{opId}:{stepId}:{i}` registers with batch-completion deletion, replay, sequential/parallel modes, blocked terminate, genuine-length results, tool events/hooks/usage.                                                                                                                                                                                                                                                                        | Existing loop compatibility plus a built-in context-bound tool, invalid args/results, every planned/pending/completed state, tool-args register lifecycle including crash-leak prefix cleanup, safe/unsafe replay, ordering, termination, abort-ready states.                                                                                                                                                               |
+| R5  | **Inbox, configuration, and writes**   | `nextRun`/steer/follow-up via `pending.entry` registers, `cancelQueued` triage (`not_found`), durable drain markers, checkpoint consumption with register deletion, immediate total config setters, deferred tree writes, adjustments.                                                                                                                                                                                                                                                                                                                            | Capture/cancel/consume races, repeated cancellation answering `not_found`, one-at-a-time crash after one drain, register/entry exclusivity at every boundary, custom-write continuation, config-step race, writes surviving reopen.                                                                                                                                                                                         |
+| R6  | **Abort, close, and failure drain**    | Orthogonal control, drained ids in control with surviving pending registers, signalling, per-phase reconciliation, best-effort cancellation of the current deferred source, waiters/run-when-idle, controlled-crash close, terminal deletion of inbox-and-drained registers, and the external-finalization stop on absent operation registers (§4.9).                                                                                                                                                                                                             | Abort at every existing state, repeated abort, deferred cancellation, live/restore tool outcomes, writes before finish, drained-register survival and terminal deletion, close races, an externally finalized operation stopping the drive without writes and resolving from `lastResult`, failure revived only by projecting input.                                                                                        |
+| R7  | **Deferred provider redemption**       | One poll per resume, copied configuration/options inline, per-poll request hooks, exact source lineage/equality, fresh intent after unknown poll, mismatch-to-error, ready tools, and advancement of R6 cancellation to each newest source.                                                                                                                                                                                                                                                                                                                       | Repeated pending, ready/error/aborted/mismatch, crash positions, no cap/backoff/loop, newest-handle cancellation.                                                                                                                                                                                                                                                                                                           |
+| R8  | **Manual compaction**                  | Reserved-lane admission, the `op.preparation/{opId}:{taskId}` register, total structural state, hook/generated sources, nested request intents/usage, retained tail, retry/recovery/abort.                                                                                                                                                                                                                                                                                                                                                                        | Empty/reservation race, hook decline/result, crash after request one of split-turn generation, every state/crash, no public summary-stream messages.                                                                                                                                                                                                                                                                        |
+| R9  | **Threshold and overflow compaction**  | In-run structural decision, durable once-per-trigger threshold marker, continuation preservation, all overflow predicates, atomic response/preparation publication, specified normalization/projection, one overflow recovery flag, bounded second failure.                                                                                                                                                                                                                                                                                                       | Threshold decline/empty across reopen, all overflow classifier/preparation inputs, no overflow tool plan, genuine length, crash/reopen at every transition.                                                                                                                                                                                                                                                                 |
+| R10 | **Navigation**                         | Validation, summarized decision/generation, and one final transaction combining move/summary/leaf/label with the terminal writes; summary-only navigation hook.                                                                                                                                                                                                                                                                                                                                                                                                   | Root/current/unknown rejection, summarized/unsummarized paths, final leaf at summary, abort race, exact atomic publication including register cleanup.                                                                                                                                                                                                                                                                      |
+| R11 | **Schema version and migrations**      | Chained migrate-on-open under the writer lease, migration registry with total register mappings — open operations' `op.meta`/`op.state` included (§7.4), JSONL lenient old-shape replay and mandatory post-migration compaction, refuse-newer.                                                                                                                                                                                                                                                                                                                    | Version gate (equal/older/newer), chained idempotent migrations across crash, an open-operation state mapped across a state-machine change and resuming correctly, lenient replay of superseded shapes, compaction retiring old bytes.                                                                                                                                                                                      |
+| R12 | **Surface completion**                 | Complete snapshots/watch, event catalog/order/filtering, telemetry instrumentation/schema freshness, public exports, backend parity, and remove any remaining dead scaffold code — including the S4 fake client.                                                                                                                                                                                                                                                                                                                                                  | Snapshot/event gap, attach during every live state, sensitive-event/content-free-telemetry assertions, full race/crash matrix on all backends.                                                                                                                                                                                                                                                                              |
 
 Existing source guidance:
 
@@ -2832,8 +3043,8 @@ Tree:
 7. An entry either decodes against its type's runtime schema or is corruption. Only a custom entry may omit payload data.
 8. Configuration and orchestration never enter the tree. Deleting every `op.*` and `pending.entry` register must leave a complete, valid conversation and ledger.
 9. A lane's leaf moves only by append or navigation.
-10. A branch segment chain, followed to its end, yields the full root path (§2.6).
-11. A missing parent is corruption — always (§1.2).
+10.   A branch segment chain, followed to its end, yields the full root path (§2.6).
+11.   A missing parent is corruption — always (§1.2).
 
 Operations:
 
@@ -2852,20 +3063,20 @@ Operations:
 
 Each race has exactly two durable histories. Test both, in manual drive, in both orders.
 
-| Race | Orders |
-|---|---|
-| `prompt` vs `prompt` on one lane | one accepts, one gets `LaneBusy` |
-| `abort` vs response settlement | marker first → normalized `aborted`; response first → stop reason preserved |
-| `abort` vs tool result commit | planned result synthesized; or the real result stands |
-| `abort` vs `before_run_end` follow-up | follow-up dropped; or committed and the run continues |
-| `cancelQueued` vs checkpoint consumption | `cancelled`; or `already_consumed` |
-| `setModel` vs generation step start | old snapshot used; or new snapshot used |
-| `abort` vs structural commit | `aborted` with no entry; or `completed` |
-| `nextRun` vs acceptance | captured by this run; or stays for the next |
-| manual-compaction reservation vs idle tree write | reservation first → write waits; write first → preparation uses the new leaf |
-| deferred write vs abort | write survives abort either way |
-| `close` vs parked manual action | action rejected unexecuted; durable state is the committed prefix |
-| `close` vs settlement | settlement abandoned, state stays `effect_pending`; or it committed before the flag was set |
+| Race                                             | Orders                                                                                      |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| `prompt` vs `prompt` on one lane                 | one accepts, one gets `LaneBusy`                                                            |
+| `abort` vs response settlement                   | marker first → normalized `aborted`; response first → stop reason preserved                 |
+| `abort` vs tool result commit                    | planned result synthesized; or the real result stands                                       |
+| `abort` vs `before_run_end` follow-up            | follow-up dropped; or committed and the run continues                                       |
+| `cancelQueued` vs checkpoint consumption         | `cancelled`; or `already_consumed`                                                          |
+| `setModel` vs generation step start              | old snapshot used; or new snapshot used                                                     |
+| `abort` vs structural commit                     | `aborted` with no entry; or `completed`                                                     |
+| `nextRun` vs acceptance                          | captured by this run; or stays for the next                                                 |
+| manual-compaction reservation vs idle tree write | reservation first → write waits; write first → preparation uses the new leaf                |
+| deferred write vs abort                          | write survives abort either way                                                             |
+| `close` vs parked manual action                  | action rejected unexecuted; durable state is the committed prefix                           |
+| `close` vs settlement                            | settlement abandoned, state stays `effect_pending`; or it committed before the flag was set |
 
 ## 9.3 Test tiers
 
@@ -2893,28 +3104,28 @@ One corruption assertion constructs an `aborted` response with running control d
 
 # Appendix A — Glossary
 
-| Term | Meaning |
-|---|---|
-| **Entry** | Write-once conversation record: placement and payload in one row. Its id is the public entry id. |
-| **Register** | Namespaced mutable cell holding its current typed value directly. Overwrite replaces; delete removes the key. |
-| **Usage row** | Append-only cost ledger row. Never modified, never deleted. |
-| **Pending entry** | Unplaced content in a `pending.entry` register keyed by its reserved entry id, until placement or cancellation. |
-| **Session** | One conversation: tree, facts, ledger, lanes. |
-| **Lane** | Named cursor into the tree with its own config, queues, and one operation. |
-| **Operation** | One accepted unit of work: run, compaction, or navigation. |
-| **Effect** | Anything not pure computation: commit, provider request, tool, hook, timer. |
-| **Repeat-sensitive effect** | One whose repetition is observable outside the harness. |
-| **Operation state** | The complete state of one operation at one moment — the `op.state` register, the program counter. |
-| **Reserved id** | An id minted before its content exists: a string in `op.state` (settlement family) or a `pending.entry` key (queued content). |
-| **Follower id** | An id minted with its leader's 48-bit timestamp so a call/result group shares one time prefix (§1.2). |
-| **Lane mutation line** | Per-lane serialization point where all state-dependent mutations queue. |
-| **Control** | Orthogonal cancellation flag: `running` or `cancel_requested`. |
-| **Checkpoint** | The state between turns where queues, writes, and finishing are decided. |
-| **Continuation** | Durable answer to "does this run still owe an assistant turn?" |
-| **Terminal transaction** | The commit that deletes an operation's registers, writes `lane.lastResult`, and clears `currentOperationId`. |
-| **Segment** | A branch-index range that references an older branch instead of copying it. |
-| **External finalization** | A terminal transaction committed from outside the live drive; the drive detects absent registers, stops without writing, and resolves from `lane.lastResult` (§4.9). |
-| **Precise rewrite** | The administrative copy-retained-and-swap rebuild of a session store — the sole sanctioned path that removes entries or usage rows (§2.9). |
+| Term                        | Meaning                                                                                                                                                              |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Entry**                   | Write-once conversation record: placement and payload in one row. Its id is the public entry id.                                                                     |
+| **Register**                | Namespaced mutable cell holding its current typed value directly. Overwrite replaces; delete removes the key.                                                        |
+| **Usage row**               | Append-only cost ledger row. Never modified, never deleted.                                                                                                          |
+| **Pending entry**           | Unplaced content in a `pending.entry` register keyed by its reserved entry id, until placement or cancellation.                                                      |
+| **Session**                 | One conversation: tree, facts, ledger, lanes.                                                                                                                        |
+| **Lane**                    | Named cursor into the tree with its own config, queues, and one operation.                                                                                           |
+| **Operation**               | One accepted unit of work: run, compaction, or navigation.                                                                                                           |
+| **Effect**                  | Anything not pure computation: commit, provider request, tool, hook, timer.                                                                                          |
+| **Repeat-sensitive effect** | One whose repetition is observable outside the harness.                                                                                                              |
+| **Operation state**         | The complete state of one operation at one moment — the `op.state` register, the program counter.                                                                    |
+| **Reserved id**             | An id minted before its content exists: a string in `op.state` (settlement family) or a `pending.entry` key (queued content).                                        |
+| **Follower id**             | An id minted with its leader's 48-bit timestamp so a call/result group shares one time prefix (§1.2).                                                                |
+| **Lane mutation line**      | Per-lane serialization point where all state-dependent mutations queue.                                                                                              |
+| **Control**                 | Orthogonal cancellation flag: `running` or `cancel_requested`.                                                                                                       |
+| **Checkpoint**              | The state between turns where queues, writes, and finishing are decided.                                                                                             |
+| **Continuation**            | Durable answer to "does this run still owe an assistant turn?"                                                                                                       |
+| **Terminal transaction**    | The commit that deletes an operation's registers, writes `lane.lastResult`, and clears `currentOperationId`.                                                         |
+| **Segment**                 | A branch-index range that references an older branch instead of copying it.                                                                                          |
+| **External finalization**   | A terminal transaction committed from outside the live drive; the drive detects absent registers, stops without writing, and resolves from `lane.lastResult` (§4.9). |
+| **Precise rewrite**         | The administrative copy-retained-and-swap rebuild of a session store — the sole sanctioned path that removes entries or usage rows (§2.9).                           |
 
 # Appendix B — Coding-agent v3-format compatibility
 

@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { NodeExecutionEnv } from "@earendil-works/pi-agent-core/node";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { createNodeSqliteFactory, createSqliteSessionSearch, SqliteSessionRepository } from "../src/index.ts";
 import { createSetupFailureSqlite, createTempDir, createUserMessage, getSqliteEntries } from "./test-utils.ts";
 
@@ -27,7 +27,11 @@ describe("SQLite FTS5 session search", () => {
 		const databasePath = join(root, "sessions.sqlite");
 		await using fixture = createSqliteFixture({ env, sqlite, databasePath });
 		const { repository: repo, search } = fixture;
-		const included = await repo.create({ cwd: root, id: "included", metadata: { name: "application-owned" } });
+		const included = await repo.create({
+			cwd: root,
+			id: "included",
+			metadata: { name: "application-owned" },
+		});
 		const excluded = await repo.create({ cwd: `${root}/other`, id: "excluded" });
 		const entryId = await included.appendMessage(createUserMessage("Find the auth defect"));
 		await included.setName("Canonical name");
@@ -76,7 +80,11 @@ describe("SQLite FTS5 session search", () => {
 		await session.setName(undefined);
 
 		const [result] = await collect(search.search("auth"));
-		expect(result).toMatchObject({ sessionId: "session-1", entryId, metadata: { id: "session-1" } });
+		expect(result).toMatchObject({
+			sessionId: "session-1",
+			entryId,
+			metadata: { id: "session-1" },
+		});
 		expect(result?.metadata).not.toHaveProperty("name");
 	});
 

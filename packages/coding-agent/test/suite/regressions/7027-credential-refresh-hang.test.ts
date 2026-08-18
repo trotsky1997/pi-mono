@@ -1,5 +1,5 @@
 import type { Api, Model, Provider } from "@earendil-works/pi-ai";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { AuthStorage } from "../../../src/core/auth-storage.ts";
 import { ModelRuntime } from "../../../src/core/model-runtime.ts";
 import { InteractiveMode } from "../../../src/modes/interactive/interactive-mode.ts";
@@ -62,7 +62,11 @@ describe("issues #7027 and #7113 credential refresh hang", () => {
 			},
 		};
 		const credentials = AuthStorage.inMemory();
-		const runtime = await ModelRuntime.create({ credentials, modelsPath: null, allowModelNetwork: false });
+		const runtime = await ModelRuntime.create({
+			credentials,
+			modelsPath: null,
+			allowModelNetwork: false,
+		});
 		runtime.registerNativeProvider(provider);
 		await runtime.refresh({ allowNetwork: false, providers: [provider.id] });
 

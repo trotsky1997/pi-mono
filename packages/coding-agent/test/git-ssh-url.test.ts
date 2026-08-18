@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { parseGitUrl } from "../src/utils/git.ts";
 
 describe("Git URL Parsing", () => {

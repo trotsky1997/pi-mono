@@ -6,7 +6,7 @@
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
 import { Type } from "typebox";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { createHarness, createHarnessWithExtensions, type Harness } from "./test-harness.ts";
 
 describe("test harness", () => {
@@ -313,8 +313,18 @@ describe("test harness", () => {
 				path: command.sourceInfo.path,
 			})),
 		).toEqual([
-			{ name: "shared-cmd", invocationName: "shared-cmd:1", description: "Alpha command", path: "<alpha>" },
-			{ name: "shared-cmd", invocationName: "shared-cmd:2", description: "Beta command", path: "<beta>" },
+			{
+				name: "shared-cmd",
+				invocationName: "shared-cmd:1",
+				description: "Alpha command",
+				path: "<alpha>",
+			},
+			{
+				name: "shared-cmd",
+				invocationName: "shared-cmd:2",
+				description: "Beta command",
+				path: "<beta>",
+			},
 		]);
 
 		await runner!.getCommand("shared-cmd:1")?.handler("first", runner!.createCommandContext());
