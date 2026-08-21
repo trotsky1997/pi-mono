@@ -37,6 +37,7 @@ import { createProjectTrustContext } from "./cli/project-trust.ts";
 import { runReflectCommand } from "./cli/reflect.ts";
 import { selectSession } from "./cli/session-picker.ts";
 import { shouldRunFirstTimeSetup, showFirstTimeSetup, showStartupSelector } from "./cli/startup-ui.ts";
+import { runWebCommand } from "./cli/web.ts";
 import {
 	APP_NAME,
 	CONFIG_DIR_NAME,
@@ -614,6 +615,15 @@ export async function main(args: string[], options?: MainOptions) {
 	if (args[0] === "computer" || args[0] === "browser") {
 		try {
 			process.exitCode = await runCuaCommand(args[0], args.slice(1));
+		} catch (error) {
+			console.error(chalk.red("Error: " + (error instanceof Error ? error.message : String(error))));
+			process.exitCode = 1;
+		}
+		return;
+	}
+	if (args[0] === "web") {
+		try {
+			process.exitCode = await runWebCommand(args.slice(1));
 		} catch (error) {
 			console.error(chalk.red("Error: " + (error instanceof Error ? error.message : String(error))));
 			process.exitCode = 1;

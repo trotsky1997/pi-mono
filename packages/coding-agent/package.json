@@ -53,6 +53,7 @@
 		"prepublishOnly": "pnpm run clean && pnpm run build"
 	},
 	"dependencies": {
+		"@agegr/pi-web": "0.8.9",
 		"@earendil-works/pi-agent-core": "workspace:^",
 		"@earendil-works/pi-ai": "workspace:^",
 		"@earendil-works/pi-client": "workspace:^",

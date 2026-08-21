@@ -241,9 +241,10 @@ ${chalk.bold("Commands:")}
   ${APP_NAME} lsp <command>             Use centralized LSP, formatter, and analyzer services
   ${APP_NAME} debug <command>           Use centralized DAP debug sessions
   ${APP_NAME} reflect <command>         Inspect and invoke live runtime resources
+  ${APP_NAME} web [options]             Start the local Pi Web browser UI
   ${APP_NAME} computer <args...>        Run open-computer-use
   ${APP_NAME} browser <args...>         Run open-browser-use
-  ${APP_NAME} <command> --help          Show help for install/remove/uninstall/update/list/config/auth/mcp/lsp/debug/reflect/computer/browser
+  ${APP_NAME} <command> --help          Show help for install/remove/uninstall/update/list/config/auth/mcp/lsp/debug/reflect/web/computer/browser
 
 ${chalk.bold("Options:")}
   --provider <name>              Provider name (default: google)

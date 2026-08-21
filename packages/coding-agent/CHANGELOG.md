@@ -25,6 +25,7 @@
 - Added `pi computer` and `pi browser` commands plus atomic reflected `pi://computer` and `pi://browser` resources. Computer Use calls now run the OCU-compatible nine-tool protocol through one process-isolated OMP native desktop session with persistent screenshots and AX references; the upstream CLIs remain available for auxiliary commands.
 - Added `/hookify` for hot Markdown hook rules and `/skillify` for capturing a validated session workflow as a reusable Pi skill.
 - Added reflected global and project OKF memory documents with JSON metadata, keywords, Wikipedia-style links and backlinks, atomic persistence, grep/glob lookup, recall/use counts, and mandatory per-recall callback comments.
+- Added `pi web` for launching the bundled Pi Web browser interface over the current Pi configuration and sessions.
 
 ### Changed
 
