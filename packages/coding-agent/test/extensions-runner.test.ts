@@ -876,7 +876,7 @@ describe("ExtensionRunner", () => {
 	});
 
 	describe("provider registration", () => {
-		it("bindCore ignores invalid queued registrations and reports extension error", async () => {
+		it("bindCore rejects invalid queued registrations and reports extension error", async () => {
 			const runtime = createExtensionRuntime();
 			runtime.registerProvider(
 				"broken-provider",
@@ -892,7 +892,9 @@ describe("ExtensionRunner", () => {
 			const errors: string[] = [];
 			runner.onError((error) => errors.push(`${error.extensionPath}: ${error.error}`));
 
-			expect(() => runner.bindCore(extensionActions, extensionContextActions)).not.toThrow();
+			expect(() => runner.bindCore(extensionActions, extensionContextActions)).toThrow(
+				"Extension provider registration failed",
+			);
 			expect(errors).toEqual([
 				'/tmp/broken-extension.ts: Provider broken-provider: "api" is required when registering streamSimple.',
 			]);

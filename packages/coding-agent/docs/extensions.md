@@ -373,7 +373,7 @@ A `project_trust` handler must return `{ trusted: "yes" | "no" | "undecided" }`.
 
 #### resources_discover
 
-Fired after `session_start` so extensions can contribute additional skill, prompt, and theme paths.
+Fired after `session_start` so extensions can contribute additional skill paths.
 The startup path uses `reason: "startup"`. Reload uses `reason: "reload"`.
 
 ```typescript
@@ -382,8 +382,6 @@ pi.on("resources_discover", async (event, _ctx) => {
 	// event.reason - "startup" | "reload"
 	return {
 		skillPaths: ["/path/to/skills"],
-		promptPaths: ["/path/to/prompts"],
-		themePaths: ["/path/to/themes"],
 	};
 });
 ```
@@ -546,7 +544,6 @@ pi.on("before_agent_start", async (event, ctx) => {
 	//   .promptGuidelines - custom guideline bullets
 	//   .appendSystemPrompt - text from --append-system-prompt flags
 	//   .cwd - working directory
-	//   .contextFiles - AGENTS.md files and other loaded context files
 	//   .skills - loaded skills
 
 	return {
@@ -562,7 +559,7 @@ pi.on("before_agent_start", async (event, ctx) => {
 });
 ```
 
-The `systemPromptOptions` field gives extensions access to the same structured data Pi uses to build the system prompt. This lets you inspect what Pi has loaded — custom prompts, guidelines, tool snippets, context files, skills — without re-discovering resources or re-parsing flags. Use it when your extension needs to make deep, informed changes to the system prompt while respecting user-provided configuration.
+The `systemPromptOptions` field gives extensions access to the same structured data Pi uses to build the system prompt. This lets you inspect what Pi has loaded — custom prompts, guidelines, tool snippets, and skills — without re-discovering resources or re-parsing flags. Use it when your extension needs to make deep, informed changes to the system prompt while respecting user-provided configuration.
 
 Inside `before_agent_start`, `event.systemPrompt` and `ctx.getSystemPrompt()` both reflect the chained system prompt as of the current handler. Later `before_agent_start` handlers can still modify it again.
 
@@ -780,7 +777,7 @@ Behavior guarantees:
 import { isToolCallEventType } from "@earendil-works/pi-coding-agent";
 
 pi.on("tool_call", async (event, ctx) => {
-	// event.toolName - "bash", "read", "write", "edit", etc.
+	// event.toolName - "bash", "write", "edit", etc.
 	// event.toolCallId
 	// event.input - tool parameters (mutable)
 
@@ -792,11 +789,6 @@ pi.on("tool_call", async (event, ctx) => {
 		if (event.input.command.includes("rm -rf")) {
 			return { block: true, reason: "Dangerous command", terminate: true };
 		}
-	}
-
-	if (isToolCallEventType("read", event)) {
-		// event.input is { path: string; offset?: number; limit?: number }
-		console.log(`Reading: ${event.input.path}`);
 	}
 });
 ```
@@ -895,19 +887,18 @@ pi.on("user_bash", (event, ctx) => {
 
 #### input
 
-Fired when user input is received, after extension commands are checked but before skill and template expansion. The event sees the raw input text, so `/skill:foo` and `/template` are not yet expanded.
+Fired when user input is received, after extension commands are checked but before skill expansion. The event sees the raw input text, so `/skill:foo` is not yet expanded.
 
 **Processing order:**
 
 1. Extension commands (`/cmd`) checked first - if found, handler runs and input event is skipped
 2. `input` event fires - can intercept, transform, or handle
 3. If not handled: skill commands (`/skill:name`) expanded to skill content
-4. If not handled: prompt templates (`/template`) expanded to template content
-5. Agent processing begins (`before_agent_start`, etc.)
+4. Agent processing begins (`before_agent_start`, etc.)
 
 ```typescript
 pi.on("input", async (event, ctx) => {
-	// event.text - raw input (before skill/template expansion)
+	// event.text - raw input (before skill expansion)
 	// event.images - attached images, if any
 	// event.source - "interactive" (typed), "rpc" (API), or "extension" (via sendUserMessage)
 	// event.streamingBehavior - "steer" | "followUp" | undefined
@@ -1104,10 +1095,9 @@ Returns the base inputs Pi currently uses to build the system prompt.
 
 ```typescript
 const options = ctx.getSystemPromptOptions();
-const contextPaths = options.contextFiles?.map((file) => file.path) ?? [];
 ```
 
-This has the same shape and mutability as `before_agent_start` `event.systemPromptOptions`: custom prompt, active tools, tool snippets, prompt guidelines, appended system prompt text, cwd, loaded context files, and loaded skills. It may include full context file contents, so treat it as sensitive extension-local data and avoid exposing it through command lists, logs, or autocomplete metadata.
+This has the same shape and mutability as `before_agent_start` `event.systemPromptOptions`: custom prompt, active tools, tool snippets, prompt guidelines, appended system prompt text, cwd, and loaded skills.
 
 This reports the current base prompt inputs. It does not include per-turn `before_agent_start` chained system-prompt changes, later `context` event message mutations, or `before_provider_request` payload rewrites.
 
@@ -1299,7 +1289,7 @@ Run the same runtime reload flow used by automatic file watching.
 
 ```typescript
 pi.registerCommand("reload-runtime", {
-	description: "Reload extensions, skills, prompts, themes, and context files",
+	description: "Reload extensions, skills, and prompts",
 	handler: async (_args, ctx) => {
 		await ctx.reload();
 		return;
@@ -1328,7 +1318,7 @@ import { Type } from "typebox";
 
 export default function (pi: ExtensionAPI) {
 	pi.registerCommand("reload-runtime", {
-		description: "Reload extensions, skills, prompts, themes, and context files",
+		description: "Reload extensions, skills, and prompts",
 		handler: async (_args, ctx) => {
 			await ctx.reload();
 			return;
@@ -1338,7 +1328,7 @@ export default function (pi: ExtensionAPI) {
 	pi.registerTool({
 		name: "reload_runtime",
 		label: "Reload Runtime",
-		description: "Reload extensions, skills, prompts, themes, and context files",
+		description: "Reload extensions, skills, and prompts",
 		parameters: Type.Object({}),
 		async execute() {
 			pi.sendUserMessage("/reload-runtime", { deliverAs: "followUp" });
@@ -1449,8 +1439,8 @@ pi.sendUserMessage([
 pi.sendUserMessage("Focus on error handling", { deliverAs: "steer" });
 pi.sendUserMessage("And then summarize", { deliverAs: "followUp" });
 
-// Opt in to extension command dispatch and skill/prompt template expansion
-pi.sendUserMessage("/review src/index.ts", { expandPromptTemplates: true });
+// Opt in to extension and skill command dispatch
+pi.sendUserMessage("/skill:review src/index.ts", { dispatchCommands: true });
 ```
 
 **Options:**
@@ -1458,7 +1448,7 @@ pi.sendUserMessage("/review src/index.ts", { expandPromptTemplates: true });
 - `deliverAs` - Required when agent is streaming:
    - `"steer"` - Queues the message for delivery after the current assistant turn finishes executing its tool calls
    - `"followUp"` - Waits for agent to finish all tools
-- `expandPromptTemplates` - Dispatch extension commands and expand skill commands and prompt templates. Defaults to `false`.
+- `dispatchCommands` - Dispatch extension commands and expand skill commands. Defaults to `false`.
 
 When not streaming, the message is sent immediately and triggers a new turn. When streaming without `deliverAs`, throws an error.
 
@@ -1555,8 +1545,8 @@ pi.registerCommand("deploy", {
 
 ### pi.getCommands()
 
-Get the slash commands available for invocation via `prompt` in the current session. Includes extension commands, prompt templates, and skill commands.
-The list matches the RPC `get_commands` ordering: extensions first, then templates, then skills.
+Get the slash commands available for invocation via `prompt` in the current session. Includes extension commands and skill commands.
+The list matches the RPC `get_commands` ordering: extensions first, then skills.
 
 ```typescript
 const commands = pi.getCommands();
@@ -1675,19 +1665,19 @@ const result = await pi.exec("git", ["status"], { signal, timeout: 5000 });
 Manage active tools. This works for both built-in tools and dynamically registered tools. `pi.getActiveTools()` returns the active tool names as `string[]`; `pi.getAllTools()` returns metadata for all configured tools.
 
 ```typescript
-const active = pi.getActiveTools(); // ["read", "bash", ...]
+const active = pi.getActiveTools(); // ["bash", "edit", ...]
 const all = pi.getAllTools();
 // all = [{
-//   name: "read",
-//   description: "Read file contents...",
+//   name: "bash",
+//   description: "Execute bash commands...",
 //   parameters: ...,
-//   promptGuidelines: ["Use read to examine files instead of cat or sed."],
-//   sourceInfo: { path: "<builtin:read>", source: "builtin", scope: "temporary", origin: "top-level" }
+//   promptGuidelines: ["Use bash for file operations."],
+//   sourceInfo: { path: "<builtin:bash>", source: "builtin", scope: "temporary", origin: "top-level" }
 // }, ...]
 const builtinTools = all.filter((t) => t.sourceInfo.source === "builtin");
 const extensionTools = all.filter((t) => t.sourceInfo.source !== "builtin" && t.sourceInfo.source !== "sdk");
 pi.setActiveTools([...new Set([...active, "my_custom_tool"])]); // Keep current tools and enable my_custom_tool
-pi.setActiveTools(["read", "bash"]); // Switch to read-only
+pi.setActiveTools(["bash"]); // Switch to shell-only
 ```
 
 `pi.getAllTools()` returns `name`, `description`, `parameters`, `promptGuidelines`, and `sourceInfo`.
@@ -2075,12 +2065,7 @@ pi.registerTool({
 
 ### Overriding Built-in Tools
 
-Extensions can override built-in tools (`read`, `bash`, `edit`, `write`) by registering a tool with the same name. Interactive mode displays a warning when this happens.
-
-```bash
-# Extension's read tool replaces built-in read
-pi -e ./tool-override.ts
-```
+Extensions can override built-in tools (`bash`, `edit`, `write`) by registering a tool with the same name. Interactive mode displays a warning when this happens.
 
 Alternatively, use `--no-builtin-tools` to start without any built-in tools while keeping extension tools enabled:
 
@@ -2088,8 +2073,6 @@ Alternatively, use `--no-builtin-tools` to start without any built-in tools whil
 # No built-in tools, only extension tools
 pi --no-builtin-tools -e ./my-extension.ts
 ```
-
-See [examples/extensions/tool-override.ts](../examples/extensions/tool-override.ts) for a complete example that overrides `read` with logging and access control.
 
 **Rendering:** Built-in renderer inheritance is resolved per slot. Execution override and rendering override are independent. If your override omits `renderCall`, the built-in `renderCall` is used. If your override omits `renderResult`, the built-in `renderResult` is used. If your override omits both, the built-in renderer is used automatically (syntax highlighting, diffs, etc.). This lets you wrap built-in tools for logging or access control without reimplementing the UI.
 
@@ -2099,7 +2082,6 @@ See [examples/extensions/tool-override.ts](../examples/extensions/tool-override.
 
 Built-in tool implementations:
 
-- [read.ts](https://github.com/earendil-works/pi-mono/blob/main/packages/coding-agent/src/core/tools/read.ts) - `ReadToolDetails`
 - [bash.ts](https://github.com/earendil-works/pi-mono/blob/main/packages/coding-agent/src/core/tools/bash.ts) - `BashToolDetails`
 - [edit.ts](https://github.com/earendil-works/pi-mono/blob/main/packages/coding-agent/src/core/tools/edit.ts)
 - [write.ts](https://github.com/earendil-works/pi-mono/blob/main/packages/coding-agent/src/core/tools/write.ts)
@@ -2109,31 +2091,30 @@ Built-in tool implementations:
 Built-in tools support pluggable operations for delegating to remote systems (SSH, containers, etc.):
 
 ```typescript
-import { createReadTool, createBashTool, type ReadOperations } from "@earendil-works/pi-coding-agent";
+import { createBashTool, type BashOperations } from "@earendil-works/pi-coding-agent";
 
 // Create tool with custom operations
-const remoteRead = createReadTool(cwd, {
+const remoteBash = createBashTool(cwd, {
 	operations: {
-		readFile: (path) => sshExec(remote, `cat ${path}`),
-		access: (path) => sshExec(remote, `test -r ${path}`).then(() => {}),
+		exec: (command) => sshExec(remote, command),
 	},
 });
 
 // Register, checking flag at execution time
 pi.registerTool({
-	...remoteRead,
+	...remoteBash,
 	async execute(id, params, signal, onUpdate, _ctx) {
 		const ssh = getSshConfig();
 		if (ssh) {
-			const tool = createReadTool(cwd, { operations: createRemoteOps(ssh) });
+			const tool = createBashTool(cwd, { operations: createRemoteOps(ssh) });
 			return tool.execute(id, params, signal, onUpdate);
 		}
-		return localRead.execute(id, params, signal, onUpdate);
+		return localBash.execute(id, params, signal, onUpdate);
 	},
 });
 ```
 
-**Operations interfaces:** `ReadOperations`, `WriteOperations`, `EditOperations`, `BashOperations`, `LsOperations`, `GrepOperations`, `FindOperations`
+**Operations interfaces:** `WriteOperations`, `EditOperations`, `BashOperations`, `LsOperations`, `GrepOperations`, `FindOperations`
 
 For `user_bash`, extensions can reuse pi's local shell backend via `createLocalBashOperations()` instead of reimplementing local process spawning, shell resolution, and process-tree termination.
 
@@ -2672,15 +2653,7 @@ ctx.ui.setEditorComponent(
 );
 ctx.ui.setEditorComponent(undefined); // Restore default editor
 
-// Theme management (see themes.md for creating themes)
-const themes = ctx.ui.getAllThemes(); // [{ name: "dark", path: "/..." | undefined }, ...]
-const lightTheme = ctx.ui.getTheme("light"); // Load without switching
-const result = ctx.ui.setTheme("light"); // Switch by name
-if (!result.success) {
-	ctx.ui.notify(`Failed: ${result.error}`, "error");
-}
-ctx.ui.setTheme(lightTheme!); // Or switch by Theme object
-ctx.ui.theme.fg("accent", "styled text"); // Access current theme
+ctx.ui.theme.fg("accent", "styled text"); // Access the fixed styling palette
 ```
 
 Custom working-indicator frames are rendered verbatim. If you want colors, add them to the frame strings yourself, for example with `ctx.ui.theme.fg(...)`.
@@ -2891,9 +2864,9 @@ pi.registerEntryRenderer("my-card", (entry, options, theme) => {
 pi.appendEntry("my-card", { status: "done" });
 ```
 
-### Theme Colors
+### Styling Colors
 
-All render functions receive a `theme` object. See [themes.md](themes.md) for creating custom themes and the full color palette.
+All render functions receive a `theme` object containing the fixed application styling palette.
 
 ```typescript
 // Foreground colors
@@ -2955,7 +2928,6 @@ All examples in [examples/extensions/](../examples/extensions/).
 | `dynamic-tools.ts`             | Register tools after startup and during commands                                                                    | `registerTool`, `session_start`, `registerCommand`                                                                                |
 | `structured-output.ts`         | Final structured-output tool with `terminate: true`                                                                 | `registerTool`, terminating tool results                                                                                          |
 | `truncated-tool.ts`            | Output truncation example                                                                                           | `registerTool`, `truncateHead`                                                                                                    |
-| `tool-override.ts`             | Override built-in read tool                                                                                         | `registerTool` (same name as built-in)                                                                                            |
 | **Commands**                   |                                                                                                                     |                                                                                                                                   |
 | `pirate.ts`                    | Modify system prompt per-turn                                                                                       | `registerCommand`, `before_agent_start`                                                                                           |
 | `summarize.ts`                 | Conversation summary command                                                                                        | `registerCommand`, `ui.custom`                                                                                                    |
@@ -2997,7 +2969,6 @@ All examples in [examples/extensions/](../examples/extensions/).
 | `overlay-qa-tests.ts`          | Comprehensive overlay tests                                                                                         | `ui.custom`, all overlay options                                                                                                  |
 | `notify.ts`                    | Simple notifications                                                                                                | `ui.notify`                                                                                                                       |
 | `timed-confirm.ts`             | Dialogs with timeout                                                                                                | `ui.confirm` with timeout/signal                                                                                                  |
-| `mac-system-theme.ts`          | Auto-switch theme                                                                                                   | `setTheme`, `exec`                                                                                                                |
 | **Complex Extensions**         |                                                                                                                     |                                                                                                                                   |
 | `plan-mode/`                   | Full plan mode implementation                                                                                       | All event types, `registerCommand`, `registerShortcut`, `registerFlag`, `setStatus`, `setWidget`, `sendMessage`, `setActiveTools` |
 | `preset.ts`                    | Saveable presets (model, tools, thinking)                                                                           | `registerCommand`, `registerShortcut`, `registerFlag`, `setModel`, `setActiveTools`, `setThinkingLevel`, `appendEntry`            |

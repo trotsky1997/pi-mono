@@ -20,10 +20,17 @@ export {
 	type ModelCycleResult,
 	type ParsedSkillBlock,
 	type PromptOptions,
+	type ReloadOptions,
 	parseSkillBlock,
 	type SessionStats,
 } from "./core/agent-session.ts";
 export { readStoredCredential } from "./core/auth-storage.ts";
+export {
+	CodeIntelligenceService,
+	type CodeIntelligenceDoctor,
+	type FileCommandResult,
+	type LspStatus,
+} from "./core/code-intelligence.ts";
 // Compaction
 export {
 	type BranchPreparation,
@@ -50,6 +57,16 @@ export {
 	shouldCompact,
 } from "./core/compaction/index.ts";
 export { createEventBus, type EventBus, type EventBusController } from "./core/event-bus.ts";
+export {
+	type HookEffectSink,
+	type HookEvent,
+	type HookEventName,
+	type HookRule,
+	type HookRunResult,
+	HookService,
+	type HookSnapshot,
+} from "./core/hook-service.ts";
+export { type DebugActionInput, type DebugSessionSummary, DebugService } from "./core/debug-service.ts";
 // Extension system
 export type {
 	AgentEndEvent,
@@ -112,7 +129,6 @@ export type {
 	ProjectTrustHandler,
 	ProviderConfig,
 	ProviderModelConfig,
-	ReadToolCallEvent,
 	RegisteredCommand,
 	RegisteredTool,
 	ResolvedCommand,
@@ -154,7 +170,6 @@ export {
 	ExtensionRunner,
 	isBashToolResult,
 	isEditToolResult,
-	isReadToolResult,
 	isToolCallEventType,
 	isWriteToolResult,
 	wrapRegisteredTool,
@@ -188,8 +203,48 @@ export type {
 	ResolvedResource,
 } from "./core/package-manager.ts";
 export { DefaultPackageManager } from "./core/package-manager.ts";
-export type { ResourceCollision, ResourceDiagnostic, ResourceLoader } from "./core/resource-loader.ts";
-export { DefaultResourceLoader, loadProjectContextFiles } from "./core/resource-loader.ts";
+export type {
+	ResourceChange,
+	ResourceChangeKind,
+	ResourceCollision,
+	ResourceDiagnostic,
+	ResourceLoadTransaction,
+	ResourceLoader,
+} from "./core/resource-loader.ts";
+export { DefaultResourceLoader } from "./core/resource-loader.ts";
+export { type AtomicOperation, AtomicTransaction, executeAtomic } from "./core/transaction.ts";
+export { InternalUrlRouter, type InternalUrlRoute } from "./core/internal-url-router.ts";
+export {
+	ResourceRegistry,
+	ReflectResourceError,
+	type ReflectActor,
+	type ReflectCallContext,
+	type ReflectInterface,
+	type ReflectMethod,
+	type ReflectMethodDescriptor,
+	type ReflectRealm,
+	type ReflectResourceChange,
+	type ReflectResourceDescriptor,
+	type ReflectResourceRegistration,
+	type PreparedResourceTransaction,
+} from "./core/resource-registry.ts";
+export {
+	ReflectServer,
+	REFLECT_TRANSACTION_TIMEOUT_MS,
+	requestReflect,
+	type ReflectClientRequest,
+	type ReflectRequest,
+	type ReflectResponse,
+	type ReflectServerOptions,
+	type ReflectWireMethod,
+	type ReflectWireChange,
+	type ReflectWireResource,
+} from "./core/resource-reflect.ts";
+export {
+	createHostedRegistration,
+	ReflectResourceHost,
+	type ReflectHostedResource,
+} from "./core/reflect-resource-host.ts";
 // SDK for programmatic usage
 export {
 	AgentSessionRuntime,
@@ -210,10 +265,7 @@ export {
 	// Tool factories (for custom cwd)
 	createCodingTools,
 	createEditTool,
-	createReadOnlyTools,
-	createReadTool,
 	createWriteTool,
-	type PromptTemplate,
 } from "./core/sdk.ts";
 export {
 	type BranchSummaryEntry,
@@ -250,6 +302,7 @@ export {
 	type RetrySettings,
 	SettingsManager,
 	type SettingsManagerCreateOptions,
+	type SettingsManagerState,
 	type TuiMode,
 } from "./core/settings-manager.ts";
 // Skills
@@ -275,7 +328,6 @@ export {
 	createBashToolDefinition,
 	createEditToolDefinition,
 	createLocalBashOperations,
-	createReadToolDefinition,
 	createWriteToolDefinition,
 	DEFAULT_MAX_BYTES,
 	DEFAULT_MAX_LINES,
@@ -284,10 +336,6 @@ export {
 	type EditToolInput,
 	type EditToolOptions,
 	formatSize,
-	type ReadOperations,
-	type ReadToolDetails,
-	type ReadToolInput,
-	type ReadToolOptions,
 	type ToolsOptions,
 	type TruncationOptions,
 	type TruncationResult,
@@ -354,7 +402,6 @@ export {
 	SettingsSelectorComponent,
 	ShowImagesSelectorComponent,
 	SkillInvocationMessageComponent,
-	ThemeSelectorComponent,
 	ThinkingSelectorComponent,
 	ToolExecutionComponent,
 	type ToolExecutionOptions,
@@ -364,7 +411,7 @@ export {
 	UserMessageSelectorComponent,
 	type VisualTruncateResult,
 } from "./modes/interactive/components/index.ts";
-// Theme utilities for custom tools and extensions
+// Styling utilities for custom tools and extensions
 export {
 	getLanguageFromPath,
 	getMarkdownTheme,

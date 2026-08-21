@@ -14,8 +14,6 @@ The runtime example shows how to build a recreate function that closes over proc
 | `04-skills.ts`             | Discover, filter, or replace skills            |
 | `05-tools.ts`              | Built-in tool allowlists                       |
 | `06-extensions.ts`         | Logging, blocking, result modification         |
-| `07-context-files.ts`      | AGENTS.md context files                        |
-| `08-slash-commands.ts`     | File-based slash commands                      |
 | `09-api-keys-and-oauth.ts` | API key resolution, OAuth config               |
 | `10-settings.ts`           | Override compaction, retry, terminal settings  |
 | `11-sessions.ts`           | In-memory, persistent, continue, list sessions |
@@ -58,7 +56,7 @@ await loader.reload();
 const { session } = await createAgentSession({ resourceLoader: loader, modelRuntime });
 
 // Read-only
-const { session } = await createAgentSession({ tools: ["read"], modelRuntime });
+const { session } = await createAgentSession({ tools: ["bash"], modelRuntime });
 
 // In-memory
 const { session } = await createAgentSession({
@@ -77,8 +75,6 @@ const resourceLoader = new DefaultResourceLoader({
 	systemPromptOverride: () => "You are helpful.",
 	extensionFactories: [myExtension],
 	skillsOverride: () => ({ skills: [], diagnostics: [] }),
-	agentsFilesOverride: () => ({ agentsFiles: [] }),
-	promptsOverride: () => ({ prompts: [], diagnostics: [] }),
 });
 await resourceLoader.reload();
 
@@ -86,7 +82,7 @@ const { session } = await createAgentSession({
 	model,
 	modelRuntime: customRuntime,
 	resourceLoader,
-	tools: ["read", "bash", "my_tool"],
+	tools: ["bash", "my_tool"],
 	customTools: [myTool],
 	sessionManager: SessionManager.inMemory(),
 	settingsManager: SettingsManager.inMemory(),
@@ -103,18 +99,18 @@ await session.prompt("Hello");
 
 ## Options
 
-| Option            | Default                                              | Description                                                                |
-| ----------------- | ---------------------------------------------------- | -------------------------------------------------------------------------- |
-| `modelRuntime`    | Runtime using `agentDir/auth.json` and `models.json` | Canonical model and authentication runtime                                 |
-| `cwd`             | `process.cwd()`                                      | Working directory                                                          |
-| `agentDir`        | `~/.pi/agent`                                        | Config directory                                                           |
-| `model`           | From settings/first available                        | Model to use                                                               |
-| `thinkingLevel`   | From settings/"off"                                  | off, low, medium, high                                                     |
-| `tools`           | `["read", "bash", "edit", "write"]` built-ins        | Allowlist tool names across built-in, extension, and custom tools          |
-| `customTools`     | `[]`                                                 | Additional tool definitions                                                |
-| `resourceLoader`  | DefaultResourceLoader                                | Resource loader for extensions, skills, prompts, themes, and context files |
-| `sessionManager`  | `SessionManager.create(cwd)`                         | Persistence                                                                |
-| `settingsManager` | `SettingsManager.create(cwd, agentDir)`              | Settings overrides                                                         |
+| Option            | Default                                              | Description                                                       |
+| ----------------- | ---------------------------------------------------- | ----------------------------------------------------------------- |
+| `modelRuntime`    | Runtime using `agentDir/auth.json` and `models.json` | Canonical model and authentication runtime                        |
+| `cwd`             | `process.cwd()`                                      | Working directory                                                 |
+| `agentDir`        | `~/.pi/agent`                                        | Config directory                                                  |
+| `model`           | From settings/first available                        | Model to use                                                      |
+| `thinkingLevel`   | From settings/"off"                                  | off, low, medium, high                                            |
+| `tools`           | `["bash", "edit", "write"]` built-ins                | Allowlist tool names across built-in, extension, and custom tools |
+| `customTools`     | `[]`                                                 | Additional tool definitions                                       |
+| `resourceLoader`  | DefaultResourceLoader                                | Resource loader for extensions, skills, and system prompts        |
+| `sessionManager`  | `SessionManager.create(cwd)`                         | Persistence                                                       |
+| `settingsManager` | `SettingsManager.create(cwd, agentDir)`              | Settings overrides                                                |
 
 ## Events
 

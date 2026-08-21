@@ -9,6 +9,7 @@ import {
 import { existsSync, readFileSync } from "fs";
 import { join } from "path";
 import { getAgentDir } from "../config.ts";
+import type { AtomicOperation } from "./transaction.ts";
 
 export interface AppKeybindings {
 	"app.interrupt": true;
@@ -328,13 +329,11 @@ function orderKeybindingsConfig(config: Record<string, unknown>): Record<string,
 
 function loadRawConfig(path: string): Record<string, unknown> | undefined {
 	if (!existsSync(path)) return undefined;
-	try {
-		const parsed = JSON.parse(readFileSync(path, "utf-8")) as unknown;
-		if (typeof parsed !== "object" || parsed === null) return undefined;
-		return parsed as Record<string, unknown>;
-	} catch {
-		return undefined;
+	const parsed = JSON.parse(readFileSync(path, "utf-8")) as unknown;
+	if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+		throw new Error(`Invalid keybindings file ${path}: expected an object`);
 	}
+	return parsed as Record<string, unknown>;
 }
 
 export class KeybindingsManager extends TuiKeybindingsManager {
@@ -352,8 +351,20 @@ export class KeybindingsManager extends TuiKeybindingsManager {
 	}
 
 	reload(): void {
-		if (!this.configPath) return;
-		this.setUserBindings(KeybindingsManager.loadFromFile(this.configPath));
+		const operation = this.prepareReload();
+		operation.commit();
+		operation.finalize();
+	}
+
+	prepareReload(): AtomicOperation {
+		if (!this.configPath) return { commit: () => {}, rollback: () => {}, finalize: () => {} };
+		const previous = this.getUserBindings();
+		const next = KeybindingsManager.loadFromFile(this.configPath);
+		return {
+			commit: () => this.setUserBindings(next),
+			rollback: () => this.setUserBindings(previous),
+			finalize: () => {},
+		};
 	}
 
 	getEffectiveConfig(): KeybindingsConfig {

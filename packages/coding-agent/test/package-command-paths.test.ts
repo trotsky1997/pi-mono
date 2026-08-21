@@ -46,8 +46,6 @@ describe("package commands", () => {
 				metadata: { source, scope, origin: "package", baseDir: packageRoot },
 			})),
 			skills: [],
-			prompts: [],
-			themes: [],
 		};
 	}
 

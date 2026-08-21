@@ -46,13 +46,15 @@ import {
 	resetApiProviders,
 	streamSimple,
 } from "@earendil-works/pi-ai/compat";
-import { getThemeByName, theme } from "../modes/interactive/theme/theme.ts";
+import { theme } from "../modes/interactive/theme/theme.ts";
 import { stripFrontmatter } from "../utils/frontmatter.ts";
 import { resolvePath } from "../utils/paths.ts";
 import { sleep } from "../utils/sleep.ts";
 import { normalizeToolResultImages } from "../utils/tool-result-images.ts";
 import { formatNoApiKeyFoundMessage, formatNoModelSelectedMessage } from "./auth-guidance.ts";
 import { type BashResult, executeBashWithOperations } from "./bash-executor.ts";
+import type { CodeIntelligenceService } from "./code-intelligence.ts";
+import { type HookEffectSink, type HookService } from "./hook-service.ts";
 import {
 	type CompactionPreparation,
 	type CompactionResult,
@@ -96,21 +98,32 @@ import {
 	wrapRegisteredTools,
 } from "./extensions/index.ts";
 import { emitSessionShutdownEvent } from "./extensions/runner.ts";
+import { applyHttpProxySettings, configureHttpDispatcher } from "./http-dispatcher.ts";
 import type { BashExecutionMessage, CustomMessage } from "./messages.ts";
 import { ModelRegistry } from "./model-registry.ts";
 import type { ModelRuntime } from "./model-runtime.ts";
-import { expandPromptTemplate, type PromptTemplate } from "./prompt-templates.ts";
-import type { ResourceExtensionPaths, ResourceLoader } from "./resource-loader.ts";
+import type {
+	ResourceChangeKind,
+	ResourceExtensionPaths,
+	ResourceLoadTransaction,
+	ResourceLoader,
+} from "./resource-loader.ts";
 import type { BranchSummaryEntry, CompactionEntry, SessionEntry, SessionManager } from "./session-manager.ts";
 import { CURRENT_SESSION_VERSION, getLatestCompactionEntry, type SessionHeader } from "./session-manager.ts";
-import type { SettingsManager } from "./settings-manager.ts";
+import type { Settings, SettingsManager } from "./settings-manager.ts";
 import type { SlashCommandInfo } from "./slash-commands.ts";
 import { createSyntheticSourceInfo, type SourceInfo } from "./source-info.ts";
-import { type BuildSystemPromptOptions, buildSystemPrompt } from "./system-prompt.ts";
+import { type BuildSystemPromptOptions, SystemPromptManager, type SystemPromptManagerState } from "./system-prompt.ts";
 import { type BashOperations, createLocalBashOperations } from "./tools/bash.ts";
 import { createAllToolDefinitions } from "./tools/index.ts";
 import { createToolDefinitionFromAgentTool } from "./tools/tool-definition-wrapper.ts";
+import { type AtomicOperation, AtomicTransaction, executeAtomic } from "./transaction.ts";
 import { addUsageToTotals, createUsageTotals } from "./usage-totals.ts";
+import {
+	type PreparedWorkspaceNavigation,
+	WORKSPACE_ROOT_ENTRY_ID,
+	WorkspaceCheckpointStore,
+} from "./workspace-checkpoints.ts";
 
 // ============================================================================
 // Skill Block Parsing
@@ -204,13 +217,13 @@ export interface AgentSessionConfig {
 	cwd: string;
 	/** Models to cycle through with Ctrl+P (from --models flag) */
 	scopedModels?: Array<{ model: Model<any>; thinkingLevel?: ThinkingLevel }>;
-	/** Resource loader for extensions, skills, prompts, themes, context files, and system prompt */
+	/** Resource loader for extensions, skills, and system prompts. */
 	resourceLoader: ResourceLoader;
 	/** SDK custom tools registered outside extensions */
 	customTools?: ToolDefinition[];
 	/** Canonical model/auth runtime used by coding-agent internals. */
 	modelRuntime: ModelRuntime;
-	/** Initial active built-in tool names. Default: [read, bash, edit, write] */
+	/** Initial active built-in tool names. Default: [bash, edit, write] */
 	initialActiveToolNames?: string[];
 	/** Optional allowlist of tool names. When provided, only these tool names are exposed. */
 	allowedToolNames?: string[];
@@ -227,6 +240,12 @@ export interface AgentSessionConfig {
 	extensionRunnerRef?: { current?: ExtensionRunner };
 	/** Session start event metadata emitted when extensions bind to this runtime. */
 	sessionStartEvent?: SessionStartEvent;
+	/** Session-scoped workspace history used by atomic tree navigation. */
+	workspaceCheckpoints?: WorkspaceCheckpointStore;
+	/** Harness-owned language, formatter, and analyzer service. */
+	codeIntelligence?: CodeIntelligenceService;
+	/** Harness-owned declarative hook service. */
+	hooks?: HookService;
 }
 
 export interface ExtensionBindings {
@@ -240,8 +259,8 @@ export interface ExtensionBindings {
 
 /** Options for AgentSession.prompt() */
 export interface PromptOptions {
-	/** Whether to dispatch extension commands and expand skill commands and prompt templates (default: true) */
-	expandPromptTemplates?: boolean;
+	/** Whether to dispatch extension and skill commands (default: true). */
+	dispatchCommands?: boolean;
 	/** Image attachments */
 	images?: ImageContent[];
 	/** When streaming, how to queue the message: "steer" (interrupt) or "followUp" (wait). Required if streaming. */
@@ -250,6 +269,14 @@ export interface PromptOptions {
 	source?: InputSource;
 	/** Internal hook used by RPC mode to observe prompt preflight acceptance or rejection. */
 	preflightResult?: (success: boolean) => void;
+}
+
+/** Hooks used while switching the live resource set during reload. */
+export interface ReloadOptions {
+	beforeSessionStart?: () => void | Promise<void>;
+	afterReload?: () => void | Promise<void>;
+	/** Prepared state changes committed and rolled back with the resource swap. */
+	atomicOperations?: readonly AtomicOperation[];
 }
 
 /** Result from cycleModel() */
@@ -371,10 +398,10 @@ export class AgentSession {
 	private _toolPromptSnippets: Map<string, string> = new Map();
 	private _toolPromptGuidelines: Map<string, string[]> = new Map();
 
-	// Base system prompt (without extension appends) - used to apply fresh appends each turn
-	private _baseSystemPrompt = "";
-	private _baseSystemPromptOptions!: BuildSystemPromptOptions;
-	private _systemPromptOverride?: string;
+	private _systemPromptManager: SystemPromptManager;
+	private readonly _workspaceCheckpoints?: WorkspaceCheckpointStore;
+	private readonly _codeIntelligence?: CodeIntelligenceService;
+	private readonly _hooks?: HookService;
 
 	constructor(config: AgentSessionConfig) {
 		this.agent = config.agent;
@@ -384,6 +411,10 @@ export class AgentSession {
 		this._resourceLoader = config.resourceLoader;
 		this._customTools = config.customTools ?? [];
 		this._cwd = config.cwd;
+		this._systemPromptManager = new SystemPromptManager({ cwd: this._cwd });
+		this._workspaceCheckpoints = config.workspaceCheckpoints;
+		this._codeIntelligence = config.codeIntelligence;
+		this._hooks = config.hooks;
 		this._modelRuntime = config.modelRuntime;
 		this._extensionRunnerRef = config.extensionRunnerRef;
 		this._initialActiveToolNames = config.initialActiveToolNames;
@@ -480,6 +511,13 @@ export class AgentSession {
 	 */
 	private _installAgentToolHooks(): void {
 		this.agent.beforeToolCall = async ({ toolCall, args }) => {
+			const hookResult = await this._hooks?.toolCall(
+				toolCall.name,
+				toolCall.id,
+				args as Record<string, unknown>,
+				this._hookEffectSink(),
+			);
+			if (hookResult?.block) return hookResult;
 			const runner = this._extensionRunner;
 			if (!runner.hasHandlers("tool_call")) {
 				return undefined;
@@ -515,22 +553,69 @@ export class AgentSession {
 					})
 				: undefined;
 
-			const content = hookResult?.content ?? result.content ?? [];
+			const hookToolResult = await this._hooks?.toolResult(
+				toolCall.name,
+				toolCall.id,
+				args as Record<string, unknown>,
+				hookResult?.content ?? result.content ?? [],
+				hookResult?.isError ?? isError,
+				hookResult?.details ?? result.details,
+				this._hookEffectSink(),
+			);
+			const finalIsError = hookToolResult?.isError ?? hookResult?.isError ?? isError;
+			const codeIntelligenceMessage = await this._codeIntelligence?.afterFileMutation(
+				toolCall.name,
+				args,
+				finalIsError,
+			);
+			const content = [
+				...((hookToolResult?.content as (TextContent | ImageContent)[] | undefined) ??
+					hookResult?.content ??
+					result.content ??
+					[]),
+			];
+			if (codeIntelligenceMessage) content.push({ type: "text", text: codeIntelligenceMessage });
 			// Runs after the extension hook so images injected or replaced by extensions are normalized too.
 			const normalizedContent = await normalizeToolResultImages(content, {
 				autoResizeImages: this.settingsManager.getImageAutoResize(),
 			});
 
-			if (!hookResult && normalizedContent === content) {
+			if (
+				!hookResult &&
+				!hookToolResult?.content &&
+				hookToolResult?.isError === undefined &&
+				!codeIntelligenceMessage &&
+				normalizedContent.length === content.length &&
+				normalizedContent.every((item, index) => item === content[index])
+			) {
 				return undefined;
 			}
 
 			return {
 				content: normalizedContent,
-				details: hookResult?.details,
-				isError: hookResult?.isError ?? isError,
+				details: hookResult?.details ?? result.details,
+				isError: finalIsError,
 				usage: hookResult?.usage,
 			};
+		};
+	}
+
+	private _hookEffectSink(): HookEffectSink {
+		return {
+			notify: async (message, level) => {
+				await this.sendCustomMessage(
+					{
+						customType: "hook-notification",
+						content: message,
+						display: true,
+						details: { level },
+					},
+					{ deliverAs: "nextTurn" },
+				);
+			},
+			sendMessage: async (message, options) => {
+				await this.sendCustomMessage(message, options);
+			},
 		};
 	}
 
@@ -548,7 +633,7 @@ export class AgentSession {
 				...previousSnapshot,
 				context: {
 					...previousContext,
-					systemPrompt: this._systemPromptOverride ?? this._baseSystemPrompt,
+					systemPrompt: this._systemPromptManager.effective,
 					tools: this.agent.state.tools.slice(),
 				},
 				model: this.agent.state.model,
@@ -640,6 +725,9 @@ export class AgentSession {
 
 		// Emit to extensions first
 		await this._emitExtensionEvent(event);
+		if (event.type === "agent_end") {
+			await this._hooks?.run({ eventName: "agent_end", meta: { messages: event.messages } }, this._hookEffectSink());
+		}
 
 		// Notify all listeners
 		this._emit(event.type === "agent_end" ? { ...event, willRetry: this._willRetryAfterAgentEnd(event) } : event);
@@ -844,7 +932,7 @@ export class AgentSession {
 	 * Remove all listeners and disconnect from agent.
 	 * Call this when completely done with the session.
 	 */
-	dispose(): void {
+	async dispose(): Promise<void> {
 		try {
 			this.abortRetry();
 			this.abortCompaction();
@@ -855,7 +943,7 @@ export class AgentSession {
 			// Dispose must succeed even if an abort hook throws.
 		}
 
-		this._extensionRunner.invalidate(
+		await this._extensionRunner.dispose(
 			"This extension ctx is stale after session replacement or reload. Do not use a captured pi or command ctx after ctx.newSession(), ctx.fork(), ctx.switchSession(), or ctx.reload(). For newSession, fork, and switchSession, move post-replacement work into withSession and use the ctx passed to withSession. For reload, do not use the old ctx after await ctx.reload().",
 		);
 		this._disconnectFromAgent();
@@ -894,7 +982,18 @@ export class AgentSession {
 
 	/** Current effective system prompt (includes any per-turn extension modifications) */
 	get systemPrompt(): string {
-		return this.agent.state.systemPrompt;
+		return this._systemPromptManager.effective;
+	}
+
+	getSystemPromptState(): SystemPromptManagerState & {
+		effective: string;
+		overridden: boolean;
+	} {
+		return {
+			...this._systemPromptManager.captureState(),
+			effective: this._systemPromptManager.effective,
+			overridden: this._systemPromptManager.overridden,
+		};
 	}
 
 	/** Current retry attempt (0 if not retrying) */
@@ -946,8 +1045,7 @@ export class AgentSession {
 		this.agent.state.tools = tools;
 
 		// Rebuild base system prompt with new tool set
-		this._baseSystemPrompt = this._rebuildSystemPrompt(validToolNames);
-		this.agent.state.systemPrompt = this._systemPromptOverride ?? this._baseSystemPrompt;
+		this.agent.state.systemPrompt = this._rebuildSystemPrompt(validToolNames);
 	}
 
 	/** Whether compaction or branch summarization is currently running */
@@ -999,11 +1097,6 @@ export class AgentSession {
 		this._scopedModels = scopedModels;
 	}
 
-	/** File-based prompt templates */
-	get promptTemplates(): ReadonlyArray<PromptTemplate> {
-		return this._resourceLoader.getPrompts().prompts;
-	}
-
 	private _normalizePromptSnippet(text: string | undefined): string | undefined {
 		if (!text) return undefined;
 		const oneLine = text
@@ -1049,19 +1142,21 @@ export class AgentSession {
 		const appendSystemPrompt =
 			loaderAppendSystemPrompt.length > 0 ? loaderAppendSystemPrompt.join("\n\n") : undefined;
 		const loadedSkills = this._resourceLoader.getSkills().skills;
-		const loadedContextFiles = this._resourceLoader.getAgentsFiles().agentsFiles;
 
-		this._baseSystemPromptOptions = {
+		const options: BuildSystemPromptOptions = {
 			cwd: this._cwd,
 			skills: loadedSkills,
-			contextFiles: loadedContextFiles,
 			customPrompt: loaderSystemPrompt,
 			appendSystemPrompt,
 			selectedTools: validToolNames,
 			toolSnippets,
 			promptGuidelines,
 		};
-		return buildSystemPrompt(this._baseSystemPromptOptions);
+		return this._systemPromptManager.rebuild(options, {
+			base: this._resourceLoader.getSystemPromptSource(),
+			append: this._resourceLoader.getAppendSystemPromptSources(),
+			appendText: loaderAppendSystemPrompt,
+		});
 	}
 
 	// =========================================================================
@@ -1069,6 +1164,7 @@ export class AgentSession {
 	// =========================================================================
 
 	private async _runAgentPrompt(messages: AgentMessage | AgentMessage[]): Promise<void> {
+		await this._checkpointCurrentHead();
 		this._isAgentRunActive = true;
 		try {
 			await this.agent.prompt(messages);
@@ -1076,10 +1172,24 @@ export class AgentSession {
 				await this.agent.continue();
 			}
 		} finally {
-			this._systemPromptOverride = undefined;
+			this.agent.state.systemPrompt = this._systemPromptManager.setTurnOverride(undefined);
 			this._flushPendingBashMessages();
+			await this._checkpointCurrentHead();
 			await this._emitAgentSettled();
 		}
+	}
+
+	private async _checkpointCurrentHead(): Promise<void> {
+		if (!this._workspaceCheckpoints) return;
+		const capture = await this._workspaceCheckpoints.prepareCaptureCurrent(this.sessionManager.getLeafId());
+		const transaction = new AtomicTransaction();
+		transaction.stageOperation(capture.operation);
+		transaction.stageOperation(
+			this.sessionManager.prepareMutation(() => {
+				this.sessionManager.setHead(this.sessionManager.getLeafId(), capture.checkpointId);
+			}),
+		);
+		await executeAtomic(transaction);
 	}
 
 	private async _handlePostAgentRun(): Promise<boolean> {
@@ -1115,21 +1225,21 @@ export class AgentSession {
 	/**
 	 * Send a prompt to the agent.
 	 * - Handles extension commands (registered via pi.registerCommand) immediately, even during streaming
-	 * - Expands file-based prompt templates by default
+	 * - Expands skill commands by default
 	 * - During streaming, queues via steer() or followUp() based on streamingBehavior option
 	 * - Validates model and API key before sending (when not streaming)
 	 * @throws Error if streaming and no streamingBehavior specified
 	 * @throws Error if no model selected or no API key available (when not streaming)
 	 */
 	async prompt(text: string, options?: PromptOptions): Promise<void> {
-		const expandPromptTemplates = options?.expandPromptTemplates ?? true;
+		const dispatchCommands = options?.dispatchCommands ?? true;
 		const preflightResult = options?.preflightResult;
 		let messages: AgentMessage[] | undefined;
 
 		try {
 			// Handle extension commands first (execute immediately, even during streaming)
 			// Extension commands manage their own LLM interaction via pi.sendMessage()
-			if (expandPromptTemplates && text.startsWith("/")) {
+			if (dispatchCommands && text.startsWith("/")) {
 				const handled = await this._tryExecuteExtensionCommand(text);
 				if (handled) {
 					// Extension command executed, no prompt to send
@@ -1147,6 +1257,16 @@ export class AgentSession {
 			// Emit input event for extension interception (before skill/template expansion)
 			let currentText = text;
 			let currentImages = options?.images;
+			const hookInput = await this._hooks?.input(
+				currentText,
+				options?.source ?? "interactive",
+				this._hookEffectSink(),
+			);
+			if (hookInput?.action === "handled") {
+				preflightResult?.(true);
+				return;
+			}
+			if (hookInput?.action === "transform") currentText = hookInput.text;
 			if (this._extensionRunner.hasHandlers("input")) {
 				const inputResult = await this._extensionRunner.emitInput(
 					currentText,
@@ -1164,11 +1284,10 @@ export class AgentSession {
 				}
 			}
 
-			// Expand skill commands (/skill:name args) and prompt templates (/template args)
+			// Expand skill commands (/skill:name args)
 			let expandedText = currentText;
-			if (expandPromptTemplates) {
+			if (dispatchCommands) {
 				expandedText = this._expandSkillCommand(expandedText);
-				expandedText = expandPromptTemplate(expandedText, [...this.promptTemplates]);
 			}
 
 			// If streaming, queue via steer() or followUp() based on option
@@ -1238,11 +1357,17 @@ export class AgentSession {
 			this._pendingNextTurnMessages = [];
 
 			// Emit before_agent_start extension event
+			this.agent.state.systemPrompt = this._systemPromptManager.refresh();
 			const result = await this._extensionRunner.emitBeforeAgentStart(
 				expandedText,
 				currentImages,
-				this._baseSystemPrompt,
-				this._baseSystemPromptOptions,
+				this._systemPromptManager.base,
+				this._systemPromptManager.options,
+			);
+			const hookStart = await this._hooks?.beforeAgentStart(
+				expandedText,
+				result?.systemPrompt ?? this._systemPromptManager.base,
+				this._hookEffectSink(),
 			);
 			// Add all custom messages from extensions
 			if (result?.messages) {
@@ -1258,14 +1383,23 @@ export class AgentSession {
 					});
 				}
 			}
+			if (hookStart?.message) {
+				messages.push({
+					role: "custom",
+					customType: hookStart.message.customType,
+					content: hookStart.message.content,
+					display: hookStart.message.display,
+					timestamp: Date.now(),
+				});
+			}
 			// Apply extension-modified system prompt, or reset to base
-			if (result?.systemPrompt !== undefined) {
-				this._systemPromptOverride = result.systemPrompt;
-				this.agent.state.systemPrompt = result.systemPrompt;
+			if (hookStart?.systemPrompt !== undefined || result?.systemPrompt !== undefined) {
+				this.agent.state.systemPrompt = this._systemPromptManager.setTurnOverride(
+					hookStart?.systemPrompt ?? result?.systemPrompt,
+				);
 			} else {
 				// Ensure we're using the base prompt (in case previous turn had modifications)
-				this._systemPromptOverride = undefined;
-				this.agent.state.systemPrompt = this._baseSystemPrompt;
+				this.agent.state.systemPrompt = this._systemPromptManager.setTurnOverride(undefined);
 			}
 		} catch (error) {
 			preflightResult?.(false);
@@ -1325,7 +1459,7 @@ export class AgentSession {
 		if (!skill) return text; // Unknown skill, pass through
 
 		try {
-			const content = readFileSync(skill.filePath, "utf-8");
+			const content = skill.content ?? readFileSync(skill.filePath, "utf-8");
 			const body = stripFrontmatter(content).trim();
 			const skillBlock = `<skill name="${skill.name}" location="${skill.filePath}">\nReferences are relative to ${skill.baseDir}.\n\n${body}\n</skill>`;
 			return args ? `${skillBlock}\n\n${args}` : skillBlock;
@@ -1344,7 +1478,7 @@ export class AgentSession {
 	 * Queue a steering message while the agent is running.
 	 * Delivered after the current assistant turn finishes executing its tool calls,
 	 * before the next LLM call.
-	 * Expands skill commands and prompt templates. Errors on extension commands.
+	 * Expands skill commands. Errors on extension commands.
 	 * @param images Optional image attachments to include with the message
 	 * @throws Error if text is an extension command
 	 */
@@ -1354,9 +1488,7 @@ export class AgentSession {
 			this._throwIfExtensionCommand(text);
 		}
 
-		// Expand skill commands and prompt templates
-		let expandedText = this._expandSkillCommand(text);
-		expandedText = expandPromptTemplate(expandedText, [...this.promptTemplates]);
+		const expandedText = this._expandSkillCommand(text);
 
 		await this._queueSteer(expandedText, images);
 	}
@@ -1364,7 +1496,7 @@ export class AgentSession {
 	/**
 	 * Queue a follow-up message to be processed after the agent finishes.
 	 * Delivered only when agent has no more tool calls or steering messages.
-	 * Expands skill commands and prompt templates. Errors on extension commands.
+	 * Expands skill commands. Errors on extension commands.
 	 * @param images Optional image attachments to include with the message
 	 * @throws Error if text is an extension command
 	 */
@@ -1374,9 +1506,7 @@ export class AgentSession {
 			this._throwIfExtensionCommand(text);
 		}
 
-		// Expand skill commands and prompt templates
-		let expandedText = this._expandSkillCommand(text);
-		expandedText = expandPromptTemplate(expandedText, [...this.promptTemplates]);
+		const expandedText = this._expandSkillCommand(text);
 
 		await this._queueFollowUp(expandedText, images);
 	}
@@ -1484,11 +1614,11 @@ export class AgentSession {
 	 *
 	 * @param content User message content (string or content array)
 	 * @param options.deliverAs Delivery mode when streaming: "steer" or "followUp"
-	 * @param options.expandPromptTemplates Whether to dispatch extension commands and expand skill commands and prompt templates. Default: false.
+	 * @param options.dispatchCommands Whether to dispatch extension and skill commands. Default: false.
 	 */
 	async sendUserMessage(
 		content: string | (TextContent | ImageContent)[],
-		options?: { deliverAs?: "steer" | "followUp"; expandPromptTemplates?: boolean },
+		options?: { deliverAs?: "steer" | "followUp"; dispatchCommands?: boolean },
 	): Promise<void> {
 		// Normalize content to text string + optional images
 		let text: string;
@@ -1511,7 +1641,7 @@ export class AgentSession {
 		}
 
 		await this.prompt(text, {
-			expandPromptTemplates: options?.expandPromptTemplates ?? false,
+			dispatchCommands: options?.dispatchCommands ?? false,
 			streamingBehavior: options?.deliverAs,
 			images,
 			source: "extension",
@@ -1763,9 +1893,17 @@ export class AgentSession {
 	// Queue Mode Management
 	// =========================================================================
 
-	private syncQueueModesFromSettings(): void {
+	private syncAgentRuntimeSettings(): void {
 		this.agent.steeringMode = this.settingsManager.getSteeringMode();
 		this.agent.followUpMode = this.settingsManager.getFollowUpMode();
+		this.agent.transport = this.settingsManager.getTransport();
+		this.agent.thinkingBudgets = this.settingsManager.getThinkingBudgets();
+		this.agent.maxRetryDelayMs = this.settingsManager.getProviderRetrySettings().maxRetryDelayMs;
+	}
+
+	private applyNetworkSettings(): void {
+		applyHttpProxySettings(this.settingsManager.getGlobalSettings().httpProxy);
+		configureHttpDispatcher(this.settingsManager.getHttpIdleTimeoutMs());
 	}
 
 	/**
@@ -2357,24 +2495,18 @@ export class AgentSession {
 			return;
 		}
 
-		const { skillPaths, promptPaths, themePaths } = await this._extensionRunner.emitResourcesDiscover(
-			this._cwd,
-			reason,
-		);
+		const { skillPaths } = await this._extensionRunner.emitResourcesDiscover(this._cwd, reason);
 
-		if (skillPaths.length === 0 && promptPaths.length === 0 && themePaths.length === 0) {
+		if (skillPaths.length === 0) {
 			return;
 		}
 
 		const extensionPaths: ResourceExtensionPaths = {
 			skillPaths: this.buildExtensionResourcePaths(skillPaths),
-			promptPaths: this.buildExtensionResourcePaths(promptPaths),
-			themePaths: this.buildExtensionResourcePaths(themePaths),
 		};
 
 		this._resourceLoader.extendResources(extensionPaths);
-		this._baseSystemPrompt = this._rebuildSystemPrompt(this.getActiveToolNames());
-		this.agent.state.systemPrompt = this._baseSystemPrompt;
+		this.agent.state.systemPrompt = this._rebuildSystemPrompt(this.getActiveToolNames());
 	}
 
 	private buildExtensionResourcePaths(entries: Array<{ path: string; extensionPath: string }>): Array<{
@@ -2438,13 +2570,6 @@ export class AgentSession {
 				sourceInfo: command.sourceInfo,
 			}));
 
-			const templates: SlashCommandInfo[] = this.promptTemplates.map((template) => ({
-				name: template.name,
-				description: template.description,
-				source: "prompt",
-				sourceInfo: template.sourceInfo,
-			}));
-
 			const skills: SlashCommandInfo[] = this._resourceLoader.getSkills().skills.map((skill) => ({
 				name: `skill:${skill.name}`,
 				description: skill.description,
@@ -2452,7 +2577,7 @@ export class AgentSession {
 				sourceInfo: skill.sourceInfo,
 			}));
 
-			return [...extensionCommands, ...templates, ...skills];
+			return [...extensionCommands, ...skills];
 		};
 
 		runner.bindCore(
@@ -2534,7 +2659,7 @@ export class AgentSession {
 					})();
 				},
 				getSystemPrompt: () => this.systemPrompt,
-				getSystemPromptOptions: () => this._baseSystemPromptOptions,
+				getSystemPromptOptions: () => this._systemPromptManager.options,
 			},
 			{
 				registerProvider: (name, config) => {
@@ -2646,12 +2771,26 @@ export class AgentSession {
 		this.setActiveToolsByName([...new Set(nextActiveToolNames)]);
 	}
 
+	private _refreshSettingsBoundTools(): void {
+		if (this._baseToolsOverride) return;
+		const activeToolNames = this.getActiveToolNames();
+		const baseToolDefinitions = createAllToolDefinitions(this._cwd, {
+			bash: {
+				commandPrefix: this.settingsManager.getShellCommandPrefix(),
+				shellPath: this.settingsManager.getShellPath(),
+			},
+		});
+		this._baseToolDefinitions = new Map(
+			Object.entries(baseToolDefinitions).map(([name, tool]) => [name, tool as ToolDefinition]),
+		);
+		this._refreshToolRegistry({ activeToolNames });
+	}
+
 	private _buildRuntime(options: {
 		activeToolNames?: string[];
 		flagValues?: Map<string, boolean | string>;
 		includeAllExtensionTools?: boolean;
 	}): void {
-		const autoResizeImages = this.settingsManager.getImageAutoResize();
 		const shellCommandPrefix = this.settingsManager.getShellCommandPrefix();
 		const shellPath = this.settingsManager.getShellPath();
 		const baseToolDefinitions = this._baseToolsOverride
@@ -2662,7 +2801,6 @@ export class AgentSession {
 					]),
 				)
 			: createAllToolDefinitions(this._cwd, {
-					read: { autoResizeImages },
 					bash: { commandPrefix: shellCommandPrefix, shellPath },
 				});
 
@@ -2692,7 +2830,7 @@ export class AgentSession {
 
 		const defaultActiveToolNames = this._baseToolsOverride
 			? Object.keys(this._baseToolsOverride)
-			: ["read", "bash", "edit", "write"];
+			: ["bash", "edit", "write"];
 		const baseActiveToolNames = options.activeToolNames ?? defaultActiveToolNames;
 		this._refreshToolRegistry({
 			activeToolNames: baseActiveToolNames,
@@ -2700,69 +2838,300 @@ export class AgentSession {
 		});
 	}
 
-	async reload(options?: { beforeSessionStart?: () => void | Promise<void> }): Promise<void> {
-		const oldRunner = this._extensionRunner;
-		const previousFlagValues = oldRunner.getFlagValues();
-		await emitSessionShutdownEvent(oldRunner, { type: "session_shutdown", reason: "reload" });
-		oldRunner.invalidate();
-		await this.settingsManager.reload();
-		this.syncQueueModesFromSettings();
-		resetApiProviders();
-		await this._resourceLoader.reload();
-		this._buildRuntime({
-			activeToolNames: this.getActiveToolNames(),
-			flagValues: previousFlagValues,
-			includeAllExtensionTools: true,
-		});
-
-		const hasBindings =
+	private hasReloadBindings(): boolean {
+		return Boolean(
 			this._extensionUIContext ||
 			this._extensionCommandContextActions ||
 			this._extensionShutdownHandler ||
-			this._extensionErrorListener;
-		if (hasBindings) {
+			this._extensionErrorListener,
+		);
+	}
+
+	private async activateReloadedRuntime(
+		activeToolNames: string[],
+		previousFlagValues: Map<string, boolean | string>,
+		options: ReloadOptions | undefined,
+		resetProviders: boolean,
+		applySettings = false,
+	): Promise<void> {
+		if (resetProviders || applySettings) {
+			this.syncAgentRuntimeSettings();
+		}
+		if (resetProviders) {
+			resetApiProviders();
+		}
+		this._modelRuntime.clearRegisteredProviders();
+		this._buildRuntime({
+			activeToolNames,
+			flagValues: previousFlagValues,
+			includeAllExtensionTools: true,
+		});
+		if (applySettings) {
+			this.applyNetworkSettings();
+			this.sessionManager.setSessionDir(this.settingsManager.getSessionDir());
+		}
+
+		if (this.hasReloadBindings()) {
 			await options?.beforeSessionStart?.();
+			await this._extensionRunner.emit({ type: "session_start", reason: "reload" });
+			await this.extendResourcesFromExtensions("reload");
+		}
+		await options?.afterReload?.();
+	}
+
+	private async reloadExtensionsWithTransaction(
+		resourceTransaction: ResourceLoadTransaction,
+		options: ReloadOptions | undefined,
+		applySettings: boolean,
+		resetProviders = false,
+	): Promise<void> {
+		const oldRunner = this._extensionRunner;
+		const previousFlagValues = oldRunner.getFlagValues();
+		const activeToolNames = this.getActiveToolNames();
+		const previousModelRuntimeState = this._modelRuntime.captureState();
+		const previousSessionDir = this.sessionManager.getSessionDir();
+		const previousTransport = this.agent.transport;
+		const previousSteeringMode = this.agent.steeringMode;
+		const previousFollowUpMode = this.agent.followUpMode;
+		const previousThinkingBudgets = this.agent.thinkingBudgets;
+		const previousMaxRetryDelayMs = this.agent.maxRetryDelayMs;
+		const previousHttpProxy = this.settingsManager.getGlobalSettings().httpProxy;
+		const previousHttpIdleTimeoutMs = this.settingsManager.getHttpIdleTimeoutMs();
+		let shutdownEmitted = false;
+		let runtimeReplaced = false;
+		const transaction = new AtomicTransaction();
+		try {
+			shutdownEmitted = await emitSessionShutdownEvent(oldRunner, {
+				type: "session_shutdown",
+				reason: "reload",
+			});
+			transaction.stageOperation(resourceTransaction);
+			for (const operation of options?.atomicOperations ?? []) transaction.stageOperation(operation);
+			transaction.stage(
+				async () => {
+					runtimeReplaced = true;
+					await this.activateReloadedRuntime(
+						activeToolNames,
+						previousFlagValues,
+						options,
+						resetProviders,
+						applySettings,
+					);
+				},
+				() => undefined,
+			);
+			await transaction.commit();
+		} catch (error) {
+			await transaction.rollback();
+			this._modelRuntime.restoreState(previousModelRuntimeState);
+			if (applySettings) {
+				applyHttpProxySettings(previousHttpProxy);
+				configureHttpDispatcher(previousHttpIdleTimeoutMs);
+			}
+			if (runtimeReplaced || shutdownEmitted) {
+				try {
+					if (runtimeReplaced) {
+						await this.restoreReloadedRuntime(activeToolNames, previousFlagValues);
+					} else {
+						await oldRunner.emit({ type: "session_start", reason: "reload" });
+						await this.extendResourcesFromExtensions("reload");
+					}
+					this.agent.transport = previousTransport;
+					this.agent.steeringMode = previousSteeringMode;
+					this.agent.followUpMode = previousFollowUpMode;
+					this.agent.thinkingBudgets = previousThinkingBudgets;
+					this.agent.maxRetryDelayMs = previousMaxRetryDelayMs;
+					this.sessionManager.setSessionDir(previousSessionDir);
+				} catch (restoreError) {
+					throw new AggregateError([error, restoreError], "Extension reload failed and rollback failed");
+				}
+			}
+			throw error;
+		}
+		oldRunner.invalidate(undefined, false);
+		await transaction.finalize();
+	}
+
+	private async restoreReloadedRuntime(
+		activeToolNames: string[],
+		previousFlagValues: Map<string, boolean | string>,
+	): Promise<void> {
+		resetApiProviders();
+		this._buildRuntime({
+			activeToolNames,
+			flagValues: previousFlagValues,
+			includeAllExtensionTools: true,
+		});
+		if (this.hasReloadBindings()) {
 			await this._extensionRunner.emit({ type: "session_start", reason: "reload" });
 			await this.extendResourcesFromExtensions("reload");
 		}
 	}
 
-	async reloadExtensions(): Promise<void> {
-		const oldRunner = this._extensionRunner;
-		const previousFlagValues = oldRunner.getFlagValues();
-		const activeToolNames = this.getActiveToolNames();
-		const transaction = this._resourceLoader.prepareExtensionsReload
-			? await this._resourceLoader.prepareExtensionsReload()
-			: undefined;
+	async reload(options?: ReloadOptions): Promise<void> {
+		const resourceTransaction = await this._resourceLoader.prepareReload();
+		await this.reloadExtensionsWithTransaction(resourceTransaction, options, true, true);
+	}
 
-		if (!transaction) {
-			await this.reload();
+	async reloadExtensions(options?: ReloadOptions): Promise<void> {
+		const resourceTransaction = await this._resourceLoader.prepareExtensionsReload();
+		await this.reloadExtensionsWithTransaction(resourceTransaction, options, false, false);
+	}
+
+	async reloadProjectTrust(trusted: boolean, options?: ReloadOptions): Promise<void> {
+		const resourceTransaction = await this._resourceLoader.prepareProjectTrustReload(trusted);
+		await this.applyPreparedResourceReload(resourceTransaction, [], options);
+	}
+
+	private stagePartialRuntimeRefresh(
+		transaction: AtomicTransaction,
+		changedSettings: readonly (keyof Settings)[] | undefined,
+		options: ReloadOptions | undefined,
+	): void {
+		const previousSystemPromptState = this._systemPromptManager.captureState();
+		const previousAgentSystemPrompt = this.agent.state.systemPrompt;
+		const previousSteeringMode = this.agent.steeringMode;
+		const previousFollowUpMode = this.agent.followUpMode;
+		const previousTransport = this.agent.transport;
+		const previousSessionDir = this.sessionManager.getSessionDir();
+		const previousActiveToolNames = this.getActiveToolNames();
+		const previousBaseToolDefinitions = this._baseToolDefinitions;
+		const previousToolRegistry = this._toolRegistry;
+		const previousToolDefinitions = this._toolDefinitions;
+		const previousToolPromptSnippets = this._toolPromptSnippets;
+		const previousToolPromptGuidelines = this._toolPromptGuidelines;
+		const refreshSettingsBoundTools = changedSettings?.some((key) =>
+			["shellPath", "shellCommandPrefix", "images"].includes(key),
+		);
+		const refreshNetworkSettings = changedSettings?.some((key) => ["httpProxy", "httpIdleTimeoutMs"].includes(key));
+		const previousThinkingBudgets = this.agent.thinkingBudgets;
+		const previousMaxRetryDelayMs = this.agent.maxRetryDelayMs;
+		const previousHttpProxy = this.settingsManager.getGlobalSettings().httpProxy;
+		const previousHttpIdleTimeoutMs = this.settingsManager.getHttpIdleTimeoutMs();
+		transaction.stage(
+			async () => {
+				this.syncAgentRuntimeSettings();
+				if (refreshNetworkSettings) this.applyNetworkSettings();
+				if (changedSettings?.includes("sessionDir")) {
+					this.sessionManager.setSessionDir(this.settingsManager.getSessionDir());
+				}
+				if (refreshSettingsBoundTools) this._refreshSettingsBoundTools();
+				this.agent.state.systemPrompt = this._rebuildSystemPrompt(this.getActiveToolNames());
+				await options?.afterReload?.();
+			},
+			() => {
+				this._baseToolDefinitions = previousBaseToolDefinitions;
+				this._toolRegistry = previousToolRegistry;
+				this._toolDefinitions = previousToolDefinitions;
+				this._toolPromptSnippets = previousToolPromptSnippets;
+				this._toolPromptGuidelines = previousToolPromptGuidelines;
+				this.setActiveToolsByName(previousActiveToolNames);
+				this.agent.transport = previousTransport;
+				this.sessionManager.setSessionDir(previousSessionDir);
+				this.agent.steeringMode = previousSteeringMode;
+				this.agent.followUpMode = previousFollowUpMode;
+				this.agent.thinkingBudgets = previousThinkingBudgets;
+				this.agent.maxRetryDelayMs = previousMaxRetryDelayMs;
+				if (refreshNetworkSettings) {
+					applyHttpProxySettings(previousHttpProxy);
+					configureHttpDispatcher(previousHttpIdleTimeoutMs);
+				}
+				this._systemPromptManager.restoreState(previousSystemPromptState);
+				this.agent.state.systemPrompt = previousAgentSystemPrompt;
+			},
+		);
+	}
+
+	async applySettingsOverrides(overrides: Partial<Settings>, options?: ReloadOptions): Promise<void> {
+		const previousSettings = this.settingsManager.captureState();
+		this.settingsManager.applyOverrides(overrides);
+		const nextSettings = this.settingsManager.captureState();
+		this.settingsManager.restoreState(previousSettings);
+		const changed = Object.keys(overrides) as (keyof Settings)[];
+		const transaction = new AtomicTransaction();
+		transaction.stage(
+			() => this.settingsManager.restoreState(nextSettings),
+			() => this.settingsManager.restoreState(previousSettings),
+		);
+		this.stagePartialRuntimeRefresh(transaction, changed, options);
+		await executeAtomic(transaction);
+	}
+
+	async replaceSkill(name: string, content: string, options?: ReloadOptions): Promise<void> {
+		const resourceTransaction = await this._resourceLoader.prepareSkillReplace(name, content);
+		await this.applyPreparedResourceReload(resourceTransaction, ["skill"], options);
+	}
+
+	private async applyPreparedResourceReload(
+		resourceTransaction: ResourceLoadTransaction,
+		kinds: readonly ResourceChangeKind[],
+		options: ReloadOptions | undefined,
+	): Promise<void> {
+		if (resourceTransaction.reloadMode === "extensions") {
+			await this.reloadExtensionsWithTransaction(resourceTransaction, options, true);
 			return;
 		}
-
+		const modelKinds = kinds.some((kind) => kind === "models" || kind === "auth");
+		let modelTransaction: Awaited<ReturnType<ModelRuntime["prepareRefresh"]>> | undefined;
 		try {
-			await emitSessionShutdownEvent(oldRunner, { type: "session_shutdown", reason: "reload" });
-			oldRunner.invalidate();
-			await transaction.commit();
-			this._buildRuntime({
-				activeToolNames,
-				flagValues: previousFlagValues,
-				includeAllExtensionTools: true,
-			});
+			if (modelKinds) modelTransaction = await this._modelRuntime.prepareRefresh();
+		} catch (error) {
+			await resourceTransaction.rollback();
+			throw error;
+		}
 
-			const hasBindings =
-				this._extensionUIContext ||
-				this._extensionCommandContextActions ||
-				this._extensionShutdownHandler ||
-				this._extensionErrorListener;
-			if (hasBindings) {
-				await this._extensionRunner.emit({ type: "session_start", reason: "reload" });
-				await this.extendResourcesFromExtensions("reload");
+		const previousAgentModel = this.agent.state.model;
+		const transaction = new AtomicTransaction();
+		try {
+			transaction.stageOperation(resourceTransaction);
+			if (modelTransaction) {
+				transaction.stageOperation(modelTransaction);
+				transaction.stage(
+					() => this._refreshCurrentModelFromRegistry(),
+					() => {
+						this.agent.state.model = previousAgentModel;
+					},
+				);
 			}
+			for (const operation of options?.atomicOperations ?? []) transaction.stageOperation(operation);
+			this.stagePartialRuntimeRefresh(transaction, resourceTransaction.changedSettings, options);
+			await transaction.commit();
 		} catch (error) {
 			await transaction.rollback();
 			throw error;
 		}
+		await transaction.finalize();
+	}
+
+	async reloadResources(kinds: readonly ResourceChangeKind[], options?: ReloadOptions): Promise<void> {
+		if (kinds.length === 0) {
+			await options?.afterReload?.();
+			return;
+		}
+		if (kinds.includes("trust")) {
+			const saved = this._resourceLoader.getSavedProjectTrust?.();
+			const defaultTrust = this.settingsManager.getDefaultProjectTrust();
+			const trusted =
+				saved ??
+				(defaultTrust === "always"
+					? true
+					: defaultTrust === "never"
+						? false
+						: this.settingsManager.isProjectTrusted());
+			const remainingKinds = kinds.filter((kind) => kind !== "trust");
+			const resourceTransaction = await this._resourceLoader.prepareProjectTrustReload(trusted, remainingKinds);
+			await this.applyPreparedResourceReload(resourceTransaction, kinds, options);
+			return;
+		}
+		if (kinds.includes("extension")) {
+			const remainingKinds = kinds.filter((kind) => kind !== "extension");
+			const resourceTransaction = await this._resourceLoader.prepareExtensionsReload(remainingKinds);
+			await this.applyPreparedResourceReload(resourceTransaction, kinds, options);
+			return;
+		}
+
+		const resourceTransaction = await this._resourceLoader.prepareResourceReload(kinds);
+		await this.applyPreparedResourceReload(resourceTransaction, kinds, options);
 	}
 
 	// =========================================================================
@@ -2908,6 +3277,7 @@ export class AgentSession {
 		onChunk?: (chunk: string) => void,
 		options?: { excludeFromContext?: boolean; id?: string; operations?: BashOperations },
 	): Promise<BashResult> {
+		await this._checkpointCurrentHead();
 		const abortController = new AbortController();
 		this._bashAbortControllers.add(abortController);
 
@@ -2934,6 +3304,7 @@ export class AgentSession {
 			return result;
 		} finally {
 			this._bashAbortControllers.delete(abortController);
+			await this._checkpointCurrentHead();
 		}
 	}
 
@@ -3173,40 +3544,61 @@ export class AgentSession {
 				newLeafId = targetId;
 			}
 
-			// Switch leaf (with or without summary)
-			// Summary is attached at the navigation target position (newLeafId), not the old branch
+			const targetBranch =
+				newLeafId === null
+					? [WORKSPACE_ROOT_ENTRY_ID]
+					: [
+							...this.sessionManager
+								.getBranch(newLeafId)
+								.reverse()
+								.map((entry) => entry.id),
+							WORKSPACE_ROOT_ENTRY_ID,
+						];
+			const transaction = new AtomicTransaction();
+			let navigation: PreparedWorkspaceNavigation | undefined;
+			if (this._workspaceCheckpoints) {
+				navigation = await this._workspaceCheckpoints.prepareNavigation(oldLeafId, targetBranch, newLeafId);
+				transaction.stageOperation(navigation.operation);
+			}
+
+			// Summary is attached at the navigation target position (newLeafId), not the old branch.
 			let summaryEntry: BranchSummaryEntry | undefined;
-			if (summaryText) {
-				// Create summary at target position (can be null for root)
-				const summaryId = this.sessionManager.branchWithSummary(
-					newLeafId,
-					summaryText,
-					summaryDetails,
-					fromExtension,
-					summaryUsage,
-				);
-				summaryEntry = this.sessionManager.getEntry(summaryId) as BranchSummaryEntry;
-
-				// Attach label to the summary entry
-				if (label) {
-					this.sessionManager.appendLabelChange(summaryId, label);
-				}
-			} else if (newLeafId === null) {
-				// No summary, navigating to root - reset leaf
-				this.sessionManager.resetLeaf();
-			} else {
-				// No summary, navigating to non-root
-				this.sessionManager.branch(newLeafId);
+			transaction.stageOperation(
+				this.sessionManager.prepareMutation(() => {
+					if (summaryText) {
+						const summaryId = this.sessionManager.branchWithSummary(
+							newLeafId,
+							summaryText,
+							summaryDetails,
+							fromExtension,
+							summaryUsage,
+						);
+						summaryEntry = this.sessionManager.getEntry(summaryId) as BranchSummaryEntry;
+						if (label) this.sessionManager.appendLabelChange(summaryId, label);
+					} else if (newLeafId === null) {
+						this.sessionManager.resetLeaf();
+					} else {
+						this.sessionManager.branch(newLeafId);
+					}
+					if (label && !summaryText) this.sessionManager.appendLabelChange(targetId, label);
+					if (navigation) {
+						this.sessionManager.setHead(this.sessionManager.getLeafId(), navigation.targetCheckpointId);
+					}
+				}),
+			);
+			const previousMessages = this.agent.state.messages;
+			transaction.stage(
+				() => {
+					this.agent.state.messages = this.sessionManager.buildSessionContext().messages;
+				},
+				() => {
+					this.agent.state.messages = previousMessages;
+				},
+			);
+			if (this._workspaceCheckpoints) {
+				transaction.stageOperation(await this._workspaceCheckpoints.prepareNavigationCompletion());
 			}
-
-			// Attach label to target entry when not summarizing (no summary entry to label)
-			if (label && !summaryText) {
-				this.sessionManager.appendLabelChange(targetId, label);
-			}
-
-			// Update agent state
-			const sessionContext = this.sessionManager.buildSessionContext();
-			this.agent.state.messages = sessionContext.messages;
+			await executeAtomic(transaction);
 
 			// Emit session_tree event
 			await this._extensionRunner.emit({
@@ -3354,11 +3746,7 @@ export class AgentSession {
 	 * @param options Optional export presentation settings
 	 * @returns Path to exported file
 	 */
-	async exportToHtml(outputPath?: string, options: { themeName?: string } = {}): Promise<string> {
-		const themeName = [options.themeName, this.settingsManager.getTheme()].find(
-			(candidate) => candidate !== undefined && getThemeByName(candidate) !== undefined,
-		);
-
+	async exportToHtml(outputPath?: string): Promise<string> {
 		// Create tool renderer if we have an extension runner (for custom tool HTML rendering)
 		const toolRenderer: ToolHtmlRenderer = createToolHtmlRenderer({
 			getToolDefinition: (name) => this.getToolDefinition(name),
@@ -3368,7 +3756,6 @@ export class AgentSession {
 
 		return await exportSessionToHtml(this.sessionManager, this.state, {
 			outputPath,
-			themeName,
 			toolRenderer,
 		});
 	}

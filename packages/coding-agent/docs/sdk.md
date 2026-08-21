@@ -48,7 +48,7 @@ The SDK is included in the main package. No separate installation needed.
 
 The main factory function for a single `AgentSession`.
 
-`createAgentSession()` uses a `ResourceLoader` to supply extensions, skills, prompt templates, themes, and context files. If you do not provide one, it uses `DefaultResourceLoader` with standard discovery.
+`createAgentSession()` uses a `ResourceLoader` to supply extensions, skills, and system prompts. If you do not provide one, it uses `DefaultResourceLoader` with standard discovery.
 
 ```typescript
 import { createAgentSession, SessionManager } from "@earendil-works/pi-coding-agent";
@@ -59,7 +59,7 @@ const { session } = await createAgentSession();
 // Custom: override specific options
 const { session } = await createAgentSession({
 	model: myModel,
-	tools: ["read", "bash"],
+	tools: ["bash"],
 	sessionManager: SessionManager.inMemory(),
 });
 ```
@@ -187,7 +187,7 @@ unsubscribe = session.subscribe(() => {});
 
 ```typescript
 interface PromptOptions {
-	expandPromptTemplates?: boolean;
+	dispatchCommands?: boolean;
 	images?: ImageContent[];
 	streamingBehavior?: "steer" | "followUp";
 	source?: InputSource;
@@ -202,7 +202,7 @@ interface PromptOptions {
 
 It fires before `prompt()` resolves. `prompt()` still resolves only after the full accepted run finishes, including retries. Failures after acceptance are reported through the normal event and message stream, not through `preflightResult(false)`.
 
-The `prompt()` method handles prompt templates, extension commands, and message sending:
+The `prompt()` method handles extension and skill commands, plus message sending:
 
 ```typescript
 // Basic prompt (when not streaming)
@@ -221,7 +221,7 @@ await session.prompt("After you're done, also check X", { streamingBehavior: "fo
 **Behavior:**
 
 - **Extension commands** (e.g., `/mycommand`): Execute immediately, even during streaming. They manage their own LLM interaction via `pi.sendMessage()`.
-- **File-based prompt templates** (from `.md` files): Expanded to their content before sending or queueing.
+- **Skill commands** (for example, `/skill:review`): Expanded before sending or queueing.
 - **During streaming without `streamingBehavior`**: Throws an error. Use `steer()` or `followUp()` directly, or specify the option.
 - **`preflightResult(true)`**: Means the prompt was accepted, queued, or handled immediately.
 - **`preflightResult(false)`**: Means preflight rejected before acceptance.
@@ -236,7 +236,7 @@ await session.steer("New instruction");
 await session.followUp("After you're done, also do this");
 ```
 
-Both `steer()` and `followUp()` expand file-based prompt templates but error on extension commands (extension commands cannot be queued).
+Both `steer()` and `followUp()` expand skill commands but error on extension commands (extension commands cannot be queued).
 
 ### Agent and AgentState
 
@@ -352,8 +352,6 @@ const { session } = await createAgentSession({
 - Project skills:
    - `.pi/skills/`
    - `.agents/skills/` in `cwd` and ancestor directories (up to git repo root, or filesystem root when not in a repo)
-- Project prompts (`.pi/prompts/`)
-- Context files (`AGENTS.md` walking up from cwd)
 - Session directory naming
 
 `agentDir` is used by `DefaultResourceLoader` for:
@@ -362,8 +360,6 @@ const { session } = await createAgentSession({
 - Global skills:
    - `skills/` under `agentDir` (for example `~/.pi/agent/skills/`)
    - `~/.agents/skills/`
-- Global prompts (`prompts/`)
-- Global context file (`AGENTS.md`)
 - Settings (`settings.json`)
 - Custom models (`models.json`)
 - Credentials (`auth.json`)
@@ -525,8 +521,8 @@ const { session } = await createAgentSession({ resourceLoader: loader });
 
 Specify which built-in tools to enable:
 
-- Built-in tool names: `read`, `bash`, `edit`, `write`
-- Default built-ins: `read`, `bash`, `edit`, `write`
+- Built-in tool names: `bash`, `edit`, `write`
+- Default built-ins: `bash`, `edit`, `write`
 - `noTools: "all"` disables all tools
 - `noTools: "builtin"` disables default built-ins while keeping extension and custom tools enabled
 - `excludeTools` disables specific built-in, extension, or custom tool names after any `tools` allowlist is applied
@@ -538,12 +534,12 @@ import { createAgentSession } from "@earendil-works/pi-coding-agent";
 
 // Read-only mode
 const { session } = await createAgentSession({
-	tools: ["read"],
+	tools: ["bash"],
 });
 
 // Pick specific tools
 const { session } = await createAgentSession({
-	tools: ["read", "bash"],
+	tools: ["bash"],
 });
 
 // Disable one tool while keeping the rest available
@@ -570,7 +566,7 @@ const { session } = await createAgentSession({
 // Or pick specific tools for custom cwd
 const { session } = await createAgentSession({
 	cwd,
-	tools: ["read", "bash"],
+	tools: ["bash"],
 	sessionManager: SessionManager.inMemory(cwd),
 });
 ```
@@ -607,7 +603,7 @@ Use `defineTool()` for standalone definitions and arrays like `customTools: [myT
 
 Custom tools passed via `customTools` are combined with extension-registered tools. Extensions loaded by the ResourceLoader can also register tools via `pi.registerTool()`.
 
-If you pass `tools`, include each custom or extension tool name you want enabled, for example `tools: ["read", "bash", "my_tool"]`.
+If you pass `tools`, include each custom or extension tool name you want enabled, for example `tools: ["bash", "my_tool"]`.
 
 > See [examples/sdk/05-tools.ts](../examples/sdk/05-tools.ts)
 
@@ -697,48 +693,6 @@ const { session } = await createAgentSession({ resourceLoader: loader });
 ```
 
 > See [examples/sdk/04-skills.ts](../examples/sdk/04-skills.ts)
-
-### Context Files
-
-```typescript
-import { createAgentSession, DefaultResourceLoader } from "@earendil-works/pi-coding-agent";
-
-const loader = new DefaultResourceLoader({
-	agentsFilesOverride: (current) => ({
-		agentsFiles: [...current.agentsFiles, { path: "/virtual/AGENTS.md", content: "# Guidelines\n\n- Be concise" }],
-	}),
-});
-await loader.reload();
-
-const { session } = await createAgentSession({ resourceLoader: loader });
-```
-
-> See [examples/sdk/07-context-files.ts](../examples/sdk/07-context-files.ts)
-
-### Slash Commands
-
-```typescript
-import { createAgentSession, DefaultResourceLoader, type PromptTemplate } from "@earendil-works/pi-coding-agent";
-
-const customCommand: PromptTemplate = {
-	name: "deploy",
-	description: "Deploy the application",
-	source: "(custom)",
-	content: "# Deploy\n\n1. Build\n2. Test\n3. Deploy",
-};
-
-const loader = new DefaultResourceLoader({
-	promptsOverride: (current) => ({
-		prompts: [...current.prompts, customCommand],
-		diagnostics: current.diagnostics,
-	}),
-});
-await loader.reload();
-
-const { session } = await createAgentSession({ resourceLoader: loader });
-```
-
-> See [examples/sdk/08-prompt-templates.ts](../examples/sdk/08-prompt-templates.ts)
 
 ### Session Management
 
@@ -899,7 +853,7 @@ Project overrides global. Nested objects merge keys. Setters modify global setti
 
 ## ResourceLoader
 
-Use `DefaultResourceLoader` to discover extensions, skills, prompts, themes, and context files.
+Use `DefaultResourceLoader` to discover extensions and skills.
 
 ```typescript
 import { DefaultResourceLoader, getAgentDir } from "@earendil-works/pi-coding-agent";
@@ -912,9 +866,6 @@ await loader.reload();
 
 const extensions = loader.getExtensions();
 const skills = loader.getSkills();
-const prompts = loader.getPrompts();
-const themes = loader.getThemes();
-const contextFiles = loader.getAgentsFiles().agentsFiles;
 ```
 
 ## Return Value
@@ -999,7 +950,7 @@ const { session } = await createAgentSession({
 	thinkingLevel: "off",
 	modelRuntime,
 
-	tools: ["read", "bash", "status"],
+	tools: ["bash", "status"],
 	customTools: [statusTool],
 	resourceLoader: loader,
 
@@ -1191,8 +1142,7 @@ SettingsManager
 
 // Tool factories
 createCodingTools
-createReadOnlyTools
-createReadTool, createBashTool, createEditTool, createWriteTool
+createBashTool, createEditTool, createWriteTool
 
 // Types
 type CreateAgentSessionOptions
@@ -1202,7 +1152,6 @@ type InlineExtension
 type ExtensionAPI
 type ToolDefinition
 type Skill
-type PromptTemplate
 type Tool
 ```
 

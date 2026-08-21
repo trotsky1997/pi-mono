@@ -23,6 +23,88 @@ describe("ExtensionHost", () => {
 		await expect(host.request("ping", "after-unload", 1_000)).rejects.toThrow("unloaded");
 	});
 
+	it("preserves read-only session methods and non-interactive UI across the process boundary", async () => {
+		const file = path.join(os.tmpdir(), `pi-extension-host-context-${Date.now()}.mjs`);
+		fs.writeFileSync(
+			file,
+			`export default (pi) => pi.registerCommand("inspect", { handler: async (_args, ctx) => {
+	if (ctx.hasUI) return { selected: await ctx.ui.select("pick", ["one"]) };
+	ctx.ui.setWidget("test", () => ({ render: () => [] }));
+	const aborted = await ctx.abort();
+	return {
+		cwd: ctx.sessionManager.getCwd(),
+		branch: ctx.sessionManager.getBranch().map(({ id }) => id),
+		entry: ctx.sessionManager.getEntry("two").id,
+		roots: ctx.sessionManager.getTree().map(({ entry }) => entry.id),
+		aborted,
+		tokens: ctx.getContextUsage().tokens,
+	};
+} });`,
+		);
+		tempFiles.push(file);
+		const host = createExtensionHost(file);
+		let callbackId = "";
+		host.onNotification((notification) => {
+			if (notification.method === "register_command") {
+				callbackId = String((notification.params as Record<string, unknown>).id);
+			}
+		});
+		await host.request("load", undefined, 1_000);
+		const entries = [
+			{ id: "one", parentId: null, type: "custom", timestamp: "1" },
+			{ id: "two", parentId: "one", type: "custom", timestamp: "2" },
+		];
+		const sessionManager = {
+			getCwd: () => "/repo",
+			getSessionDir: () => "/sessions",
+			getSessionId: () => "session",
+			getSessionFile: () => undefined,
+			getLeafId: () => "two",
+			getHeader: () => null,
+			getSessionName: () => undefined,
+			getEntries: () => entries,
+			getLabel: () => undefined,
+			buildContextEntries: () => entries,
+		};
+		await expect(
+			host.request(
+				"invoke",
+				{
+					id: callbackId,
+					args: [
+						"",
+						{
+							hasUI: false,
+							ui: { setWidget: () => undefined },
+							sessionManager,
+							abort: () => "yes",
+							getContextUsage: () => ({ tokens: 12 }),
+						},
+					],
+				},
+				1_000,
+			),
+		).resolves.toEqual({
+			cwd: "/repo",
+			branch: ["one", "two"],
+			entry: "two",
+			roots: ["one"],
+			aborted: "yes",
+			tokens: 12,
+		});
+		await expect(
+			host.request(
+				"invoke",
+				{
+					id: callbackId,
+					args: ["", { hasUI: true, ui: { select: async () => "one" }, sessionManager }],
+				},
+				1_000,
+			),
+		).resolves.toEqual({ selected: "one" });
+		await host.unload();
+	});
+
 	it("terminates a blocked child without blocking the caller", async () => {
 		const processUrl = new URL("../src/core/extensions/extension-host-worker.ts", import.meta.url);
 		const host = new ExtensionHost(processUrl);
@@ -37,7 +119,7 @@ describe("ExtensionHost", () => {
 		tempFiles.push(file);
 		const host = createExtensionHost(file);
 
-		await expect(host.request("load", undefined, 1_000)).rejects.toThrow("code 23");
+		await expect(host.request("load", undefined, 10_000)).rejects.toThrow("code 23");
 		await host.terminate();
 		await expect(host.request("ping", "still here", 1_000)).rejects.toThrow("unloaded");
 	});

@@ -1,7 +1,7 @@
 /**
  * Minimal SDK Usage
  *
- * Uses all defaults: discovers skills, extensions, tools, context files
+ * Uses all defaults: discovers skills, extensions, tools, and system prompts
  * from cwd and ~/.pi/agent. Model chosen from settings or first available.
  */
 

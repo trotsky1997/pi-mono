@@ -2,7 +2,6 @@ import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getModel } from "@earendil-works/pi-ai/compat";
-import { Type } from "typebox";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { createAgentSessionFromServices, createAgentSessionServices } from "../src/core/agent-session-services.ts";
 import { DefaultResourceLoader } from "../src/core/resource-loader.ts";
@@ -56,29 +55,29 @@ describe("defaultTools setting", () => {
 	}
 
 	it("uses the configured list as the initial built-in selection", async () => {
-		const session = await createSession(["read"]);
+		const session = await createSession(["bash"]);
 
 		expect(
 			session
 				.getAllTools()
 				.map((tool) => tool.name)
 				.sort(),
-		).toEqual(["bash", "edit", "read", "write"]);
-		expect(session.getActiveToolNames()).toEqual(["read"]);
-		expect(session.systemPrompt).toContain("- read:");
+		).toEqual(["bash", "edit", "write"]);
+		expect(session.getActiveToolNames()).toEqual(["bash"]);
+		expect(session.systemPrompt).toContain("- bash:");
 		session.dispose();
 	});
 
 	it("keeps extension and SDK custom tools enabled", async () => {
 		const session = await createSession(
-			["read"],
+			["bash"],
 			{
 				customTools: [
 					{
 						name: "sdk_tool",
 						label: "SDK Tool",
 						description: "SDK custom tool",
-						parameters: Type.Object({}),
+						parameters: { type: "object", properties: {} },
 						execute: async () => ({ content: [{ type: "text", text: "ok" }], details: {} }),
 					},
 				],
@@ -89,7 +88,7 @@ describe("defaultTools setting", () => {
 						name: "static_tool",
 						label: "Static Tool",
 						description: "Statically registered extension tool",
-						parameters: Type.Object({}),
+						parameters: { type: "object", properties: {} },
 						execute: async () => ({ content: [{ type: "text", text: "ok" }], details: {} }),
 					});
 					pi.on("session_start", () => {
@@ -97,7 +96,7 @@ describe("defaultTools setting", () => {
 							name: "dynamic_tool",
 							label: "Dynamic Tool",
 							description: "Dynamically registered extension tool",
-							parameters: Type.Object({}),
+							parameters: { type: "object", properties: {} },
 							execute: async () => ({ content: [{ type: "text", text: "ok" }], details: {} }),
 						});
 					});
@@ -106,30 +105,30 @@ describe("defaultTools setting", () => {
 		);
 		await session.bindExtensions({});
 
-		expect(session.getActiveToolNames().sort()).toEqual(["dynamic_tool", "read", "sdk_tool", "static_tool"]);
+		expect(session.getActiveToolNames().sort()).toEqual(["bash", "dynamic_tool", "sdk_tool", "static_tool"]);
 		expect(session.getAllTools().map((tool) => tool.name)).toEqual(
-			expect.arrayContaining(["read", "dynamic_tool", "sdk_tool", "static_tool"]),
+			expect.arrayContaining(["bash", "dynamic_tool", "sdk_tool", "static_tool"]),
 		);
 		session.dispose();
 	});
 
 	it("preserves explicit tool option precedence", async () => {
-		const allowlistedSession = await createSession(["read"], { tools: ["read"] });
-		expect(allowlistedSession.getActiveToolNames()).toEqual(["read"]);
+		const allowlistedSession = await createSession(["bash"], { tools: ["bash"] });
+		expect(allowlistedSession.getActiveToolNames()).toEqual(["bash"]);
 		allowlistedSession.dispose();
 
-		const excludedSession = await createSession(["read", "bash"], { excludeTools: ["read"] });
-		expect(excludedSession.getActiveToolNames()).toEqual(["bash"]);
+		const excludedSession = await createSession(["bash", "edit"], { excludeTools: ["bash"] });
+		expect(excludedSession.getActiveToolNames()).toEqual(["edit"]);
 		excludedSession.dispose();
 
-		const toolLessSession = await createSession(["read"], { noTools: "all" });
+		const toolLessSession = await createSession(["bash"], { noTools: "all" });
 		expect(toolLessSession.getAllTools()).toEqual([]);
 		expect(toolLessSession.getActiveToolNames()).toEqual([]);
 		toolLessSession.dispose();
 	});
 
 	it("applies through service-based session creation", async () => {
-		const settingsManager = SettingsManager.inMemory({ defaultTools: ["read"] });
+		const settingsManager = SettingsManager.inMemory({ defaultTools: ["bash"] });
 		const services = await createAgentSessionServices({ cwd: tempDir, agentDir, settingsManager });
 		const { session } = await createAgentSessionFromServices({
 			services,
@@ -142,8 +141,8 @@ describe("defaultTools setting", () => {
 				.getAllTools()
 				.map((tool) => tool.name)
 				.sort(),
-		).toEqual(["bash", "edit", "read", "write"]);
-		expect(session.getActiveToolNames()).toEqual(["read"]);
+		).toEqual(["bash", "edit", "write"]);
+		expect(session.getActiveToolNames()).toEqual(["bash"]);
 		session.dispose();
 	});
 });

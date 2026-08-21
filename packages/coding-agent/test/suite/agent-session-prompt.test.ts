@@ -6,7 +6,6 @@ import { fauxAssistantMessage, fauxToolCall, type Model } from "@earendil-works/
 import { Type } from "typebox";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import type { ExtensionAPI, InputEvent } from "../../src/core/extensions/index.ts";
-import type { PromptTemplate } from "../../src/core/prompt-templates.ts";
 import { createSyntheticSourceInfo } from "../../src/core/source-info.ts";
 import { createTestResourceLoader } from "../utilities.ts";
 import { createHarness, getMessageText, type Harness } from "./harness.ts";
@@ -191,72 +190,6 @@ describe("AgentSession prompt characterization", () => {
 		expect(expandedPrompt).toContain("explain this");
 	});
 
-	it("expands prompt templates before sending the prompt", async () => {
-		const template: PromptTemplate = {
-			name: "review",
-			description: "Review template",
-			content: "Review this code: $1",
-			filePath: "/virtual/review.md",
-			sourceInfo: createSyntheticSourceInfo("/virtual/review.md", {
-				source: "local",
-				scope: "temporary",
-				origin: "top-level",
-			}),
-		};
-		const resourceLoader = {
-			...createTestResourceLoader(),
-			getPrompts: () => ({ prompts: [template], diagnostics: [] }),
-		};
-		const harness = await createHarness({ resourceLoader });
-		harnesses.push(harness);
-		let expandedPrompt = "";
-
-		harness.setResponses([
-			(context) => {
-				const user = context.messages.find((message) => message.role === "user");
-				expandedPrompt = user ? getMessageText(user) : "";
-				return fauxAssistantMessage("ok");
-			},
-		]);
-
-		await harness.session.prompt("/review src/index.ts");
-
-		expect(expandedPrompt).toBe("Review this code: src/index.ts");
-	});
-
-	it("sendUserMessage can opt into prompt template expansion", async () => {
-		const template: PromptTemplate = {
-			name: "review",
-			description: "Review template",
-			content: "Review this code: $1",
-			filePath: "/virtual/review.md",
-			sourceInfo: createSyntheticSourceInfo("/virtual/review.md", {
-				source: "local",
-				scope: "temporary",
-				origin: "top-level",
-			}),
-		};
-		const resourceLoader = {
-			...createTestResourceLoader(),
-			getPrompts: () => ({ prompts: [template], diagnostics: [] }),
-		};
-		const harness = await createHarness({ resourceLoader });
-		harnesses.push(harness);
-		let expandedPrompt = "";
-
-		harness.setResponses([
-			(context) => {
-				const user = context.messages.find((message) => message.role === "user");
-				expandedPrompt = user ? getMessageText(user) : "";
-				return fauxAssistantMessage("ok");
-			},
-		]);
-
-		await harness.session.sendUserMessage("/review src/index.ts", { expandPromptTemplates: true });
-
-		expect(expandedPrompt).toBe("Review this code: src/index.ts");
-	});
-
 	it("dispatches extension commands without consuming a provider response", async () => {
 		const commandRuns: string[] = [];
 		const harness = await createHarness({
@@ -303,7 +236,7 @@ describe("AgentSession prompt characterization", () => {
 		harnesses.push(harness);
 		expect(extensionApi).toBeDefined();
 
-		extensionApi?.sendUserMessage("/testcmd hello world", { expandPromptTemplates: true });
+		extensionApi?.sendUserMessage("/testcmd hello world", { dispatchCommands: true });
 
 		await expect(commandRun).resolves.toBe("hello world");
 		expect(harness.session.messages).toEqual([]);

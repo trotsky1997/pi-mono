@@ -4,7 +4,6 @@ import {
 	type AgentHarnessTool,
 	createBashTool,
 	createEditTool,
-	createReadTool,
 	createWriteTool,
 	type ExecutionEnv,
 	type ExecutionToolContext,
@@ -12,10 +11,9 @@ import {
 } from "@earendil-works/pi-agent-core";
 import type { Static, TSchema } from "typebox";
 import { getExperimentalToolSampling } from "../core/experimental.ts";
-import { type BuildSystemPromptOptions, buildSystemPrompt } from "../core/system-prompt.ts";
+import { type BuildSystemPromptOptions, SystemPromptManager } from "../core/system-prompt.ts";
 import { bashToolSystemPromptContribution } from "../core/tools/bash.ts";
 import { editToolSystemPromptContribution } from "../core/tools/edit.ts";
-import { readToolSystemPromptContribution } from "../core/tools/read.ts";
 import { writeToolSystemPromptContribution } from "../core/tools/write.ts";
 
 export interface CodingAgentHarnessTool extends HarnessTool {
@@ -68,13 +66,13 @@ export function buildCodingAgentHarnessSystemPrompt(options: BuildCodingAgentHar
 		}),
 	);
 	const promptGuidelines = activeTools.flatMap((tool) => tool.promptGuidelines ?? []);
-	return buildSystemPrompt({
+	return new SystemPromptManager({
 		...options.systemPromptOptions,
 		cwd: options.cwd,
 		selectedTools: activeTools.map((tool) => tool.name),
 		toolSnippets,
 		promptGuidelines,
-	});
+	}).effective;
 }
 
 export async function createCodingAgentHarness(options: CreateCodingAgentHarnessOptions) {
@@ -98,10 +96,6 @@ export async function createCodingAgentHarness(options: CreateCodingAgentHarness
 		const metadata = await options.session.getMetadata();
 		const toolContext = { env } satisfies ExecutionToolContext;
 		tools = [
-			createCodingAgentHarnessTool(createReadTool<ExecutionToolContext>(), toolContext, {
-				promptSnippet: readToolSystemPromptContribution.snippet,
-				promptGuidelines: readToolSystemPromptContribution.guidelines,
-			}),
 			createCodingAgentHarnessTool(
 				createBashTool<ExecutionToolContext>({
 					commandPrefix: bashCommandPrefix,
@@ -136,20 +130,25 @@ export async function createCodingAgentHarness(options: CreateCodingAgentHarness
 	}
 	const activeToolNames = [...(providedActiveToolNames ?? tools.map((tool) => tool.name))];
 	const systemPrompt =
-		providedSystemPrompt ??
-		(async () => {
-			const currentHarness = getHarness();
-			const [currentTools, currentActiveToolNames] = await Promise.all([
-				currentHarness.getTools(),
-				currentHarness.getActiveTools(),
-			]);
-			return buildCodingAgentHarnessSystemPrompt({
-				cwd: env.cwd,
-				tools: currentTools,
-				activeToolNames: currentActiveToolNames,
-				systemPromptOptions,
-			});
-		});
+		providedSystemPrompt === undefined
+			? async () => {
+					const currentHarness = getHarness();
+					const [currentTools, currentActiveToolNames] = await Promise.all([
+						currentHarness.getTools(),
+						currentHarness.getActiveTools(),
+					]);
+					return buildCodingAgentHarnessSystemPrompt({
+						cwd: env.cwd,
+						tools: currentTools,
+						activeToolNames: currentActiveToolNames,
+						systemPromptOptions,
+					});
+				}
+			: async () => {
+					const customPrompt =
+						typeof providedSystemPrompt === "string" ? providedSystemPrompt : await providedSystemPrompt();
+					return new SystemPromptManager({ cwd: env.cwd, customPrompt }).effective;
+				};
 	const created = await AgentHarness.create({
 		...harnessOptions,
 		tools,

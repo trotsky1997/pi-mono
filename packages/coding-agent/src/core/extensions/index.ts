@@ -107,8 +107,6 @@ export type {
 	// Provider Registration
 	ProviderConfig,
 	ProviderModelConfig,
-	ReadToolCallEvent,
-	ReadToolResultEvent,
 	// Commands
 	RegisteredCommand,
 	RegisteredTool,
@@ -167,12 +165,5 @@ export type {
 	WriteToolResultEvent,
 } from "./types.ts";
 // Type guards
-export {
-	defineTool,
-	isBashToolResult,
-	isEditToolResult,
-	isReadToolResult,
-	isToolCallEventType,
-	isWriteToolResult,
-} from "./types.ts";
+export { defineTool, isBashToolResult, isEditToolResult, isToolCallEventType, isWriteToolResult } from "./types.ts";
 export { wrapRegisteredTool, wrapRegisteredTools } from "./wrapper.ts";

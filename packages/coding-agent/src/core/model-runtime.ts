@@ -54,14 +54,28 @@ import {
 } from "./provider-composer.ts";
 import { withRemoteCatalog } from "./remote-catalog-provider.ts";
 import { RuntimeCredentials } from "./runtime-credentials.ts";
+import { type AtomicOperation, AtomicTransaction } from "./transaction.ts";
 
-interface ModelRuntimeSnapshot {
+export interface ModelRuntimeSnapshot {
 	all: readonly Model<Api>[];
 	available: readonly Model<Api>[];
 	configuredProviders: ReadonlySet<string>;
 	storedProviders: ReadonlySet<string>;
 	auth: ReadonlyMap<string, AuthCheck | undefined>;
 }
+
+export interface ModelRuntimeState {
+	config: ModelConfig;
+	providers: readonly Provider[];
+	builtins: ReadonlyMap<string, Provider>;
+	nativeExtensionProviders: ReadonlyMap<string, Provider>;
+	extensionProviders: ReadonlyMap<string, ProviderConfigInput>;
+	compositionErrors: ReadonlyMap<string, string>;
+	snapshot: ModelRuntimeSnapshot;
+	availabilityError: string | undefined;
+}
+
+export type ModelRuntimeRefreshTransaction = AtomicOperation;
 
 export interface CreateModelRuntimeOptions {
 	/** Credential storage. Defaults to the file at authPath. */
@@ -280,6 +294,52 @@ export class ModelRuntime implements Models {
 			all,
 			available: all.filter((model) => this.snapshot.configuredProviders.has(model.provider)),
 		};
+	}
+
+	captureState(): ModelRuntimeState {
+		return {
+			config: this.config,
+			providers: [...this.models.getProviders()],
+			builtins: new Map(this.builtins),
+			nativeExtensionProviders: new Map(this.nativeExtensionProviders),
+			extensionProviders: new Map(this.extensionProviders),
+			compositionErrors: new Map(this.compositionErrors),
+			snapshot: {
+				all: [...this.snapshot.all],
+				available: [...this.snapshot.available],
+				configuredProviders: new Set(this.snapshot.configuredProviders),
+				storedProviders: new Set(this.snapshot.storedProviders),
+				auth: new Map(this.snapshot.auth),
+			},
+			availabilityError: this.availabilityError,
+		};
+	}
+
+	restoreState(state: ModelRuntimeState): void {
+		++this.availabilityRefreshSeq;
+		++this.availabilityErrorSeq;
+		this.providerAvailabilitySeq.clear();
+		this.config = state.config;
+		this.builtins.clear();
+		for (const [providerId, provider] of state.builtins) this.builtins.set(providerId, provider);
+		this.nativeExtensionProviders.clear();
+		for (const [providerId, provider] of state.nativeExtensionProviders) {
+			this.nativeExtensionProviders.set(providerId, provider);
+		}
+		this.extensionProviders.clear();
+		for (const [providerId, config] of state.extensionProviders) this.extensionProviders.set(providerId, config);
+		this.compositionErrors.clear();
+		for (const [providerId, error] of state.compositionErrors) this.compositionErrors.set(providerId, error);
+		this.models.clearProviders();
+		for (const provider of state.providers) this.models.setProvider(provider);
+		this.snapshot = {
+			all: [...state.snapshot.all],
+			available: [...state.snapshot.available],
+			configuredProviders: new Set(state.snapshot.configuredProviders),
+			storedProviders: new Set(state.snapshot.storedProviders),
+			auth: new Map(state.snapshot.auth),
+		};
+		this.availabilityError = state.availabilityError;
 	}
 
 	private async runAvailabilityRefresh(seq: number, errorSeq: number, signal: AbortSignal): Promise<void> {
@@ -693,8 +753,11 @@ export class ModelRuntime implements Models {
 		});
 	}
 
-	async refresh(options: ModelsRefreshOptions = {}): Promise<ModelsRefreshResult> {
-		this.config = await ModelConfig.load(this.modelsPath);
+	private async refreshWithConfig(
+		config: ModelConfig,
+		options: ModelsRefreshOptions = {},
+	): Promise<ModelsRefreshResult> {
+		this.config = config;
 		this.configureRadiusProviders();
 		if (options.providers) {
 			for (const providerId of new Set(options.providers)) this.recomposeProvider(providerId);
@@ -734,6 +797,34 @@ export class ModelRuntime implements Models {
 			}
 		}
 		return { aborted: result.aborted || (options.signal?.aborted ?? false), errors };
+	}
+
+	async refresh(options: ModelsRefreshOptions = {}): Promise<ModelsRefreshResult> {
+		return this.refreshWithConfig(await ModelConfig.load(this.modelsPath), options);
+	}
+
+	async prepareRefresh(): Promise<ModelRuntimeRefreshTransaction> {
+		const previousState = this.captureState();
+		const nextConfig = await ModelConfig.load(this.modelsPath);
+		const configError = nextConfig.getError();
+		if (configError) throw new Error(configError);
+		await this.credentials.list();
+		const transaction = new AtomicTransaction();
+		transaction.stage(
+			async () => {
+				const result = await this.refreshWithConfig(nextConfig, { allowNetwork: false });
+				if (this.compositionErrors.size > 0) {
+					throw new AggregateError([...this.compositionErrors.values()], "Model provider composition failed");
+				}
+				if (result.errors.size > 0) {
+					throw new AggregateError([...result.errors.values()], "Model runtime refresh failed");
+				}
+			},
+			() => {
+				this.restoreState(previousState);
+			},
+		);
+		return transaction;
 	}
 
 	registerNativeProvider(provider: Provider): void {
@@ -780,6 +871,14 @@ export class ModelRuntime implements Models {
 				available: this.snapshot.all.filter((model) => configuredProviders.has(model.provider)),
 			};
 		}
+		void this.refresh({ allowNetwork: false });
+	}
+
+	clearRegisteredProviders(): void {
+		if (this.extensionProviders.size === 0 && this.nativeExtensionProviders.size === 0) return;
+		this.extensionProviders.clear();
+		this.nativeExtensionProviders.clear();
+		this.rebuildProviders();
 		void this.refresh({ allowNetwork: false });
 	}
 

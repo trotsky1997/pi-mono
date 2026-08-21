@@ -22,6 +22,8 @@ import { convertToLlm } from "../../src/core/messages.ts";
 import { SessionManager } from "../../src/core/session-manager.ts";
 import type { Settings } from "../../src/core/settings-manager.ts";
 import { SettingsManager } from "../../src/core/settings-manager.ts";
+import { AtomicTransaction, executeAtomic } from "../../src/core/transaction.ts";
+import { WorkspaceCheckpointStore } from "../../src/core/workspace-checkpoints.ts";
 import type { InlineExtension, ResourceLoader } from "../../src/index.ts";
 import {
 	type CreateTestExtensionsResultInput,
@@ -72,6 +74,7 @@ export interface HarnessOptions {
 	extensionFactories?: Array<InlineExtension | CreateTestExtensionsResultInput>;
 	withConfiguredAuth?: boolean;
 	modelsJson?: Record<string, unknown>;
+	workspaceCheckpoints?: boolean;
 }
 
 export interface Harness {
@@ -179,6 +182,24 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 	const resourceLoader =
 		options.resourceLoader ?? createTestResourceLoader(extensionsResult ? { extensionsResult } : undefined);
 
+	const workspaceCheckpoints = options.workspaceCheckpoints
+		? new WorkspaceCheckpointStore(tempDir, join(tempDir, ".checkpoints"))
+		: undefined;
+	if (workspaceCheckpoints) {
+		await workspaceCheckpoints.initialize(
+			[{ contextEntryId: sessionManager.getLeafId(), workspaceCheckpointId: null }],
+			() => {},
+		);
+		const capture = await workspaceCheckpoints.prepareCaptureCurrent(sessionManager.getLeafId());
+		const transaction = new AtomicTransaction();
+		transaction.stageOperation(capture.operation);
+		transaction.stageOperation(
+			sessionManager.prepareMutation(() => {
+				sessionManager.setHead(sessionManager.getLeafId(), capture.checkpointId);
+			}),
+		);
+		await executeAtomic(transaction);
+	}
 	const session = new AgentSession({
 		agent,
 		sessionManager,
@@ -191,6 +212,7 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 		allowedToolNames: options.allowedToolNames,
 		excludedToolNames: options.excludedToolNames,
 		extensionRunnerRef,
+		workspaceCheckpoints,
 	});
 
 	const events: AgentSessionEvent[] = [];

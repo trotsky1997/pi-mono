@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import type { AgentSessionEvent } from "../../../src/core/agent-session.ts";
 import type { ExtensionUIContext } from "../../../src/core/extensions/index.ts";
 import { InteractiveMode } from "../../../src/modes/interactive/interactive-mode.ts";
-import { initTheme, type Theme, theme } from "../../../src/modes/interactive/theme/theme.ts";
+import { initTheme, theme } from "../../../src/modes/interactive/theme/theme.ts";
 import { createHarness } from "../harness.ts";
 
 function createUiContext(
@@ -36,12 +36,6 @@ function createUiContext(
 		get theme() {
 			return theme;
 		},
-		getAllThemes: () => [],
-		getTheme: () => undefined,
-		setTheme: (_theme: string | Theme) => ({
-			success: false,
-			error: "Theme switching not available in tests",
-		}),
 		getToolsExpanded: () => false,
 		setToolsExpanded: () => {},
 	};
@@ -56,14 +50,10 @@ type LoadedResourcesContext = {
 	settingsManager: { getQuietStartup: () => boolean };
 	sessionManager: { getCwd: () => string };
 	session: {
-		promptTemplates: [];
 		resourceLoader: {
-			getAgentsFiles: () => LoadedResourcesResult<{ agentsFiles: Array<{ path: string }> }>;
 			getSystemPromptSource: () => { path: string } | undefined;
 			getAppendSystemPromptSources: () => Array<{ path: string }>;
 			getSkills: () => LoadedResourcesResult<{ skills: [] }>;
-			getPrompts: () => LoadedResourcesResult<{ prompts: [] }>;
-			getThemes: () => LoadedResourcesResult<{ themes: [] }>;
 			getExtensions: () => { extensions: []; errors: [] };
 		};
 		extensionRunner: {
@@ -74,7 +64,7 @@ type LoadedResourcesContext = {
 	};
 	getStartupExpansionState: () => boolean;
 	formatDisplayPath: (resourcePath: string) => string;
-	formatContextPath: (resourcePath: string) => string;
+	formatSystemPromptPath: (resourcePath: string) => string;
 	getBuiltInCommandConflictDiagnostics: (extensionRunner: LoadedResourcesContext["session"]["extensionRunner"]) => [];
 };
 
@@ -95,7 +85,6 @@ type ReloadCommandContext = {
 		isStreaming: boolean;
 		isCompacting: boolean;
 		reload: (options?: { beforeSessionStart?: () => void | Promise<void> }) => Promise<void>;
-		resourceLoader: { getThemes: () => { themes: [] } };
 		extensionRunner: unknown;
 		modelRegistry: { getError: () => string | undefined };
 	};
@@ -123,7 +112,6 @@ type ReloadCommandContext = {
 		setPaddingX: (padding: number) => void;
 		setAutocompleteMaxVisible: (maxVisible: number) => void;
 	};
-	themeController: { applyFromSettings: () => Promise<void> };
 	resetExtensionUI: () => void;
 	rebuildChatFromMessages: () => void;
 	setupAutocompleteProvider: () => void;
@@ -152,7 +140,7 @@ const interactiveModePrototype = InteractiveMode.prototype as unknown as Interac
 
 type ReloadCommandContextOverrides = Omit<
 	Partial<ReloadCommandContext>,
-	"session" | "settingsManager" | "keybindings" | "editorContainer" | "ui" | "defaultEditor" | "themeController"
+	"session" | "settingsManager" | "keybindings" | "editorContainer" | "ui" | "defaultEditor"
 > & {
 	session?: Partial<ReloadCommandContext["session"]>;
 	settingsManager?: Partial<ReloadCommandContext["settingsManager"]>;
@@ -160,7 +148,6 @@ type ReloadCommandContextOverrides = Omit<
 	editorContainer?: Partial<ReloadCommandContext["editorContainer"]>;
 	ui?: Partial<ReloadCommandContext["ui"]>;
 	defaultEditor?: Partial<ReloadCommandContext["defaultEditor"]>;
-	themeController?: Partial<ReloadCommandContext["themeController"]>;
 };
 
 function createReloadCommandContext(overrides: ReloadCommandContextOverrides = {}): ReloadCommandContext {
@@ -173,7 +160,6 @@ function createReloadCommandContext(overrides: ReloadCommandContextOverrides = {
 			reload: async (options) => {
 				await options?.beforeSessionStart?.();
 			},
-			resourceLoader: { getThemes: () => ({ themes: [] }) },
 			extensionRunner: {},
 			modelRegistry: { getError: () => undefined },
 			...overrides.session,
@@ -203,7 +189,6 @@ function createReloadCommandContext(overrides: ReloadCommandContextOverrides = {
 			setAutocompleteMaxVisible: () => {},
 			...overrides.defaultEditor,
 		},
-		themeController: { applyFromSettings: async () => {}, ...overrides.themeController },
 		customHeader: overrides.customHeader,
 		builtInHeader: overrides.builtInHeader,
 		resetExtensionUI: overrides.resetExtensionUI ?? (() => {}),
@@ -243,14 +228,10 @@ function createLoadedResourcesContext(): LoadedResourcesContext {
 		settingsManager: { getQuietStartup: () => false },
 		sessionManager: { getCwd: () => "/repo" },
 		session: {
-			promptTemplates: [],
 			resourceLoader: {
-				getAgentsFiles: () => ({ agentsFiles: [{ path: "/repo/AGENTS.md" }], diagnostics: [] }),
-				getSystemPromptSource: () => undefined,
+				getSystemPromptSource: () => ({ path: "/repo/.pi/SYSTEM.md" }),
 				getAppendSystemPromptSources: () => [],
 				getSkills: () => ({ skills: [], diagnostics: [] }),
-				getPrompts: () => ({ prompts: [], diagnostics: [] }),
-				getThemes: () => ({ themes: [], diagnostics: [] }),
 				getExtensions: () => ({ extensions: [], errors: [] }),
 			},
 			extensionRunner: {
@@ -261,14 +242,14 @@ function createLoadedResourcesContext(): LoadedResourcesContext {
 		},
 		getStartupExpansionState: () => false,
 		formatDisplayPath: (resourcePath) => resourcePath,
-		formatContextPath: (resourcePath) => resourcePath.replace("/repo/", ""),
+		formatSystemPromptPath: (resourcePath) => resourcePath.replace("/repo/", ""),
 		getBuiltInCommandConflictDiagnostics: () => [],
 	};
 }
 
 describe("regression #5943: session_start transient UI", () => {
 	it("renders loaded resources before restored messages without stale entries", () => {
-		initTheme("dark", false);
+		initTheme();
 		const context = createLoadedResourcesContext();
 		const root = new Container();
 		root.addChild(context.loadedResourcesContainer);
@@ -280,11 +261,11 @@ describe("regression #5943: session_start transient UI", () => {
 
 		const chatRendered = context.chatContainer.render(80).join("\n");
 		expect(chatRendered).toContain("restored message");
-		expect(chatRendered).not.toContain("[Context]");
+		expect(chatRendered).not.toContain("[System prompt]");
 
 		const rendered = root.render(80).join("\n");
 		expect(rendered).not.toContain("stale resources");
-		expect(rendered.indexOf("[Context]")).toBeLessThan(rendered.indexOf("restored message"));
+		expect(rendered.indexOf("[System prompt]")).toBeLessThan(rendered.indexOf("restored message"));
 	});
 
 	it("renders replacement session state before session_start handlers can notify", async () => {
@@ -463,7 +444,7 @@ describe("regression #5943: session_start transient UI", () => {
 	});
 
 	it("refreshes hideThinkingBlock before rebuilding chat during reload", async () => {
-		initTheme("dark", false);
+		initTheme();
 		const events: string[] = [];
 		let context: ReloadCommandContext;
 		context = createReloadCommandContext({
@@ -487,7 +468,7 @@ describe("regression #5943: session_start transient UI", () => {
 	});
 
 	it("keeps the reload blocker focused until async reload completes", async () => {
-		initTheme("dark", false);
+		initTheme();
 		const editor = {};
 		let focused: unknown;
 		let chatRestored = false;

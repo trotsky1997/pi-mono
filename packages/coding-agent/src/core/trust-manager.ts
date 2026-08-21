@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import lockfile from "proper-lockfile";
@@ -30,8 +31,6 @@ const TRUST_REQUIRING_PROJECT_CONFIG_RESOURCES = [
 	"settings.json",
 	"extensions",
 	"skills",
-	"prompts",
-	"themes",
 	"SYSTEM.md",
 	"APPEND_SYSTEM.md",
 ] as const;
@@ -130,7 +129,13 @@ function writeTrustFile(path: string, data: TrustFile): void {
 		}
 	}
 	mkdirSync(dirname(path), { recursive: true });
-	writeFileSync(path, `${JSON.stringify(sorted, null, 2)}\n`, "utf-8");
+	const temporaryPath = `${path}.${process.pid}.${randomUUID()}.tmp`;
+	try {
+		writeFileSync(temporaryPath, `${JSON.stringify(sorted, null, 2)}\n`, { encoding: "utf-8", mode: 0o600 });
+		renameSync(temporaryPath, path);
+	} finally {
+		if (existsSync(temporaryPath)) unlinkSync(temporaryPath);
+	}
 }
 
 function acquireTrustLockSync(path: string): () => void {

@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Breaking Changes
+
+- Removed prompt-template loading, formatting, resource types, and exports from the harness API.
+- Removed the built-in `read` harness tool and its public factory and types. Use `bash` or an application-defined tool for file reads.
+
 ## [0.84.2] - 2026-08-14
 
 ### Fixed

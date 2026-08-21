@@ -256,74 +256,10 @@ describe("parseArgs", () => {
 		});
 	});
 
-	describe("--prompt-template flag", () => {
-		test("parses single --prompt-template", () => {
-			const result = parseArgs(["--prompt-template", "./prompts"]);
-			expect(result.promptTemplates).toEqual(["./prompts"]);
-		});
-
-		test("parses multiple --prompt-template flags", () => {
-			const result = parseArgs(["--prompt-template", "./one", "--prompt-template", "./two"]);
-			expect(result.promptTemplates).toEqual(["./one", "./two"]);
-		});
-	});
-
-	describe("--theme flag", () => {
-		test("parses single --theme", () => {
-			const result = parseArgs(["--theme", "./theme.json"]);
-			expect(result.themes).toEqual(["./theme.json"]);
-		});
-
-		test("parses multiple --theme flags", () => {
-			const result = parseArgs(["--theme", "./dark.json", "--theme", "./light.json"]);
-			expect(result.themes).toEqual(["./dark.json", "./light.json"]);
-		});
-	});
-
-	describe("--use-theme flag", () => {
-		test("parses --use-theme", () => {
-			const result = parseArgs(["--use-theme", "light"]);
-			expect(result.useTheme).toBe("light");
-		});
-
-		test("reports when the theme name value is missing", () => {
-			const result = parseArgs(["--use-theme", "--print"]);
-			expect(result.useTheme).toBeUndefined();
-			expect(result.print).toBe(true);
-			expect(result.diagnostics).toEqual([{ type: "error", message: "--use-theme requires a theme name" }]);
-		});
-	});
-
 	describe("--no-skills flag", () => {
 		test("parses --no-skills flag", () => {
 			const result = parseArgs(["--no-skills"]);
 			expect(result.noSkills).toBe(true);
-		});
-	});
-
-	describe("--no-prompt-templates flag", () => {
-		test("parses --no-prompt-templates flag", () => {
-			const result = parseArgs(["--no-prompt-templates"]);
-			expect(result.noPromptTemplates).toBe(true);
-		});
-	});
-
-	describe("--no-themes flag", () => {
-		test("parses --no-themes flag", () => {
-			const result = parseArgs(["--no-themes"]);
-			expect(result.noThemes).toBe(true);
-		});
-	});
-
-	describe("--no-context-files flag", () => {
-		test("parses --no-context-files flag", () => {
-			const result = parseArgs(["--no-context-files"]);
-			expect(result.noContextFiles).toBe(true);
-		});
-
-		test("parses -nc shorthand", () => {
-			const result = parseArgs(["-nc"]);
-			expect(result.noContextFiles).toBe(true);
 		});
 	});
 

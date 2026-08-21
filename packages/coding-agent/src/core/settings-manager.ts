@@ -2,12 +2,13 @@ import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import type { Transport } from "@earendil-works/pi-ai";
 import type { TuiMode as RendererTuiMode, ScrollViewScrollbar } from "@earendil-works/pi-tui";
 import { randomUUID } from "crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "fs";
 import { dirname, join } from "path";
 import lockfile from "proper-lockfile";
 import { CONFIG_DIR_NAME, getAgentDir } from "../config.ts";
 import { normalizePath, resolvePath } from "../utils/paths.ts";
 import { DEFAULT_HTTP_IDLE_TIMEOUT_MS, parseHttpIdleTimeoutMs } from "./http-dispatcher.ts";
+import { type AtomicOperation, AtomicTransaction } from "./transaction.ts";
 
 export interface CompactionSettings {
 	enabled?: boolean; // default: true
@@ -70,6 +71,45 @@ export type DefaultProjectTrust = "ask" | "always" | "never";
 
 export type TransportSetting = Transport;
 
+export interface LanguageServerSettings {
+	disabled?: boolean;
+	command?: string;
+	args?: string[];
+	env?: Record<string, string>;
+	rootMarkers?: string[];
+	initializationOptions?: Record<string, unknown>;
+}
+
+export interface LspSettings {
+	enabled?: boolean;
+	diagnosticsOnWrite?: boolean;
+	pythonProvider?: "pyright" | "basedpyright";
+	servers?: Record<string, LanguageServerSettings>;
+}
+
+export interface FileCommandSettings {
+	disabled?: boolean;
+	command?: string;
+	args?: string[];
+	env?: Record<string, string>;
+}
+
+export interface FormatterSettings {
+	enabled?: boolean;
+	formatOnWrite?: boolean;
+	commands?: Record<string, FileCommandSettings>;
+}
+
+export interface AnalyzerSettings {
+	enabled?: boolean;
+	analyzeOnWrite?: boolean;
+	commands?: Record<string, FileCommandSettings>;
+}
+
+export interface DebugSettings {
+	adapters?: Record<string, { command: string; args?: string[]; env?: Record<string, string> }>;
+}
+
 /**
  * Package source for npm/git packages.
  * - String form: load all resources from the package
@@ -83,8 +123,6 @@ export type PackageSource =
 			autoload?: boolean;
 			extensions?: string[];
 			skills?: string[];
-			prompts?: string[];
-			themes?: string[];
 	  };
 
 export interface Settings {
@@ -95,7 +133,6 @@ export interface Settings {
 	transport?: TransportSetting; // default: "auto"
 	steeringMode?: "all" | "one-at-a-time";
 	followUpMode?: "all" | "one-at-a-time";
-	theme?: string;
 	compaction?: CompactionSettings;
 	branchSummary?: BranchSummarySettings;
 	retry?: RetrySettings;
@@ -114,8 +151,6 @@ export interface Settings {
 	packages?: PackageSource[]; // Array of npm/git package sources (string or object with filtering)
 	extensions?: string[]; // Array of local extension file paths or directories
 	skills?: string[]; // Array of local skill file paths or directories
-	prompts?: string[]; // Array of local prompt template paths or directories
-	themes?: string[]; // Array of local theme file paths or directories
 	enableSkillCommands?: boolean; // default: true - register skills as /skill:name commands
 	terminal?: TerminalSettings;
 	images?: ImageSettings;
@@ -130,6 +165,10 @@ export interface Settings {
 	showHardwareCursor?: boolean; // Show terminal cursor while still positioning it for IME
 	markdown?: MarkdownSettings;
 	warnings?: WarningSettings;
+	lsp?: LspSettings;
+	formatter?: FormatterSettings;
+	analyzer?: AnalyzerSettings;
+	debug?: DebugSettings;
 	sessionDir?: string; // Custom session storage directory (same format as --session-dir CLI flag)
 	httpProxy?: string; // Proxy URL applied as HTTP_PROXY and HTTPS_PROXY for Pi-managed HTTP clients
 	httpIdleTimeoutMs?: number; // HTTP header/body idle timeout in milliseconds; 0 disables it
@@ -185,12 +224,26 @@ export interface SettingsManagerCreateOptions {
 }
 
 export interface SettingsStorage {
-	withLock(scope: SettingsScope, fn: (current: string | undefined) => string | undefined): void;
+	withLock(scope: SettingsScope, fn: (current: string | undefined) => string | null | undefined): void;
 }
 
 export interface SettingsError {
 	scope: SettingsScope;
 	error: Error;
+}
+
+export interface SettingsManagerState {
+	globalSettings: Settings;
+	projectSettings: Settings;
+	settings: Settings;
+	projectTrusted: boolean;
+	modifiedFields: Set<keyof Settings>;
+	modifiedNestedFields: Map<keyof Settings, Set<string>>;
+	modifiedProjectFields: Set<keyof Settings>;
+	modifiedProjectNestedFields: Map<keyof Settings, Set<string>>;
+	globalSettingsLoadError: Error | null;
+	projectSettingsLoadError: Error | null;
+	errors: SettingsError[];
 }
 
 export class FileSettingsStorage implements SettingsStorage {
@@ -231,7 +284,7 @@ export class FileSettingsStorage implements SettingsStorage {
 		throw (lastError as Error) ?? new Error("Failed to acquire settings lock");
 	}
 
-	withLock(scope: SettingsScope, fn: (current: string | undefined) => string | undefined): void {
+	withLock(scope: SettingsScope, fn: (current: string | undefined) => string | null | undefined): void {
 		const path = scope === "global" ? this.globalSettingsPath : this.projectSettingsPath;
 		const dir = dirname(path);
 
@@ -244,7 +297,9 @@ export class FileSettingsStorage implements SettingsStorage {
 			}
 			const current = fileExists ? readFileSync(path, "utf-8") : undefined;
 			const next = fn(current);
-			if (next !== undefined) {
+			if (next === null) {
+				if (fileExists) unlinkSync(path);
+			} else if (next !== undefined) {
 				// Only create directory when we actually need to write
 				if (!existsSync(dir)) {
 					mkdirSync(dir, { recursive: true });
@@ -252,7 +307,13 @@ export class FileSettingsStorage implements SettingsStorage {
 				if (!release) {
 					release = this.acquireLockSyncWithRetry(path);
 				}
-				writeFileSync(path, next, "utf-8");
+				const temporaryPath = `${path}.${process.pid}.${randomUUID()}.tmp`;
+				try {
+					writeFileSync(temporaryPath, next, { encoding: "utf-8", mode: 0o600 });
+					renameSync(temporaryPath, path);
+				} finally {
+					if (existsSync(temporaryPath)) unlinkSync(temporaryPath);
+				}
 			}
 		} finally {
 			if (release) {
@@ -266,10 +327,13 @@ export class InMemorySettingsStorage implements SettingsStorage {
 	private global: string | undefined;
 	private project: string | undefined;
 
-	withLock(scope: SettingsScope, fn: (current: string | undefined) => string | undefined): void {
+	withLock(scope: SettingsScope, fn: (current: string | undefined) => string | null | undefined): void {
 		const current = scope === "global" ? this.global : this.project;
 		const next = fn(current);
-		if (next !== undefined) {
+		if (next === null) {
+			if (scope === "global") this.global = undefined;
+			else this.project = undefined;
+		} else if (next !== undefined) {
 			if (scope === "global") {
 				this.global = next;
 			} else {
@@ -453,6 +517,93 @@ export class SettingsManager {
 
 	getProjectSettings(): Settings {
 		return structuredClone(this.projectSettings);
+	}
+
+	captureState(): SettingsManagerState {
+		return {
+			globalSettings: structuredClone(this.globalSettings),
+			projectSettings: structuredClone(this.projectSettings),
+			settings: structuredClone(this.settings),
+			projectTrusted: this.projectTrusted,
+			modifiedFields: new Set(this.modifiedFields),
+			modifiedNestedFields: this.cloneModifiedNestedFields(this.modifiedNestedFields),
+			modifiedProjectFields: new Set(this.modifiedProjectFields),
+			modifiedProjectNestedFields: this.cloneModifiedNestedFields(this.modifiedProjectNestedFields),
+			globalSettingsLoadError: this.globalSettingsLoadError,
+			projectSettingsLoadError: this.projectSettingsLoadError,
+			errors: [...this.errors],
+		};
+	}
+
+	restoreState(state: SettingsManagerState): void {
+		this.globalSettings = structuredClone(state.globalSettings);
+		this.projectSettings = structuredClone(state.projectSettings);
+		this.settings = structuredClone(state.settings);
+		this.projectTrusted = state.projectTrusted;
+		this.modifiedFields = new Set(state.modifiedFields);
+		this.modifiedNestedFields = this.cloneModifiedNestedFields(state.modifiedNestedFields);
+		this.modifiedProjectFields = new Set(state.modifiedProjectFields);
+		this.modifiedProjectNestedFields = this.cloneModifiedNestedFields(state.modifiedProjectNestedFields);
+		this.globalSettingsLoadError = state.globalSettingsLoadError;
+		this.projectSettingsLoadError = state.projectSettingsLoadError;
+		this.errors = [...state.errors];
+	}
+
+	async preparePatch(scope: SettingsScope, patch: Partial<Settings>): Promise<AtomicOperation> {
+		await this.flush();
+		if (scope === "project") this.assertProjectTrustedForWrite();
+		const previousState = this.captureState();
+		let previousContent: string | undefined;
+		this.storage.withLock(scope, (current) => {
+			previousContent = current;
+			return undefined;
+		});
+		const currentSettings = previousContent
+			? SettingsManager.migrateSettings(JSON.parse(previousContent) as Record<string, unknown>)
+			: {};
+		const nextScopedSettings = deepMergeSettings(currentSettings, patch);
+		const nextContent = JSON.stringify(nextScopedSettings, null, 2);
+		const nextState: SettingsManagerState = {
+			...previousState,
+			globalSettings:
+				scope === "global" ? structuredClone(nextScopedSettings) : structuredClone(previousState.globalSettings),
+			projectSettings:
+				scope === "project" ? structuredClone(nextScopedSettings) : structuredClone(previousState.projectSettings),
+			modifiedFields: scope === "global" ? new Set() : new Set(previousState.modifiedFields),
+			modifiedNestedFields:
+				scope === "global" ? new Map() : this.cloneModifiedNestedFields(previousState.modifiedNestedFields),
+			modifiedProjectFields: scope === "project" ? new Set() : new Set(previousState.modifiedProjectFields),
+			modifiedProjectNestedFields:
+				scope === "project" ? new Map() : this.cloneModifiedNestedFields(previousState.modifiedProjectNestedFields),
+		};
+		nextState.settings = deepMergeSettings(nextState.globalSettings, nextState.projectSettings);
+		let written = false;
+		const transaction = new AtomicTransaction();
+		transaction.stage(
+			() => {
+				this.storage.withLock(scope, (current) => {
+					if (current !== previousContent) throw new Error(`${scope} settings changed before transaction commit`);
+					return nextContent;
+				});
+				written = true;
+				this.restoreState(nextState);
+			},
+			() => {
+				if (written) {
+					this.storage.withLock(scope, (current) => {
+						if (current !== nextContent) throw new Error(`${scope} settings changed before transaction rollback`);
+						return previousContent ?? null;
+					});
+				}
+				this.restoreState(previousState);
+			},
+		);
+		return transaction;
+	}
+
+	/** Get the effective settings after project values and in-memory overrides. */
+	getSettings(): Settings {
+		return structuredClone(this.settings);
 	}
 
 	isProjectTrusted(): boolean {
@@ -725,23 +876,6 @@ export class SettingsManager {
 	setFollowUpMode(mode: "all" | "one-at-a-time"): void {
 		this.globalSettings.followUpMode = mode;
 		this.markModified("followUpMode");
-		this.save();
-	}
-
-	getThemeSetting(): string | undefined {
-		const value = this.settings.theme;
-		if (typeof value === "string") return value;
-		return undefined;
-	}
-
-	getTheme(): string | undefined {
-		const theme = this.getThemeSetting();
-		return theme?.includes("/") ? undefined : theme;
-	}
-
-	setTheme(theme: string): void {
-		this.globalSettings.theme = theme;
-		this.markModified("theme");
 		this.save();
 	}
 
@@ -1019,38 +1153,6 @@ export class SettingsManager {
 	setProjectSkillPaths(paths: string[]): void {
 		this.updateProjectSettings("skills", (settings) => {
 			settings.skills = paths;
-		});
-	}
-
-	getPromptTemplatePaths(): string[] {
-		return [...(this.settings.prompts ?? [])];
-	}
-
-	setPromptTemplatePaths(paths: string[]): void {
-		this.globalSettings.prompts = paths;
-		this.markModified("prompts");
-		this.save();
-	}
-
-	setProjectPromptTemplatePaths(paths: string[]): void {
-		this.updateProjectSettings("prompts", (settings) => {
-			settings.prompts = paths;
-		});
-	}
-
-	getThemePaths(): string[] {
-		return [...(this.settings.themes ?? [])];
-	}
-
-	setThemePaths(paths: string[]): void {
-		this.globalSettings.themes = paths;
-		this.markModified("themes");
-		this.save();
-	}
-
-	setProjectThemePaths(paths: string[]): void {
-		this.updateProjectSettings("themes", (settings) => {
-			settings.themes = paths;
 		});
 	}
 

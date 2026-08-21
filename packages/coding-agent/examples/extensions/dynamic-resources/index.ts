@@ -8,8 +8,6 @@ export default function (pi: ExtensionAPI) {
 	pi.on("resources_discover", () => {
 		return {
 			skillPaths: [join(baseDir, "SKILL.md")],
-			promptPaths: [join(baseDir, "dynamic.md")],
-			themePaths: [join(baseDir, "dynamic.json")],
 		};
 	});
 }

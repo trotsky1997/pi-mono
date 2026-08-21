@@ -4,6 +4,9 @@ import type { Model } from "@earendil-works/pi-ai";
 import { getAgentDir } from "../config.ts";
 import { resolvePath } from "../utils/paths.ts";
 import type { SessionStartEvent, ToolDefinition } from "./extensions/index.ts";
+import { CodeIntelligenceService } from "./code-intelligence.ts";
+import { DebugService } from "./debug-service.ts";
+import { HookService } from "./hook-service.ts";
 import { ModelRuntime } from "./model-runtime.ts";
 import {
 	DefaultResourceLoader,
@@ -14,6 +17,8 @@ import {
 import { type CreateAgentSessionOptions, type CreateAgentSessionResult, createAgentSession } from "./sdk.ts";
 import type { SessionManager } from "./session-manager.ts";
 import { SettingsManager } from "./settings-manager.ts";
+import { createCodeIntelligenceToolDefinitions } from "./tools/code-intelligence.ts";
+import { createDebugToolDefinition } from "./tools/debug.ts";
 
 /**
  * Non-fatal issues collected while creating services or sessions.
@@ -76,7 +81,11 @@ export interface AgentSessionServices {
 	modelRuntime: ModelRuntime;
 	settingsManager: SettingsManager;
 	resourceLoader: ResourceLoader;
+	codeIntelligence: CodeIntelligenceService;
+	debug: DebugService;
+	hooks: HookService;
 	diagnostics: AgentSessionRuntimeDiagnostic[];
+	dispose(): Promise<void>;
 }
 
 function applyExtensionFlagValues(
@@ -145,6 +154,9 @@ export async function createAgentSessionServices(
 			signal: options.modelRuntimeSignal,
 		}));
 	const settingsManager = options.settingsManager ?? SettingsManager.create(cwd, agentDir);
+	const codeIntelligence = new CodeIntelligenceService(cwd, settingsManager);
+	const debug = new DebugService(cwd, () => settingsManager.getSettings().debug);
+	const hooks = new HookService(cwd, agentDir, settingsManager);
 	const resourceLoader = new DefaultResourceLoader({
 		...(options.resourceLoaderOptions ?? {}),
 		cwd,
@@ -188,7 +200,13 @@ export async function createAgentSessionServices(
 		modelRuntime,
 		settingsManager,
 		resourceLoader,
+		codeIntelligence,
+		debug,
+		hooks,
 		diagnostics,
+		dispose: async () => {
+			await Promise.allSettled([codeIntelligence.close(), debug.close()]);
+		},
 	};
 }
 
@@ -215,7 +233,13 @@ export async function createAgentSessionFromServices(
 		tools: options.tools,
 		excludeTools: options.excludeTools,
 		noTools: options.noTools,
-		customTools: options.customTools,
+		customTools: [
+			...createCodeIntelligenceToolDefinitions(options.services.codeIntelligence, options.services.debug),
+			createDebugToolDefinition(options.services.debug),
+			...(options.customTools ?? []),
+		],
+		codeIntelligence: options.services.codeIntelligence,
+		hooks: options.services.hooks,
 		sessionStartEvent: options.sessionStartEvent,
 	});
 }

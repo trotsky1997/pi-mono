@@ -9,7 +9,7 @@ import { SettingsManager } from "../src/core/settings-manager.ts";
  * The bug scenario was:
  * 1. Pi starts with settings.json containing packages: ["npm:some-pkg"]
  * 2. User externally edits file to packages: []
- * 3. User changes an unrelated setting (e.g., theme) via UI
+ * 3. User changes an unrelated setting via UI
  * 4. save() would overwrite packages back to ["npm:some-pkg"] from stale in-memory state
  *
  * The fix tracks which fields were explicitly modified during the session, and only
@@ -41,7 +41,7 @@ describe("SettingsManager - External Edit Preservation", () => {
 		writeFileSync(
 			settingsPath,
 			JSON.stringify({
-				theme: "dark",
+				quietStartup: false,
 				packages: ["npm:pi-mcp-adapter"],
 			}),
 		);
@@ -61,14 +61,14 @@ describe("SettingsManager - External Edit Preservation", () => {
 		expect(JSON.parse(readFileSync(settingsPath, "utf-8")).packages).toEqual([]);
 
 		// User changes an UNRELATED setting via UI (this triggers save)
-		manager.setTheme("light");
+		manager.setQuietStartup(true);
 		await manager.flush();
 
 		// With the fix, packages should be preserved as [] (not reverted to startup value)
 		const savedSettings = JSON.parse(readFileSync(settingsPath, "utf-8"));
 
 		expect(savedSettings.packages).toEqual([]);
-		expect(savedSettings.theme).toBe("light");
+		expect(savedSettings.quietStartup).toBe(true);
 	});
 
 	it("should preserve file changes to extensions array when changing unrelated setting", async () => {
@@ -77,7 +77,7 @@ describe("SettingsManager - External Edit Preservation", () => {
 		writeFileSync(
 			settingsPath,
 			JSON.stringify({
-				theme: "dark",
+				quietStartup: false,
 				extensions: ["/old/extension.ts"],
 			}),
 		);
@@ -105,21 +105,21 @@ describe("SettingsManager - External Edit Preservation", () => {
 			projectSettingsPath,
 			JSON.stringify({
 				extensions: ["./old-extension.ts"],
-				prompts: ["./old-prompt.md"],
+				skills: ["./old-skill.md"],
 			}),
 		);
 
 		const manager = SettingsManager.create(projectDir, agentDir);
 
 		const currentProjectSettings = JSON.parse(readFileSync(projectSettingsPath, "utf-8"));
-		currentProjectSettings.prompts = ["./new-prompt.md"];
+		currentProjectSettings.skills = ["./new-skill.md"];
 		writeFileSync(projectSettingsPath, JSON.stringify(currentProjectSettings, null, 2));
 
 		manager.setProjectExtensionPaths(["./updated-extension.ts"]);
 		await manager.flush();
 
 		const savedProjectSettings = JSON.parse(readFileSync(projectSettingsPath, "utf-8"));
-		expect(savedProjectSettings.prompts).toEqual(["./new-prompt.md"]);
+		expect(savedProjectSettings.skills).toEqual(["./new-skill.md"]);
 		expect(savedProjectSettings.extensions).toEqual(["./updated-extension.ts"]);
 	});
 

@@ -1,6 +1,6 @@
 export interface ResourceCollision {
-	resourceType: "extension" | "skill" | "prompt" | "theme";
-	name: string; // skill name, command/tool/flag name, prompt name, theme name
+	resourceType: "extension" | "skill";
+	name: string; // skill name or command/tool/flag name
 	winnerPath: string;
 	loserPath: string;
 	winnerSource?: string; // e.g., "npm:foo", "git:...", "local"

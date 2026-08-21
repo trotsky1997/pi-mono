@@ -154,20 +154,7 @@ import { UserMessageSelectorComponent } from "./components/user-message-selector
 import { editInExternalEditor } from "./external-editor.ts";
 import { refreshModelCatalogs } from "./model-catalog-refresh.ts";
 import { getModelSearchText } from "./model-search.ts";
-import {
-	getAvailableThemes,
-	getAvailableThemesWithPaths,
-	getEditorTheme,
-	getMarkdownTheme,
-	getThemeByName,
-	onThemeChange,
-	setRegisteredThemes,
-	stopThemeWatcher,
-	Theme,
-	type ThemeColor,
-	theme,
-} from "./theme/theme.ts";
-import { InteractiveThemeController } from "./theme/theme-controller.ts";
+import { getEditorTheme, getMarkdownTheme, Theme, type ThemeColor, theme } from "./theme/theme.ts";
 
 /** Interface for components that can be expanded/collapsed */
 interface Expandable {
@@ -346,8 +333,8 @@ export interface InteractiveModeOptions {
 	verbose?: boolean;
 	/** TUI layout mode. */
 	tuiMode?: TuiMode;
-	/** Initial interactive theme setting for this invocation. */
-	initialThemeSetting?: string;
+	/** Refresh host-owned reflected resources after a successful reload. */
+	onResourcesReloaded?: () => void | Promise<void>;
 }
 
 interface InteractiveTuiOptions {
@@ -543,7 +530,6 @@ export class InteractiveMode {
 	private extensionWatchDispose: (() => void) | undefined;
 	private extensionReloadTimer: ReturnType<typeof setTimeout> | undefined;
 	private pendingResourceChanges = new Map<string, ResourceChange>();
-	private themeController: InteractiveThemeController;
 
 	// Convenience accessors
 	private get session(): AgentSession {
@@ -567,10 +553,7 @@ export class InteractiveMode {
 		this.runtimeHost.setBeforeSessionInvalidate(() => {
 			this.resetExtensionUI();
 		});
-		this.runtimeHost.setRebindSession(async () => {
-			await this.rebindCurrentSession({ renderBeforeBind: true });
-			await this.themeController.applyFromSettings();
-		});
+		this.runtimeHost.setRebindSession(async () => this.rebindCurrentSession({ renderBeforeBind: true }));
 		this.version = VERSION;
 		this.renderer = createInteractiveTui({
 			tuiMode,
@@ -611,15 +594,6 @@ export class InteractiveMode {
 		// Load hide thinking block setting
 		this.hideThinkingBlock = this.settingsManager.getHideThinkingBlock();
 		this.outputPad = this.settingsManager.getOutputPad();
-
-		// Register themes from resource loader and initialize
-		setRegisteredThemes(this.session.resourceLoader.getThemes().themes);
-		this.themeController = new InteractiveThemeController(this.ui, {
-			getSettingsManager: () => this.settingsManager,
-			showError: (message) => this.showError(message),
-			onChanged: () => this.updateEditorBorderColor(),
-			initialThemeSetting: options.initialThemeSetting,
-		});
 	}
 
 	private getAutocompleteSourceTag(sourceInfo?: SourceInfo): string | undefined {
@@ -716,13 +690,6 @@ export class InteractiveMode {
 			};
 		}
 
-		// Convert prompt templates to SlashCommand format for autocomplete
-		const templateCommands: SlashCommand[] = this.session.promptTemplates.map((cmd) => ({
-			name: cmd.name,
-			description: this.prefixAutocompleteDescription(cmd.description, cmd.sourceInfo),
-			...(cmd.argumentHint && { argumentHint: cmd.argumentHint }),
-		}));
-
 		// Convert extension commands to SlashCommand format
 		const builtinCommandNames = new Set(slashCommands.map((c) => c.name));
 		const extensionCommands: SlashCommand[] = this.session.extensionRunner
@@ -749,7 +716,7 @@ export class InteractiveMode {
 		}
 
 		return new CombinedAutocompleteProvider(
-			[...slashCommands, ...templateCommands, ...extensionCommands, ...skillCommandList],
+			[...slashCommands, ...extensionCommands, ...skillCommandList],
 			this.sessionManager.getCwd(),
 			this.fdPath,
 		);
@@ -859,7 +826,6 @@ export class InteractiveMode {
 		nextUi.setFocus(focus);
 		if (!startRenderer) return true;
 		nextUi.start();
-		this.themeController.rebindTui();
 		this.rebindExtensionTerminalInputListeners();
 		if (
 			restoreProgress &&
@@ -933,8 +899,6 @@ export class InteractiveMode {
 		// Start the UI before initializing extensions so session_start handlers can use interactive dialogs
 		this.ui.start();
 		this.isInitialized = true;
-
-		await this.themeController.applyFromSettings();
 
 		// Add header with keybindings from config (unless silenced)
 		if (this.options.verbose || !this.settingsManager.getQuietStartup()) {
@@ -1017,13 +981,6 @@ export class InteractiveMode {
 
 		// Render initial messages AFTER showing loaded resources
 		this.renderInitialMessages();
-
-		// Set up theme file watcher
-		onThemeChange(() => {
-			this.ui.invalidate();
-			this.updateEditorBorderColor();
-			this.ui.requestRender();
-		});
 
 		// Set up git branch watcher (uses provider instead of footer)
 		this.footerDataProvider.onBranchChange(() => {
@@ -1287,7 +1244,7 @@ export class InteractiveMode {
 		return result;
 	}
 
-	private formatContextPath(p: string): string {
+	private formatSystemPromptPath(p: string): string {
 		const cwd = path.resolve(this.sessionManager.getCwd());
 		const absolutePath = path.isAbsolute(p) ? path.resolve(p) : path.resolve(cwd, p);
 		const relativePath = getCwdRelativePath(absolutePath, cwd);
@@ -1682,8 +1639,6 @@ export class InteractiveMode {
 		};
 
 		const skillsResult = this.session.resourceLoader.getSkills();
-		const promptsResult = this.session.resourceLoader.getPrompts();
-		const themesResult = this.session.resourceLoader.getThemes();
 		const extensions =
 			options?.extensions ??
 			this.session.resourceLoader
@@ -1704,34 +1659,23 @@ export class InteractiveMode {
 				sourceInfos.set(skill.filePath, skill.sourceInfo);
 			}
 		}
-		for (const prompt of promptsResult.prompts) {
-			if (prompt.sourceInfo) {
-				sourceInfos.set(prompt.filePath, prompt.sourceInfo);
-			}
-		}
-		for (const loadedTheme of themesResult.themes) {
-			if (loadedTheme.sourcePath && loadedTheme.sourceInfo) {
-				sourceInfos.set(loadedTheme.sourcePath, loadedTheme.sourceInfo);
-			}
-		}
 
 		if (showListing) {
 			const systemPromptSource = this.session.resourceLoader.getSystemPromptSource();
-			const contextFiles = [
+			const systemPromptFiles = [
 				...(systemPromptSource ? [systemPromptSource] : []),
 				...this.session.resourceLoader.getAppendSystemPromptSources(),
-				...this.session.resourceLoader.getAgentsFiles().agentsFiles,
 			];
-			if (contextFiles.length > 0) {
+			if (systemPromptFiles.length > 0) {
 				this.loadedResourcesContainer.addChild(new Spacer(1));
-				const contextList = contextFiles
+				const promptList = systemPromptFiles
 					.map((f) => theme.fg("dim", `  ${this.formatDisplayPath(f.path)}`))
 					.join("\n");
-				const contextCompactList = formatCompactList(
-					contextFiles.map((contextFile) => this.formatContextPath(contextFile.path)),
+				const promptCompactList = formatCompactList(
+					systemPromptFiles.map((file) => this.formatSystemPromptPath(file.path)),
 					{ sort: false },
 				);
-				addLoadedSection("Context", contextCompactList, contextList);
+				addLoadedSection("System prompt", promptCompactList, promptList);
 			}
 
 			const skills = skillsResult.skills;
@@ -1747,26 +1691,6 @@ export class InteractiveMode {
 				addLoadedSection("Skills", skillCompactList, skillList);
 			}
 
-			const templates = this.session.promptTemplates;
-			if (templates.length > 0) {
-				const groups = this.buildScopeGroups(
-					templates.map((template) => ({ path: template.filePath, sourceInfo: template.sourceInfo })),
-				);
-				const templateByPath = new Map(templates.map((t) => [t.filePath, t]));
-				const templateList = this.formatScopeGroups(groups, {
-					formatPath: (item) => {
-						const template = templateByPath.get(item.path);
-						return template ? `/${template.name}` : this.formatDisplayPath(item.path);
-					},
-					formatPackagePath: (item) => {
-						const template = templateByPath.get(item.path);
-						return template ? `/${template.name}` : this.formatDisplayPath(item.path);
-					},
-				});
-				const promptCompactList = formatCompactList(templates.map((template) => `/${template.name}`));
-				addLoadedSection("Prompts", promptCompactList, templateList);
-			}
-
 			if (extensions.length > 0) {
 				const groups = this.buildScopeGroups(extensions);
 				const extList = this.formatScopeGroups(groups, {
@@ -1777,29 +1701,6 @@ export class InteractiveMode {
 				const extensionCompactList = formatCompactList(this.getCompactExtensionLabels(extensions));
 				addLoadedSection("Extensions", extensionCompactList, extList, "mdHeading");
 			}
-
-			// Show loaded themes (excluding built-in)
-			const loadedThemes = themesResult.themes;
-			const customThemes = loadedThemes.filter((t) => t.sourcePath);
-			if (customThemes.length > 0) {
-				const groups = this.buildScopeGroups(
-					customThemes.map((loadedTheme) => ({
-						path: loadedTheme.sourcePath!,
-						sourceInfo: loadedTheme.sourceInfo,
-					})),
-				);
-				const themeList = this.formatScopeGroups(groups, {
-					formatPath: (item) => this.formatDisplayPath(item.path),
-					formatPackagePath: (item) => this.getShortPath(item.path, item.sourceInfo),
-				});
-				const themeCompactList = formatCompactList(
-					customThemes.map(
-						(loadedTheme) =>
-							loadedTheme.name ?? this.getCompactPathLabel(loadedTheme.sourcePath!, loadedTheme.sourceInfo),
-					),
-				);
-				addLoadedSection("Themes", themeCompactList, themeList);
-			}
 		}
 
 		if (showDiagnostics) {
@@ -1808,15 +1709,6 @@ export class InteractiveMode {
 				const warningLines = this.formatDiagnostics(skillDiagnostics, sourceInfos);
 				this.loadedResourcesContainer.addChild(
 					new Text(`${theme.fg("warning", "[Skill conflicts]")}\n${warningLines}`, 0, 0),
-				);
-				this.loadedResourcesContainer.addChild(new Spacer(1));
-			}
-
-			const promptDiagnostics = promptsResult.diagnostics;
-			if (promptDiagnostics.length > 0) {
-				const warningLines = this.formatDiagnostics(promptDiagnostics, sourceInfos);
-				this.loadedResourcesContainer.addChild(
-					new Text(`${theme.fg("warning", "[Prompt conflicts]")}\n${warningLines}`, 0, 0),
 				);
 				this.loadedResourcesContainer.addChild(new Spacer(1));
 			}
@@ -1840,15 +1732,6 @@ export class InteractiveMode {
 				const warningLines = this.formatDiagnostics(extensionDiagnostics, sourceInfos);
 				this.loadedResourcesContainer.addChild(
 					new Text(`${theme.fg("warning", "[Extension issues]")}\n${warningLines}`, 0, 0),
-				);
-				this.loadedResourcesContainer.addChild(new Spacer(1));
-			}
-
-			const themeDiagnostics = themesResult.diagnostics;
-			if (themeDiagnostics.length > 0) {
-				const warningLines = this.formatDiagnostics(themeDiagnostics, sourceInfos);
-				this.loadedResourcesContainer.addChild(
-					new Text(`${theme.fg("warning", "[Theme conflicts]")}\n${warningLines}`, 0, 0),
 				);
 				this.loadedResourcesContainer.addChild(new Spacer(1));
 			}
@@ -1926,7 +1809,6 @@ export class InteractiveMode {
 			},
 		});
 
-		setRegisteredThemes(this.session.resourceLoader.getThemes().themes);
 		this.setupAutocompleteProvider();
 
 		const extensionRunner = this.session.extensionRunner;
@@ -1947,6 +1829,14 @@ export class InteractiveMode {
 		this.footerDataProvider.setCwd(this.sessionManager.getCwd());
 		this.hideThinkingBlock = this.settingsManager.getHideThinkingBlock();
 		this.outputPad = this.settingsManager.getOutputPad();
+		const showImages = this.settingsManager.getShowImages();
+		const imageWidthCells = this.settingsManager.getImageWidthCells();
+		for (const child of this.chatContainer.children) {
+			if (child instanceof ToolExecutionComponent) {
+				child.setShowImages(showImages);
+				child.setImageWidthCells(imageWidthCells);
+			}
+		}
 		this.ui.setShowHardwareCursor(this.settingsManager.getShowHardwareCursor());
 		const clearOnShrink = this.settingsManager.getClearOnShrink();
 		this.ui.setClearOnShrink(clearOnShrink);
@@ -1993,7 +1883,6 @@ export class InteractiveMode {
 	private async handleFatalRuntimeError(prefix: string, error: unknown): Promise<never> {
 		const message = error instanceof Error ? error.message : String(error);
 		this.showError(`${prefix}: ${message}`);
-		stopThemeWatcher();
 		this.stop("transcript");
 		process.exit(1);
 	}
@@ -2025,6 +1914,7 @@ export class InteractiveMode {
 	 */
 	private setupExtensionShortcuts(extensionRunner: ExtensionRunner): void {
 		const shortcuts = extensionRunner.getShortcuts(this.keybindings.getEffectiveConfig());
+		this.defaultEditor.onExtensionShortcut = undefined;
 		if (shortcuts.size === 0) return;
 
 		// Create a context for shortcut handlers
@@ -2419,20 +2309,6 @@ export class InteractiveMode {
 			getEditorComponent: () => this.editorComponentFactory,
 			get theme() {
 				return theme;
-			},
-			getAllThemes: () => getAvailableThemesWithPaths(),
-			getTheme: (name) => getThemeByName(name),
-			setTheme: (themeOrName) => {
-				if (themeOrName instanceof Theme) {
-					return this.themeController.setThemeInstance(themeOrName);
-				}
-				const result = this.themeController.setThemeName(themeOrName);
-				if (result.success) {
-					if (this.settingsManager.getTheme() !== themeOrName) {
-						this.settingsManager.setTheme(themeOrName);
-					}
-				}
-				return result;
 			},
 			getToolsExpanded: () => this.toolOutputExpanded,
 			setToolsExpanded: (expanded) => this.setToolsExpanded(expanded),
@@ -3077,7 +2953,7 @@ export class InteractiveMode {
 			}
 
 			// If streaming, use prompt() with steer behavior
-			// This handles extension commands (execute immediately), prompt template expansion, and queueing
+			// This handles extension commands (execute immediately), skill expansion, and queueing
 			if (this.session.isStreaming) {
 				this.editor.addToHistory?.(text);
 				this.editor.setText("");
@@ -3814,7 +3690,7 @@ export class InteractiveMode {
 			new Text(
 				theme.fg(
 					"warning",
-					`This project is not trusted. Project ${CONFIG_DIR_NAME} resources and packages are ignored. Use /trust to save a trust decision, then restart pi.`,
+					`This project is not trusted. Project ${CONFIG_DIR_NAME} resources and packages are ignored. Use /trust to change it.`,
 				),
 				1,
 				0,
@@ -3886,7 +3762,6 @@ export class InteractiveMode {
 			// which the stdout/stderr error handler turns into emergencyTerminalExit;
 			// the render loop is already idle, so this cannot hot-spin (see #4144).
 			await this.runtimeHost.dispose();
-			this.themeController.disableAutoSync();
 			await this.ui.terminal.drainInput(1000);
 			this.stop();
 			process.exit(0);
@@ -3897,7 +3772,6 @@ export class InteractiveMode {
 		// the final frame while the process is exiting.
 		// Drain any in-flight Kitty key release events before stopping.
 		// This prevents escape sequences from leaking to the parent shell over slow SSH.
-		this.themeController.disableAutoSync();
 		await this.ui.terminal.drainInput(1000);
 
 		this.stop();
@@ -4059,7 +3933,7 @@ export class InteractiveMode {
 		}
 
 		// Alt+Enter queues a follow-up message (waits until agent finishes)
-		// This handles extension commands (execute immediately), prompt template expansion, and queueing
+		// This handles extension commands (execute immediately), skill expansion, and queueing
 		if (this.session.isStreaming) {
 			this.editor.addToHistory?.(text);
 			this.editor.setText("");
@@ -4488,9 +4362,6 @@ export class InteractiveMode {
 					httpIdleTimeoutMs: this.settingsManager.getHttpIdleTimeoutMs(),
 					thinkingLevel: this.session.thinkingLevel,
 					availableThinkingLevels: this.session.getAvailableThinkingLevels(),
-					currentTheme: this.themeController.getThemeSelection() || "dark",
-					terminalTheme: this.themeController.getTerminalTheme(),
-					availableThemes: getAvailableThemes(),
 					hideThinkingBlock: this.hideThinkingBlock,
 					mermaidRenderingMode: this.settingsManager.getMermaidRenderingMode(),
 					collapseChangelog: this.settingsManager.getCollapseChangelog(),
@@ -4562,11 +4433,6 @@ export class InteractiveMode {
 						this.footer.invalidate();
 						this.updateEditorBorderColor();
 					},
-					onThemeChange: (themeSetting) => {
-						this.settingsManager.setTheme(themeSetting);
-						void this.themeController.setThemeSetting(themeSetting);
-					},
-					onThemePreview: (themeName) => this.themeController.preview(themeName),
 					onHideThinkingBlockChange: (hidden) => {
 						this.hideThinkingBlock = hidden;
 						this.settingsManager.setHideThinkingBlock(hidden);
@@ -4817,12 +4683,41 @@ export class InteractiveMode {
 				cwd,
 				savedDecision,
 				projectTrusted: this.settingsManager.isProjectTrusted(),
-				onSelect: (selection) => {
-					trustStore.setMany(selection.updates);
+				onSelect: async (selection) => {
 					done();
-					this.showStatus(
-						`Saved trust decision: ${selection.trusted ? "trusted" : "untrusted"}. Restart ${APP_NAME} for this to take effect.`,
-					);
+					const previousTrusted = this.settingsManager.isProjectTrusted();
+					this.resetExtensionUI();
+					try {
+						await this.session.reloadProjectTrust(selection.trusted, {
+							afterReload: this.options.onResourcesReloaded,
+							atomicOperations: [this.keybindings.prepareReload()],
+						});
+						try {
+							trustStore.setMany(selection.updates);
+						} catch (persistError) {
+							try {
+								await this.session.reloadProjectTrust(previousTrusted, {
+									afterReload: this.options.onResourcesReloaded,
+								});
+							} catch (rollbackError) {
+								throw new AggregateError(
+									[persistError, rollbackError],
+									"Saving project trust failed and rollback failed",
+								);
+							}
+							throw persistError;
+						}
+						this.startExtensionWatcher();
+						this.applyRuntimeSettings();
+						this.setupAutocompleteProvider();
+						this.setupExtensionShortcuts(this.session.extensionRunner);
+						this.showLoadedResources({ force: false, showDiagnosticsWhenQuiet: true });
+						this.showStatus(`Project is now ${selection.trusted ? "trusted" : "untrusted"}`);
+					} catch (error) {
+						this.showError(
+							`Project trust update failed: ${error instanceof Error ? error.message : String(error)}`,
+						);
+					}
 				},
 				onCancel: () => {
 					done();
@@ -5807,27 +5702,38 @@ export class InteractiveMode {
 	}
 
 	private async handleResourceChanges(changes: ResourceChange[]): Promise<void> {
-		const kinds = new Set(changes.map((change) => change.kind));
-		if (kinds.size === 1 && kinds.has("extension")) {
-			await this.handleExtensionReload();
-			return;
-		}
-		await this.handleReloadCommand();
+		await this.handleResourceKindReload(changes);
 	}
 
-	private async handleExtensionReload(): Promise<void> {
+	private async handleResourceKindReload(changes: ResourceChange[]): Promise<void> {
 		if (this.session.isStreaming || this.session.isCompacting) return;
-		this.resetExtensionUI();
+		const previousRunner = this.session.extensionRunner;
+		const previousTuiMode = this.ui.mode;
 		try {
-			await this.session.reloadExtensions();
+			const reloadKeybindings = changes.some((change) => change.kind === "keybindings");
+			await this.session.reloadResources([...new Set(changes.map((change) => change.kind))], {
+				afterReload: this.options.onResourcesReloaded,
+				atomicOperations: reloadKeybindings ? [this.keybindings.prepareReload()] : undefined,
+			});
+			const runnerChanged = this.session.extensionRunner !== previousRunner;
+			if (runnerChanged) this.resetExtensionUI();
+			const nextTuiMode = this.settingsManager.getTuiMode();
+			if (nextTuiMode !== previousTuiMode && !this.switchTuiMode(nextTuiMode)) {
+				this.showWarning("Close active overlays before changing TUI mode");
+			}
+			this.applyRuntimeSettings();
 			this.startExtensionWatcher();
-			setRegisteredThemes(this.session.resourceLoader.getThemes().themes);
+			if (changes.some((change) => change.kind === "settings")) this.rebuildChatFromMessages();
 			this.setupAutocompleteProvider();
-			this.setupExtensionShortcuts(this.session.extensionRunner);
+			if (runnerChanged || changes.some((change) => change.kind === "keybindings")) {
+				this.setupExtensionShortcuts(this.session.extensionRunner);
+			}
+			this.updateAvailableProviderCount();
 			this.showLoadedResources({ force: false, showDiagnosticsWhenQuiet: true });
-			this.showStatus("Reloaded extensions");
+			const labels = [...new Set(changes.map((change) => change.kind))].join(", ");
+			this.showStatus(`Reloaded ${labels}`);
 		} catch (error) {
-			this.showError(`Extension reload failed: ${error instanceof Error ? error.message : String(error)}`);
+			this.showError(`Resource reload failed: ${error instanceof Error ? error.message : String(error)}`);
 		}
 	}
 
@@ -5848,11 +5754,7 @@ export class InteractiveMode {
 		reloadBox.addChild(new DynamicBorder(borderColor));
 		reloadBox.addChild(new Spacer(1));
 		reloadBox.addChild(
-			new Text(
-				theme.fg("muted", "Reloading keybindings, extensions, skills, prompts, themes, and context files..."),
-				1,
-				0,
-			),
+			new Text(theme.fg("muted", "Reloading keybindings, extensions, skills, and system prompts..."), 1, 0),
 		);
 		reloadBox.addChild(new Spacer(1));
 		reloadBox.addChild(new DynamicBorder(borderColor));
@@ -5884,16 +5786,17 @@ export class InteractiveMode {
 		};
 
 		try {
-			await this.session.reload({ beforeSessionStart: restoreChatBeforeSessionStart });
+			await this.session.reload({
+				beforeSessionStart: restoreChatBeforeSessionStart,
+				afterReload: this.options.onResourcesReloaded,
+				atomicOperations: [this.keybindings.prepareReload()],
+			});
 			this.startExtensionWatcher();
 			restoreChatBeforeSessionStart();
-			this.keybindings.reload();
 			const activeHeader = this.customHeader ?? this.builtInHeader;
 			if (isExpandable(activeHeader)) {
 				activeHeader.setExpanded(this.toolOutputExpanded);
 			}
-			setRegisteredThemes(this.session.resourceLoader.getThemes().themes);
-			await this.themeController.applyFromSettings();
 			this.applyRuntimeSettings();
 			this.setupAutocompleteProvider();
 			const runner = this.session.extensionRunner;
@@ -5909,8 +5812,8 @@ export class InteractiveMode {
 			}
 			this.showStatus(
 				savedImplicitProjectTrust
-					? "Reloaded keybindings, extensions, skills, prompts, themes, and context files; saved project trust"
-					: "Reloaded keybindings, extensions, skills, prompts, themes, and context files",
+					? "Reloaded keybindings, extensions, skills, and system prompts; saved project trust"
+					: "Reloaded keybindings, extensions, skills, and system prompts",
 			);
 			dismissReloadBox(this.editor as Component);
 			reloadBoxDismissed = true;
@@ -5930,9 +5833,7 @@ export class InteractiveMode {
 				const filePath = this.session.exportToJsonl(outputPath);
 				this.showStatus(`Session exported to: ${filePath}`);
 			} else {
-				const filePath = await this.session.exportToHtml(outputPath, {
-					themeName: theme.name,
-				});
+				const filePath = await this.session.exportToHtml(outputPath);
 				this.showStatus(`Session exported to: ${filePath}`);
 			}
 		} catch (error: unknown) {
@@ -6029,7 +5930,7 @@ export class InteractiveMode {
 		// Export to a temp file
 		const tmpFile = path.join(os.tmpdir(), "session.html");
 		try {
-			await this.session.exportToHtml(tmpFile, { themeName: theme.name });
+			await this.session.exportToHtml(tmpFile);
 		} catch (error: unknown) {
 			this.showError(`Failed to export session: ${error instanceof Error ? error.message : "Unknown error"}`);
 			return;
@@ -6540,7 +6441,6 @@ export class InteractiveMode {
 			this.ui.terminal.setProgress(false);
 		}
 		this.clearStatusIndicator();
-		this.themeController.disableAutoSync();
 		this.clearExtensionTerminalInputListeners();
 		this.footer.dispose();
 		this.footerDataProvider.dispose();

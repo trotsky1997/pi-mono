@@ -29,7 +29,6 @@ import {
 	createFindTool,
 	createGrepTool,
 	createLsTool,
-	createReadTool,
 	createWriteTool,
 	DEFAULT_MAX_BYTES,
 	type EditOperations,
@@ -38,7 +37,6 @@ import {
 	type GrepToolDetails,
 	type GrepToolInput,
 	type LsOperations,
-	type ReadOperations,
 	truncateHead,
 	truncateLine,
 	type WriteOperations,
@@ -81,23 +79,6 @@ function toGuestPath(localCwd: string, inputPath: string): string {
 	return path.posix.resolve(GUEST_WORKSPACE, toPosix(trimmed));
 }
 
-function createGondolinReadOps(vm: VM, localCwd: string): ReadOperations {
-	return {
-		readFile: async (filePath) => vm.fs.readFile(toGuestPath(localCwd, filePath)),
-		access: async (filePath) => {
-			await vm.fs.access(toGuestPath(localCwd, filePath));
-		},
-		detectImageMimeType: async (filePath) => {
-			const ext = path.posix.extname(toGuestPath(localCwd, filePath)).toLowerCase();
-			if (ext === ".png") return "image/png";
-			if (ext === ".jpg" || ext === ".jpeg") return "image/jpeg";
-			if (ext === ".gif") return "image/gif";
-			if (ext === ".webp") return "image/webp";
-			return null;
-		},
-	};
-}
-
 function createGondolinWriteOps(vm: VM, localCwd: string): WriteOperations {
 	return {
 		writeFile: async (filePath, content) => {
@@ -110,12 +91,13 @@ function createGondolinWriteOps(vm: VM, localCwd: string): WriteOperations {
 }
 
 function createGondolinEditOps(vm: VM, localCwd: string): EditOperations {
-	const readOps = createGondolinReadOps(vm, localCwd);
 	const writeOps = createGondolinWriteOps(vm, localCwd);
 	return {
-		readFile: readOps.readFile,
+		readFile: async (filePath) => vm.fs.readFile(toGuestPath(localCwd, filePath)),
 		writeFile: writeOps.writeFile,
-		access: readOps.access,
+		access: async (filePath) => {
+			await vm.fs.access(toGuestPath(localCwd, filePath));
+		},
 	};
 }
 
@@ -364,7 +346,6 @@ function createGondolinBashOps(vm: VM, localCwd: string, shellPath: string): Bas
 
 export default function (pi: ExtensionAPI) {
 	const localCwd = process.cwd();
-	const localRead = createReadTool(localCwd);
 	const localWrite = createWriteTool(localCwd);
 	const localEdit = createEditTool(localCwd);
 	const localBash = createBashTool(localCwd);
@@ -437,17 +418,6 @@ export default function (pi: ExtensionAPI) {
 				].join("\n"),
 				"info",
 			);
-		},
-	});
-
-	pi.registerTool({
-		...localRead,
-		async execute(id, params, signal, onUpdate, ctx) {
-			const activeVm = await ensureVm(ctx);
-			const tool = createReadTool(GUEST_WORKSPACE, {
-				operations: createGondolinReadOps(activeVm, localCwd),
-			});
-			return tool.execute(id, params, signal, onUpdate);
 		},
 	});
 

@@ -24,7 +24,7 @@ interface Component {
 | `render(width)`      | Return array of strings (one per line). Each line **must not exceed `width`**.   |
 | `handleInput?(data)` | Receive keyboard input when component has focus.                                 |
 | `wantsKeyRelease?`   | If true, component receives key release events (Kitty protocol). Default: false. |
-| `invalidate()`       | Clear cached render state. Called on theme changes.                              |
+| `invalidate()`       | Clear cached render state.                                                       |
 
 The TUI appends a full SGR reset and OSC 8 reset at the end of each rendered line. Styles do not carry across lines. If you emit multi-line text with styling, reapply styles per line or use `wrapTextWithAnsi()` so styles are preserved for each wrapped line.
 

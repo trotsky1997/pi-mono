@@ -32,7 +32,7 @@ describe("SettingsManager", () => {
 			writeFileSync(
 				settingsPath,
 				JSON.stringify({
-					theme: "dark",
+					shellPath: "/bin/sh",
 					defaultModel: "claude-sonnet",
 				}),
 			);
@@ -53,11 +53,11 @@ describe("SettingsManager", () => {
 			const savedSettings = JSON.parse(readFileSync(settingsPath, "utf-8"));
 			expect(savedSettings.enabledModels).toEqual(["claude-opus-4-5", "gpt-5.2-codex"]);
 			expect(savedSettings.defaultThinkingLevel).toBe("high");
-			expect(savedSettings.theme).toBe("dark");
+			expect(savedSettings.shellPath).toBe("/bin/sh");
 			expect(savedSettings.defaultModel).toBe("claude-sonnet");
 		});
 
-		it("should preserve custom settings when changing theme", async () => {
+		it("should preserve custom settings when changing shell path", async () => {
 			const settingsPath = join(agentDir, "settings.json");
 			writeFileSync(
 				settingsPath,
@@ -74,15 +74,15 @@ describe("SettingsManager", () => {
 			currentSettings.extensions = ["/path/to/extension.ts"];
 			writeFileSync(settingsPath, JSON.stringify(currentSettings, null, 2));
 
-			// User changes theme
-			manager.setTheme("light");
+			// User changes shell path
+			manager.setShellPath("/bin/bash");
 			await manager.flush();
 
 			// Verify all settings preserved
 			const savedSettings = JSON.parse(readFileSync(settingsPath, "utf-8"));
 			expect(savedSettings.shellPath).toBe("/bin/zsh");
 			expect(savedSettings.extensions).toEqual(["/path/to/extension.ts"]);
-			expect(savedSettings.theme).toBe("light");
+			expect(savedSettings.shellPath).toBe("/bin/bash");
 		});
 
 		it("should let in-memory changes override file changes for same key", async () => {
@@ -90,7 +90,7 @@ describe("SettingsManager", () => {
 			writeFileSync(
 				settingsPath,
 				JSON.stringify({
-					theme: "dark",
+					shellPath: "/bin/sh",
 				}),
 			);
 
@@ -162,7 +162,7 @@ describe("SettingsManager", () => {
 			writeFileSync(
 				settingsPath,
 				JSON.stringify({
-					theme: "dark",
+					shellPath: "/bin/sh",
 					extensions: ["/before.ts"],
 				}),
 			);
@@ -172,7 +172,7 @@ describe("SettingsManager", () => {
 			writeFileSync(
 				settingsPath,
 				JSON.stringify({
-					theme: "light",
+					shellPath: "/bin/bash",
 					extensions: ["/after.ts"],
 					defaultModel: "claude-sonnet",
 				}),
@@ -180,39 +180,53 @@ describe("SettingsManager", () => {
 
 			await manager.reload();
 
-			expect(manager.getTheme()).toBe("light");
+			expect(manager.getShellPath()).toBe("/bin/bash");
 			expect(manager.getExtensionPaths()).toEqual(["/after.ts"]);
 			expect(manager.getDefaultModel()).toBe("claude-sonnet");
 		});
 
 		it("should keep previous settings when file is invalid", async () => {
 			const settingsPath = join(agentDir, "settings.json");
-			writeFileSync(settingsPath, JSON.stringify({ theme: "dark" }));
+			writeFileSync(settingsPath, JSON.stringify({ shellPath: "/bin/sh" }));
 
 			const manager = SettingsManager.create(projectDir, agentDir);
 
 			writeFileSync(settingsPath, "{ invalid json");
 			await manager.reload();
 
-			expect(manager.getTheme()).toBe("dark");
+			expect(manager.getShellPath()).toBe("/bin/sh");
 		});
 	});
 
-	describe("theme setting", () => {
-		it("stores slash-separated automatic theme settings separately from fixed theme names", async () => {
+	describe("atomic patch", () => {
+		it("commits and restores the exact previous file on rollback", async () => {
 			const settingsPath = join(agentDir, "settings.json");
-			writeFileSync(settingsPath, JSON.stringify({ theme: "light/dark" }));
-
+			const previousContent = '{"shellPath":"/bin/sh"}';
+			writeFileSync(settingsPath, previousContent);
 			const manager = SettingsManager.create(projectDir, agentDir);
+			const operation = await manager.preparePatch("global", { shellPath: "/bin/bash" });
 
-			expect(manager.getTheme()).toBeUndefined();
-			expect(manager.getThemeSetting()).toBe("light/dark");
+			expect(manager.getShellPath()).toBe("/bin/sh");
+			await operation.commit();
+			expect(manager.getShellPath()).toBe("/bin/bash");
+			expect(JSON.parse(readFileSync(settingsPath, "utf-8")).shellPath).toBe("/bin/bash");
 
-			manager.setTheme("solarized-light/tokyo-night");
-			await manager.flush();
+			await operation.rollback();
+			expect(manager.getShellPath()).toBe("/bin/sh");
+			expect(readFileSync(settingsPath, "utf-8")).toBe(previousContent);
+		});
 
-			const savedSettings = JSON.parse(readFileSync(settingsPath, "utf-8"));
-			expect(savedSettings.theme).toBe("solarized-light/tokyo-night");
+		it("removes a newly created file on rollback", async () => {
+			const settingsPath = join(agentDir, "settings.json");
+			const manager = SettingsManager.create(projectDir, agentDir);
+			const operation = await manager.preparePatch("global", { shellPath: "/bin/bash" });
+
+			await operation.commit();
+			expect(existsSync(settingsPath)).toBe(true);
+			await operation.rollback();
+
+			expect(existsSync(settingsPath)).toBe(false);
+			expect(manager.getShellPath()).toBeUndefined();
 		});
 	});
 
@@ -234,25 +248,25 @@ describe("SettingsManager", () => {
 
 	describe("project trust", () => {
 		it("should skip project settings when project is not trusted", () => {
-			writeFileSync(join(agentDir, "settings.json"), JSON.stringify({ theme: "global" }));
-			writeFileSync(join(projectDir, ".pi", "settings.json"), JSON.stringify({ theme: "project" }));
+			writeFileSync(join(agentDir, "settings.json"), JSON.stringify({ shellPath: "/global/sh" }));
+			writeFileSync(join(projectDir, ".pi", "settings.json"), JSON.stringify({ shellPath: "/project/sh" }));
 
 			const manager = SettingsManager.create(projectDir, agentDir, { projectTrusted: false });
 
 			expect(manager.isProjectTrusted()).toBe(false);
-			expect(manager.getTheme()).toBe("global");
+			expect(manager.getShellPath()).toBe("/global/sh");
 			expect(manager.getProjectSettings()).toEqual({});
 		});
 
 		it("should reload project settings after trust changes to true", () => {
-			writeFileSync(join(agentDir, "settings.json"), JSON.stringify({ theme: "global" }));
-			writeFileSync(join(projectDir, ".pi", "settings.json"), JSON.stringify({ theme: "project" }));
+			writeFileSync(join(agentDir, "settings.json"), JSON.stringify({ shellPath: "/global/sh" }));
+			writeFileSync(join(projectDir, ".pi", "settings.json"), JSON.stringify({ shellPath: "/project/sh" }));
 			const manager = SettingsManager.create(projectDir, agentDir, { projectTrusted: false });
 
 			manager.setProjectTrusted(true);
 
 			expect(manager.isProjectTrusted()).toBe(true);
-			expect(manager.getTheme()).toBe("project");
+			expect(manager.getShellPath()).toBe("/project/sh");
 		});
 
 		it("should fail project settings writes when project is not trusted", async () => {
@@ -291,7 +305,7 @@ describe("SettingsManager", () => {
 		it("should not create .pi folder when only reading project settings", () => {
 			// Create agent dir with global settings, but NO .pi folder in project
 			const settingsPath = join(agentDir, "settings.json");
-			writeFileSync(settingsPath, JSON.stringify({ theme: "dark" }));
+			writeFileSync(settingsPath, JSON.stringify({ shellPath: "/bin/sh" }));
 
 			// Delete the .pi folder that beforeEach created
 			rmSync(join(projectDir, ".pi"), { recursive: true });
@@ -303,13 +317,13 @@ describe("SettingsManager", () => {
 			expect(existsSync(join(projectDir, ".pi"))).toBe(false);
 
 			// Settings should still be loaded from global
-			expect(manager.getTheme()).toBe("dark");
+			expect(manager.getShellPath()).toBe("/bin/sh");
 		});
 
 		it("should create .pi folder when writing project settings", async () => {
 			// Create agent dir with global settings, but NO .pi folder in project
 			const settingsPath = join(agentDir, "settings.json");
-			writeFileSync(settingsPath, JSON.stringify({ theme: "dark" }));
+			writeFileSync(settingsPath, JSON.stringify({ shellPath: "/bin/sh" }));
 
 			// Delete the .pi folder that beforeEach created
 			rmSync(join(projectDir, ".pi"), { recursive: true });
@@ -505,7 +519,7 @@ describe("SettingsManager", () => {
 
 		it("should return undefined when shellCommandPrefix is not set", () => {
 			const settingsPath = join(agentDir, "settings.json");
-			writeFileSync(settingsPath, JSON.stringify({ theme: "dark" }));
+			writeFileSync(settingsPath, JSON.stringify({ shellPath: "/bin/sh" }));
 
 			const manager = SettingsManager.create(projectDir, agentDir);
 
@@ -517,12 +531,12 @@ describe("SettingsManager", () => {
 			writeFileSync(settingsPath, JSON.stringify({ shellCommandPrefix: "shopt -s expand_aliases" }));
 
 			const manager = SettingsManager.create(projectDir, agentDir);
-			manager.setTheme("light");
+			manager.setShellPath("/bin/bash");
 			await manager.flush();
 
 			const savedSettings = JSON.parse(readFileSync(settingsPath, "utf-8"));
 			expect(savedSettings.shellCommandPrefix).toBe("shopt -s expand_aliases");
-			expect(savedSettings.theme).toBe("light");
+			expect(savedSettings.shellPath).toBe("/bin/bash");
 		});
 	});
 
@@ -545,7 +559,7 @@ describe("SettingsManager", () => {
 
 	describe("getSessionDir", () => {
 		it("should return undefined when not set", () => {
-			writeFileSync(join(agentDir, "settings.json"), JSON.stringify({ theme: "dark" }));
+			writeFileSync(join(agentDir, "settings.json"), JSON.stringify({ shellPath: "/bin/sh" }));
 			const manager = SettingsManager.create(projectDir, agentDir);
 			expect(manager.getSessionDir()).toBeUndefined();
 		});
@@ -572,7 +586,7 @@ describe("SettingsManager", () => {
 
 	describe("getShellPath", () => {
 		it("should return undefined when not set", () => {
-			writeFileSync(join(agentDir, "settings.json"), JSON.stringify({ theme: "dark" }));
+			writeFileSync(join(agentDir, "settings.json"), JSON.stringify({ shellPath: "/bin/sh" }));
 			const manager = SettingsManager.create(projectDir, agentDir);
 			expect(manager.getShellPath()).toBeUndefined();
 		});

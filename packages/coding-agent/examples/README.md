@@ -18,7 +18,7 @@ Example extensions demonstrating:
 - Custom UI (footers, headers, editors, overlays)
 - Git integration (checkpoints, auto-commit)
 - System prompt modifications and custom compaction
-- External integrations (SSH, file watchers, system theme sync)
+- External integrations (SSH and file watchers)
 - Custom providers (Anthropic with custom streaming, GitLab Duo)
 
 ## Documentation

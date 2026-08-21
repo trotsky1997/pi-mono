@@ -97,6 +97,7 @@ fi
 if [[ "$SKIP_DEPS" == "false" ]]; then
     echo "==> Installing cross-platform native bindings..."
     CLIPBOARD_VERSION=$(node -p "require('./packages/coding-agent/package.json').optionalDependencies['@mariozechner/clipboard']")
+    OMP_NATIVE_VERSION=$(node -p "require('./packages/coding-agent/package.json').dependencies['@oh-my-pi/pi-natives']")
     # pnpm installs optional deps only for the current platform. Install the
     # cross-platform packages in isolation so it does not mutate the workspace
     # dependency graph.
@@ -114,7 +115,12 @@ if [[ "$SKIP_DEPS" == "false" ]]; then
         @mariozechner/clipboard-linux-x64-gnu@"$CLIPBOARD_VERSION" \
         @mariozechner/clipboard-linux-arm64-gnu@"$CLIPBOARD_VERSION" \
         @mariozechner/clipboard-win32-x64-msvc@"$CLIPBOARD_VERSION" \
-        @mariozechner/clipboard-win32-arm64-msvc@"$CLIPBOARD_VERSION"
+        @mariozechner/clipboard-win32-arm64-msvc@"$CLIPBOARD_VERSION" \
+        @oh-my-pi/pi-natives-darwin-arm64@"$OMP_NATIVE_VERSION" \
+        @oh-my-pi/pi-natives-darwin-x64@"$OMP_NATIVE_VERSION" \
+        @oh-my-pi/pi-natives-linux-arm64@"$OMP_NATIVE_VERSION" \
+        @oh-my-pi/pi-natives-linux-x64@"$OMP_NATIVE_VERSION" \
+        @oh-my-pi/pi-natives-win32-x64@"$OMP_NATIVE_VERSION"
     mkdir -p node_modules/@mariozechner
     for package in \
         clipboard \
@@ -126,6 +132,16 @@ if [[ "$SKIP_DEPS" == "false" ]]; then
         clipboard-win32-arm64-msvc; do
         rm -rf "node_modules/@mariozechner/$package"
         cp -R "$NATIVE_DEPS_DIR/node_modules/@mariozechner/$package" node_modules/@mariozechner/
+    done
+    mkdir -p node_modules/@oh-my-pi
+    for package in \
+        pi-natives-darwin-arm64 \
+        pi-natives-darwin-x64 \
+        pi-natives-linux-arm64 \
+        pi-natives-linux-x64 \
+        pi-natives-win32-x64; do
+        rm -rf "node_modules/@oh-my-pi/$package"
+        cp -R "$NATIVE_DEPS_DIR/node_modules/@oh-my-pi/$package" node_modules/@oh-my-pi/
     done
     cleanup_native_deps
     trap - EXIT
@@ -173,9 +189,9 @@ for platform in "${PLATFORMS[@]}"; do
     # Disable cwd bunfig.toml autoload so project preload scripts cannot crash the
     # standalone binary before pi starts (see #7684).
     if [[ "$platform" == windows-* ]]; then
-        bun build --compile --no-compile-autoload-bunfig --target="$bun_target" ./dist/bun/cli.js ./src/utils/image-resize-worker.ts --outfile "$OUTPUT_DIR/$platform/pi.exe"
+        bun build --compile --no-compile-autoload-bunfig --target="$bun_target" ./dist/bun/cli.js ./src/utils/image-resize-worker.ts ./src/core/desktop-computer-worker.ts --outfile "$OUTPUT_DIR/$platform/pi.exe"
     else
-        bun build --compile --no-compile-autoload-bunfig --target="$bun_target" ./dist/bun/cli.js ./src/utils/image-resize-worker.ts --outfile "$OUTPUT_DIR/$platform/pi"
+        bun build --compile --no-compile-autoload-bunfig --target="$bun_target" ./dist/bun/cli.js ./src/utils/image-resize-worker.ts ./src/core/desktop-computer-worker.ts --outfile "$OUTPUT_DIR/$platform/pi"
     fi
 done
 
@@ -187,8 +203,6 @@ for platform in "${PLATFORMS[@]}"; do
     cp README.md "$OUTPUT_DIR/$platform/"
     cp CHANGELOG.md "$OUTPUT_DIR/$platform/"
     cp ../../node_modules/@silvia-odwyer/photon-node/photon_rs_bg.wasm "$OUTPUT_DIR/$platform/"
-    mkdir -p "$OUTPUT_DIR/$platform/theme"
-    cp dist/modes/interactive/theme/*.json "$OUTPUT_DIR/$platform/theme/"
     mkdir -p "$OUTPUT_DIR/$platform/assets"
     cp dist/modes/interactive/assets/* "$OUTPUT_DIR/$platform/assets/"
     cp -r dist/core/export-html "$OUTPUT_DIR/$platform/"
@@ -226,6 +240,22 @@ for platform in "${PLATFORMS[@]}"; do
     cp -r ../../node_modules/@mariozechner/$clipboard_native_package "$OUTPUT_DIR/$platform/node_modules/@mariozechner/"
     cp "../../node_modules/@mariozechner/$clipboard_native_package/$clipboard_native_file" \
         "$OUTPUT_DIR/$platform/node_modules/@mariozechner/clipboard/"
+
+    case "$platform" in
+        darwin-arm64|darwin-x64|linux-arm64|linux-x64)
+            omp_native_package="pi-natives-$platform"
+            ;;
+        windows-x64)
+            omp_native_package="pi-natives-win32-x64"
+            ;;
+        *)
+            omp_native_package=""
+            ;;
+    esac
+    if [[ -n "$omp_native_package" ]]; then
+        mkdir -p "$OUTPUT_DIR/$platform/node_modules/@oh-my-pi"
+        cp -r ../../node_modules/@oh-my-pi/"$omp_native_package" "$OUTPUT_DIR/$platform/node_modules/@oh-my-pi/"
+    fi
 
     # Copy terminal input native helpers next to compiled binaries.
     if [[ "$platform" == darwin-* ]]; then

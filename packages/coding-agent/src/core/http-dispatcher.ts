@@ -15,6 +15,7 @@ export const HTTP_IDLE_TIMEOUT_CHOICES = [
 
 const originalGlobalFetch = globalThis.fetch;
 let installedGlobalFetch: typeof globalThis.fetch | undefined;
+const managedProxyEnvironment = new Map<"HTTP_PROXY" | "HTTPS_PROXY", string>();
 
 export function parseHttpIdleTimeoutMs(value: unknown): number | undefined {
 	if (typeof value === "string") {
@@ -44,9 +45,24 @@ export function formatHttpIdleTimeoutMs(timeoutMs: number): string {
 
 export function applyHttpProxySettings(httpProxy: string | undefined): void {
 	const proxy = httpProxy?.trim();
-	if (!proxy) return;
-	process.env.HTTP_PROXY ??= proxy;
-	process.env.HTTPS_PROXY ??= proxy;
+	for (const key of ["HTTP_PROXY", "HTTPS_PROXY"] as const) {
+		const managed = managedProxyEnvironment.get(key);
+		if (managed !== undefined && process.env[key] === managed) {
+			if (proxy) {
+				process.env[key] = proxy;
+				managedProxyEnvironment.set(key, proxy);
+			} else {
+				delete process.env[key];
+				managedProxyEnvironment.delete(key);
+			}
+			continue;
+		}
+		managedProxyEnvironment.delete(key);
+		if (proxy && process.env[key] === undefined) {
+			process.env[key] = proxy;
+			managedProxyEnvironment.set(key, proxy);
+		}
+	}
 }
 
 const ignoreUndiciDispatcherError = (_error: unknown): void => {};

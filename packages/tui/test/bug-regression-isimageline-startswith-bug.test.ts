@@ -120,12 +120,11 @@ describe("Bug regression: isImageLine() crash with image escape sequences", () =
 		 * If isImageLine() doesn't detect them, TUI crashes.
 		 */
 
-		it("detects image sequences in read tool output", async () => {
+		it("detects image sequences in tool output", async () => {
 			const { isImageLine } = await import("../src/terminal-image.ts");
 
-			// Simulate output when read tool processes an image
-			// The line might have text from the read result plus the image escape sequence
-			const toolOutputLine = "Read image file [image/jpeg]\x1b]1337;File=size=800,600;inline=1:base64image...\x07";
+			// The line might have text plus the image escape sequence
+			const toolOutputLine = "Image file [image/jpeg]\x1b]1337;File=size=800,600;inline=1:base64image...\x07";
 
 			assert.strictEqual(isImageLine(toolOutputLine), true, "Should detect image sequence in tool output line");
 		});

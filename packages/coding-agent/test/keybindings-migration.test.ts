@@ -85,4 +85,13 @@ describe("keybindings migration", () => {
 		expect(effective["tui.select.confirm"]).toBe("enter");
 		expect(effective["app.interrupt"]).toBe("ctrl+x");
 	});
+
+	it("keeps the active bindings when a reload candidate is invalid", () => {
+		const agentDir = createAgentDir({ "app.interrupt": "ctrl+x" });
+		const keybindings = KeybindingsManager.create(agentDir);
+		fs.writeFileSync(path.join(agentDir, "keybindings.json"), "{ invalid json", "utf-8");
+
+		expect(() => keybindings.reload()).toThrow();
+		expect(keybindings.getUserBindings()).toEqual({ "app.interrupt": "ctrl+x" });
+	});
 });

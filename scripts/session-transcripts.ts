@@ -270,7 +270,6 @@ ANALYSIS TASK:
 Look for patterns where the user repeatedly gives similar instructions. These could become:
 - AGENTS.md entries: coding style rules, behavior guidelines, project conventions
 - Skills: multi-step workflows with external tools (search, browser, APIs)
-- Prompt templates: reusable prompts for common tasks
 
 Compare each pattern against the existing AGENTS.md content to determine if it's NEW or EXISTING.
 
@@ -279,14 +278,14 @@ Write a file with exactly this structure. Use --- as separator between patterns.
 
 PATTERN: <short descriptive name>
 STATUS: NEW | EXISTING
-TYPE: agents-md | skill | prompt-template
+TYPE: agents-md | skill
 FREQUENCY: <number of times observed>
 EVIDENCE:
 - "<exact quote 1>"
 - "<exact quote 2>"
 - "<exact quote 3>"
 DRAFT:
-<proposed content for AGENTS.md entry, SKILL.md, or prompt template>
+<proposed content for AGENTS.md entry or SKILL.md>
 ---
 
 Rules:
@@ -369,9 +368,6 @@ Draft:
 <consolidated draft>
 
 ## SKILL: <pattern name>
-...
-
-## PROMPT-TEMPLATE: <pattern name>
 ...
 
 ---

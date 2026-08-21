@@ -73,8 +73,6 @@ describe("extension worker lifecycle", () => {
 			cwd,
 			agentDir,
 			noSkills: true,
-			noPromptTemplates: true,
-			noThemes: true,
 		});
 
 		await loader.reload();

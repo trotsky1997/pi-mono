@@ -3,7 +3,6 @@ import { existsSync } from "fs";
 import { APP_NAME, CONFIG_DIR_NAME, ENV_AGENT_DIR, getAgentDir, getSettingsPath, PACKAGE_NAME } from "../config.ts";
 import { areExperimentalFeaturesEnabled } from "../core/experimental.ts";
 import { KeybindingsManager } from "../core/keybindings.ts";
-import { DefaultPackageManager, type ResolvedResource } from "../core/package-manager.ts";
 import { SettingsManager } from "../core/settings-manager.ts";
 import { ExtensionInputComponent } from "../modes/interactive/components/extension-input.ts";
 import { ExtensionSelectorComponent } from "../modes/interactive/components/extension-selector.ts";
@@ -11,17 +10,7 @@ import {
 	FirstTimeSetupComponent,
 	type FirstTimeSetupResult,
 } from "../modes/interactive/components/first-time-setup.ts";
-import {
-	detectTerminalBackgroundFromEnv,
-	detectTerminalThemeForAuto,
-	initTheme,
-	loadThemeFromPath,
-	parseAutoThemeSetting,
-	resolveThemeSetting,
-	setRegisteredThemes,
-	setTheme,
-	type Theme,
-} from "../modes/interactive/theme/theme.ts";
+import { initTheme } from "../modes/interactive/theme/theme.ts";
 
 const OFFICIAL_PACKAGE_NAME = "@earendil-works/pi-coding-agent";
 const OFFICIAL_APP_NAME = "pi";
@@ -41,43 +30,8 @@ function isOfficialDistribution({ packageName, appName, configDirName }: Distrib
 	);
 }
 
-function loadThemes(resources: ResolvedResource[]): Theme[] {
-	const themes: Theme[] = [];
-	const seen = new Set<string>();
-	for (const resource of resources) {
-		if (!resource.enabled) continue;
-		try {
-			const loadedTheme = loadThemeFromPath(resource.path);
-			if (loadedTheme.name) {
-				if (seen.has(loadedTheme.name)) continue;
-				seen.add(loadedTheme.name);
-			}
-			themes.push(loadedTheme);
-		} catch {
-			// Startup prompts should not fail because a theme is broken. The normal
-			// resource loader reports theme diagnostics later in startup.
-		}
-	}
-	return themes;
-}
-
-async function loadStartupThemes(settingsManager: SettingsManager): Promise<Theme[]> {
-	const globalSettingsManager = SettingsManager.inMemory(settingsManager.getGlobalSettings(), {
-		projectTrusted: false,
-	});
-	const packageManager = new DefaultPackageManager({
-		cwd: process.cwd(),
-		agentDir: getAgentDir(),
-		settingsManager: globalSettingsManager,
-	});
-	const resolvedPaths = await packageManager.resolve(async () => "skip");
-	return loadThemes(resolvedPaths.themes);
-}
-
 export async function createStartupTui(settingsManager: SettingsManager): Promise<TUI> {
-	setRegisteredThemes(await loadStartupThemes(settingsManager));
-	const terminalTheme = detectTerminalBackgroundFromEnv().theme;
-	initTheme(resolveThemeSetting(settingsManager.getThemeSetting(), terminalTheme) ?? terminalTheme);
+	initTheme();
 	setKeybindings(KeybindingsManager.create());
 	const ui: TUI = new TuiMainScreen(new ProcessTerminal(), settingsManager.getShowHardwareCursor(), getAgentDir());
 	ui.setClearOnShrink(settingsManager.getClearOnShrink());
@@ -86,17 +40,6 @@ export async function createStartupTui(settingsManager: SettingsManager): Promis
 
 export function startStartupTui(ui: TUI, settingsManager: SettingsManager): void {
 	ui.start();
-	void applyDetectedStartupTheme(ui, settingsManager);
-}
-
-async function applyDetectedStartupTheme(ui: TUI, settingsManager: SettingsManager): Promise<void> {
-	const themeSetting = settingsManager.getThemeSetting();
-	if (themeSetting && !parseAutoThemeSetting(themeSetting)) return;
-
-	const terminalTheme = await detectTerminalThemeForAuto({ ui, timeoutMs: 100 });
-	setTheme(resolveThemeSetting(themeSetting, terminalTheme) ?? terminalTheme);
-	ui.invalidate();
-	ui.requestRender();
 }
 
 async function clearStartupTui(ui: TUI): Promise<void> {
@@ -173,7 +116,6 @@ export async function showFirstTimeSetup(settingsManager: SettingsManager): Prom
 			}
 			settled = true;
 			if (result) {
-				settingsManager.setTheme(result.theme);
 				settingsManager.setEnableAnalytics(result.shareAnalytics);
 				await settingsManager.flush();
 			}
@@ -182,16 +124,9 @@ export async function showFirstTimeSetup(settingsManager: SettingsManager): Prom
 			resolve();
 		};
 
-		const showSetup = async () => {
+		const showSetup = () => {
 			ui.start();
-			const detectedTheme = await detectTerminalThemeForAuto({ ui, timeoutMs: 100 });
-			setTheme(detectedTheme);
 			const component = new FirstTimeSetupComponent({
-				detectedTheme,
-				onThemePreview: (themeName) => {
-					setTheme(themeName);
-					ui.requestRender();
-				},
 				onSubmit: (result) => void finish(result),
 				onCancel: () => void finish(undefined),
 			});
@@ -200,7 +135,7 @@ export async function showFirstTimeSetup(settingsManager: SettingsManager): Prom
 			ui.requestRender();
 		};
 
-		void showSetup();
+		showSetup();
 	});
 }
 

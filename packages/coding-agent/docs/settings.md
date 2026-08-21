@@ -51,7 +51,6 @@ Use `/trust` in interactive mode to save a project trust decision for future ses
 
 | Setting                  | Type    | Default                                                                | Description                                                                                                                                                                                               |
 | ------------------------ | ------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `theme`                  | string  | `"dark"`                                                               | Theme name (`"dark"`, `"light"`, or custom)                                                                                                                                                               |
 | `externalEditor`         | string  | `$VISUAL`, then `$EDITOR`, then Notepad on Windows or `nano` elsewhere | Command for Ctrl+G external editor; takes precedence over environment variables                                                                                                                           |
 | `quietStartup`           | boolean | `false`                                                                | Hide startup header                                                                                                                                                                                       |
 | `defaultProjectTrust`    | string  | `"ask"`                                                                | Fallback project trust behavior: `"ask"`, `"always"`, or `"never"`. Global setting only                                                                                                                   |
@@ -176,13 +175,13 @@ Keep `retry.provider.maxRetries` at `0` unless provider-level retries are explic
 
 ### Terminal & Images
 
-| Setting                    | Type    | Default | Description                                                                                          |
-| -------------------------- | ------- | ------- | ---------------------------------------------------------------------------------------------------- |
-| `terminal.showImages`      | boolean | `true`  | Show images in terminal (if supported)                                                               |
-| `terminal.imageWidthCells` | number  | `60`    | Preferred inline image width in terminal cells                                                       |
-| `terminal.clearOnShrink`   | boolean | `false` | Clear empty rows when content shrinks (can cause flicker)                                            |
-| `images.autoResize`        | boolean | `true`  | Resize images to 2000x2000 max. Applies to `@file` attachments, `read`, and images returned by tools |
-| `images.blockImages`       | boolean | `false` | Block all images from being sent to LLM                                                              |
+| Setting                    | Type    | Default | Description                                                                                 |
+| -------------------------- | ------- | ------- | ------------------------------------------------------------------------------------------- |
+| `terminal.showImages`      | boolean | `true`  | Show images in terminal (if supported)                                                      |
+| `terminal.imageWidthCells` | number  | `60`    | Preferred inline image width in terminal cells                                              |
+| `terminal.clearOnShrink`   | boolean | `false` | Clear empty rows when content shrinks (can cause flicker)                                   |
+| `images.autoResize`        | boolean | `true`  | Resize images to 2000x2000 max. Applies to `@file` attachments and images returned by tools |
+| `images.blockImages`       | boolean | `false` | Block all images from being sent to LLM                                                     |
 
 ### Shell
 
@@ -263,18 +262,16 @@ When multiple sources specify a session directory, precedence is `--session-dir`
 
 ### Resources
 
-These settings define where to load extensions, skills, prompts, and themes from.
+These settings define where to load extensions, skills, and prompts from.
 
 Paths in `~/.pi/agent/settings.json` resolve relative to `~/.pi/agent`. Paths in `.pi/settings.json` resolve relative to `.pi`. Absolute paths and `~` are supported.
 
-| Setting               | Type     | Default | Description                                |
-| --------------------- | -------- | ------- | ------------------------------------------ |
-| `packages`            | array    | `[]`    | npm/git packages to load resources from    |
-| `extensions`          | string[] | `[]`    | Local extension file paths or directories  |
-| `skills`              | string[] | `[]`    | Local skill file paths or directories      |
-| `prompts`             | string[] | `[]`    | Local prompt template paths or directories |
-| `themes`              | string[] | `[]`    | Local theme file paths or directories      |
-| `enableSkillCommands` | boolean  | `true`  | Register skills as `/skill:name` commands  |
+| Setting               | Type     | Default | Description                               |
+| --------------------- | -------- | ------- | ----------------------------------------- |
+| `packages`            | array    | `[]`    | npm/git packages to load resources from   |
+| `extensions`          | string[] | `[]`    | Local extension file paths or directories |
+| `skills`              | string[] | `[]`    | Local skill file paths or directories     |
+| `enableSkillCommands` | boolean  | `true`  | Register skills as `/skill:name` commands |
 
 Arrays support glob patterns and exclusions. Use `!pattern` to exclude. Use `+path` to force-include an exact path and `-path` to force-exclude an exact path.
 
@@ -311,7 +308,6 @@ See [packages.md](packages.md) for package management details.
 	"defaultProvider": "anthropic",
 	"defaultModel": "claude-sonnet-4-20250514",
 	"defaultThinkingLevel": "medium",
-	"theme": "dark",
 	"compaction": {
 		"enabled": true,
 		"reserveTokens": 16384,
@@ -336,7 +332,6 @@ Project settings (`.pi/settings.json`) override global settings. Nested objects 
 ```json
 // ~/.pi/agent/settings.json (global)
 {
-  "theme": "dark",
   "compaction": { "enabled": true, "reserveTokens": 16384 }
 }
 
@@ -347,7 +342,6 @@ Project settings (`.pi/settings.json`) override global settings. Nested objects 
 
 // Result
 {
-  "theme": "dark",
   "compaction": { "enabled": true, "reserveTokens": 8192 }
 }
 ```

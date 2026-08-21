@@ -114,7 +114,7 @@ describe("formatCwdForFooter", () => {
 
 describe("FooterComponent width handling", () => {
 	beforeAll(() => {
-		initTheme(undefined, false);
+		initTheme();
 	});
 
 	it("keeps all lines within width for wide session names", () => {

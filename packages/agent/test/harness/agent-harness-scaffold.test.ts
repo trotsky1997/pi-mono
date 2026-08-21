@@ -109,7 +109,6 @@ describe("AgentHarness v2 scaffold", () => {
 
 		const resources: Resources = {
 			skills: [{ name: "skill", description: "desc", content: "body", filePath: "/tmp/SKILL.md" }],
-			promptTemplates: [{ name: "template", content: "body" }],
 		};
 		await harness.setResources(resources);
 		resources.skills?.push({

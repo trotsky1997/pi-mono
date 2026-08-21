@@ -1,7 +1,7 @@
 ---
 name: planner
 description: Creates implementation plans from context and requirements
-tools: read, grep, find, ls
+tools: grep, find, ls, bash
 model: claude-sonnet-4-5
 ---
 

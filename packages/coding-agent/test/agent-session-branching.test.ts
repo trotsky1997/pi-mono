@@ -56,8 +56,6 @@ describe.skipIf(!API_KEY)("AgentSession forking", () => {
 			resourceLoaderOptions: {
 				noExtensions: true,
 				noSkills: true,
-				noPromptTemplates: true,
-				noThemes: true,
 			},
 		};
 		const createRuntime: CreateAgentSessionRuntimeFactory = async ({ cwd, sessionManager, sessionStartEvent }) => {
@@ -71,7 +69,7 @@ describe.skipIf(!API_KEY)("AgentSession forking", () => {
 					sessionManager,
 					sessionStartEvent,
 					model,
-					tools: ["read", "bash", "edit", "write"],
+					tools: ["bash", "edit", "write"],
 				})),
 				services,
 				diagnostics: services.diagnostics,

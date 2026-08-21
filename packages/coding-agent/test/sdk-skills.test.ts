@@ -8,6 +8,12 @@ import { createAgentSession } from "../src/core/sdk.ts";
 import { SessionManager } from "../src/core/session-manager.ts";
 import { createSyntheticSourceInfo } from "../src/core/source-info.ts";
 
+const prepareReload = async () => ({
+	commit: async () => {},
+	finalize: async () => {},
+	rollback: async () => {},
+});
+
 describe("createAgentSession skills option", () => {
 	let tempDir: string;
 	let skillsDir: string;
@@ -54,14 +60,16 @@ This is a test skill.
 		const resourceLoader: ResourceLoader = {
 			getExtensions: () => ({ extensions: [], errors: [], runtime: createExtensionRuntime() }),
 			getSkills: () => ({ skills: [], diagnostics: [] }),
-			getPrompts: () => ({ prompts: [], diagnostics: [] }),
-			getThemes: () => ({ themes: [], diagnostics: [] }),
-			getAgentsFiles: () => ({ agentsFiles: [] }),
 			getSystemPrompt: () => undefined,
 			getSystemPromptSource: () => undefined,
 			getAppendSystemPrompt: () => [],
 			getAppendSystemPromptSources: () => [],
 			extendResources: () => {},
+			prepareExtensionsReload: prepareReload,
+			prepareProjectTrustReload: prepareReload,
+			prepareResourceReload: prepareReload,
+			prepareSkillReplace: prepareReload,
+			prepareReload,
 			reload: async () => {},
 		};
 
@@ -89,14 +97,16 @@ This is a test skill.
 		const resourceLoader: ResourceLoader = {
 			getExtensions: () => ({ extensions: [], errors: [], runtime: createExtensionRuntime() }),
 			getSkills: () => ({ skills: [customSkill], diagnostics: [] }),
-			getPrompts: () => ({ prompts: [], diagnostics: [] }),
-			getThemes: () => ({ themes: [], diagnostics: [] }),
-			getAgentsFiles: () => ({ agentsFiles: [] }),
 			getSystemPrompt: () => undefined,
 			getSystemPromptSource: () => undefined,
 			getAppendSystemPrompt: () => [],
 			getAppendSystemPromptSources: () => [],
 			extendResources: () => {},
+			prepareExtensionsReload: prepareReload,
+			prepareProjectTrustReload: prepareReload,
+			prepareResourceReload: prepareReload,
+			prepareSkillReplace: prepareReload,
+			prepareReload,
 			reload: async () => {},
 		};
 

@@ -17,6 +17,7 @@ import {
 } from "../../utils/shell.ts";
 import { getExperimentalToolSampling } from "../experimental.ts";
 import type { ExtensionContext, ToolDefinition, ToolRenderResultOptions } from "../extensions/types.ts";
+import { REFLECT_ACTOR_ENV, REFLECT_ENDPOINT_ENV, REFLECT_TOKEN_ENV } from "../resource-reflect.ts";
 import { OutputAccumulator } from "./output-accumulator.ts";
 import { getTextOutput, invalidArgText, str } from "./render-utils.ts";
 import { wrapToolDefinition } from "./tool-definition-wrapper.ts";
@@ -45,7 +46,10 @@ const bashSchema = Type.Object({
 
 export const bashToolSystemPromptContribution = {
 	snippet: "Execute bash commands (ls, grep, find, etc.)",
-	guidelines: ["You can inspect PI_* environment variables for current model and session details."],
+	guidelines: [
+		"You can inspect PI_* environment variables for current model and session details.",
+		"Use pi reflect list|describe|invoke to inspect and call live harness resources.",
+	],
 } as const;
 
 export type BashToolInput = Static<typeof bashSchema>;
@@ -184,6 +188,11 @@ function resolveSpawnContext(
 			env.PI_MODEL = model.id;
 		}
 		if (ctx.thinkingLevel) env.PI_REASONING_LEVEL = ctx.thinkingLevel;
+	}
+	if (process.env[REFLECT_ENDPOINT_ENV] && process.env[REFLECT_TOKEN_ENV]) {
+		env[REFLECT_ENDPOINT_ENV] = process.env[REFLECT_ENDPOINT_ENV];
+		env[REFLECT_TOKEN_ENV] = process.env[REFLECT_TOKEN_ENV];
+		env[REFLECT_ACTOR_ENV] = "model";
 	}
 	const baseContext: BashSpawnContext = { command, cwd, env };
 	return spawnHook ? spawnHook(baseContext) : baseContext;

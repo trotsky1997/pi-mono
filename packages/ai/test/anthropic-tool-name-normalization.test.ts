@@ -67,26 +67,26 @@ describe.skipIf(!oauthToken)("Anthropic OAuth tool name normalization", () => {
 		expect(toolCallName).toBe("todowrite");
 	});
 
-	it("should handle pi's built-in tools (read, write, edit, bash)", async () => {
+	it("should handle pi's built-in tools (write, edit, bash)", async () => {
 		// Pi's tools use lowercase names, CC uses PascalCase
-		const readTool: Tool = {
-			name: "read",
-			description: "Read a file",
+		const bashTool: Tool = {
+			name: "bash",
+			description: "Run a command",
 			parameters: Type.Object({
-				path: Type.String({ description: "File path" }),
+				command: Type.String({ description: "Shell command" }),
 			}),
 		};
 
 		const context: Context = {
-			systemPrompt: "You are a helpful assistant. Use the read tool to read files.",
+			systemPrompt: "You are a helpful assistant. Use bash to inspect files.",
 			messages: [
 				{
 					role: "user",
-					content: "Read the file /tmp/test.txt using the read tool.",
+					content: "Inspect /tmp/test.txt using bash.",
 					timestamp: Date.now(),
 				},
 			],
-			tools: [readTool],
+			tools: [bashTool],
 		};
 
 		const s = stream(model, context, { apiKey: oauthToken });
@@ -104,8 +104,8 @@ describe.skipIf(!oauthToken)("Anthropic OAuth tool name normalization", () => {
 		const response = await s.result();
 		expect(response.stopReason, `Error: ${response.errorMessage}`).toBe("toolUse");
 
-		// The tool call should come back with the ORIGINAL name "read", not "Read"
-		expect(toolCallName).toBe("read");
+		// The tool call should come back with the ORIGINAL name "bash", not "Bash"
+		expect(toolCallName).toBe("bash");
 	});
 
 	it("should NOT map find to Glob - find is not a CC tool name", async () => {

@@ -943,18 +943,6 @@ class TreeList implements Component {
 		};
 
 		switch (name) {
-			case "read": {
-				const path = shortenPath(String(args.path || args.file_path || ""));
-				const offset = args.offset as number | undefined;
-				const limit = args.limit as number | undefined;
-				let display = path;
-				if (offset !== undefined || limit !== undefined) {
-					const start = offset ?? 1;
-					const end = limit !== undefined ? start + limit - 1 : "";
-					display += `:${start}${end ? `-${end}` : ""}`;
-				}
-				return `[read: ${display}]`;
-			}
 			case "write": {
 				const path = shortenPath(String(args.path || args.file_path || ""));
 				return `[write: ${path}]`;

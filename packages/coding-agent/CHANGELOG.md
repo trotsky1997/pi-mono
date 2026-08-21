@@ -2,12 +2,37 @@
 
 ## [Unreleased]
 
+### Breaking Changes
+
+- Custom `ResourceLoader` implementations must provide atomic `prepareExtensionsReload()`, `prepareProjectTrustReload()`, `prepareResourceReload()`, and `prepareSkillReplace()` operations; session reloads no longer fall back to rebuilding the full resource graph.
+- Removed theme selection, custom theme loading, theme package resources, theme CLI/settings fields, and extension theme-management APIs. The TUI now uses one fixed internal styling palette.
+- Removed prompt-template discovery, expansion, package resources, CLI/settings fields, Reflect resources, extension discovery paths, and SDK APIs. Use skills or extension commands instead.
+- Removed the built-in `read` tool, its SDK factories and types, specialized extension events and rendering, and default registration. Use `bash` or a custom tool for file reads.
+- Removed automatic `AGENTS.md`, `AGENTS.override.md`, and `CLAUDE.md` discovery, system-prompt injection, hot reload, Reflect resources, CLI flags, and SDK APIs. Use explicit system prompt files, skills, or extensions instead.
+
 ### Added
 
 - Added transcript usage notices for compaction and branch summaries when cache miss notices are enabled.
+- Added `pi reflect` runtime resource inspection, invocation, atomic transactions, persistence, watchdog timeouts, and rollback on failed or stalled replacements.
+- Added `pi reflect js` for session-scoped isolated JavaScript composition, persistent state helpers, and validated atomic promotion of REPL functions into durable procedure or tool resources.
+- Added atomic hot replacement and automatic reload for reflected session resources; failed reloads keep the previous settings, runtime, and resource set live.
+- Added Reflect-wide resource `grep` and `glob`, Skill source search, atomic temporary or persistent Skill replacement, and transactional `npx skills` add/remove operations.
+- Added content-addressed workspace checkpoints and crash-recoverable atomic session-tree navigation with one persisted head for the active context and workspace revision.
+- Added current and historical `pi://session/<id>` Reflect resources with `/context`, `/history`, and `/tree` views, multi-file JSONL history output, composite-head reads, and atomic navigation for the live session.
+- Added `pi mcp` plus reflected MCP servers, tools, and resources using `mcp-cli`-compatible configuration, with parallel startup, cached deferred catalogs, per-server failure isolation, reconnect and circuit breaking, atomic live replacement, `pi://mcp` resources, and Reflect JavaScript `tool.<name>()` calls.
+- Added internal `pi://kind/name[/path]` URLs for every reflected resource, `pi reflect list/read/write/grep/glob` routing, JSONL output, parallel multi-resource URL-glob search, safe Skill asset paths, and MCP resource resolution.
+- Added read-only `pi://docs` access to installed Pi documentation with file, directory, grep, and glob operations.
+- Added `pi computer` and `pi browser` commands plus atomic reflected `pi://computer` and `pi://browser` resources. Computer Use calls now run the OCU-compatible nine-tool protocol through one process-isolated OMP native desktop session with persistent screenshots and AX references; the upstream CLIs remain available for auxiliary commands.
+
+### Changed
+
+- Changed resource watching to hot-switch skills, models, auth, trust, settings, keybindings, and TUI mode without rebuilding the session; mixed changes now commit as one transaction, extension graph changes rebuild only the extension runtime, and load/reload/unload compose through one atomic operation lifecycle.
+- Centralized base, effective, source, build-input, managed instruction, temporary-override, and rollback state under one system-prompt manager; Reflect inspection now reads that authoritative state. The manager adds a Bash read hint only while `AGENTS.md` or `CLAUDE.md` exists in the working directory or an ancestor, without reading or injecting file contents.
 
 ### Fixed
 
+- Fixed isolated extensions losing read-only session manager methods, context actions, interactive UI calls, and non-interactive UI no-op methods across the process boundary.
+- Fixed path-backed built-in extensions leaking isolated hosts across project-trust startup and made session disposal wait for extension host termination.
 - Fixed the subagent example repeatedly prompting before running project-local agents in trusted repositories ([#8261](https://github.com/earendil-works/pi/issues/8261)).
 - Added `session_compact_failed` extension events so compaction failures and aborts expose their reason, retry state, source, and error message to handlers ([#8175](https://github.com/earendil-works/pi/issues/8175)).
 - Fixed npm package update checks treating older registry versions as available updates, preventing `pi update` from downgrading already-newer installed packages ([#8226](https://github.com/earendil-works/pi/issues/8226)).

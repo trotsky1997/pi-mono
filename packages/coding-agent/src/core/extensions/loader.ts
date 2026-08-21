@@ -6,6 +6,7 @@
 import * as fs from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
+import { createAssistantMessageEventStream, type AssistantMessageEvent } from "@earendil-works/pi-ai";
 import type { KeyId } from "@earendil-works/pi-tui";
 import { CONFIG_DIR_NAME, getAgentDir } from "../../config.ts";
 import { resolvePath } from "../../utils/paths.ts";
@@ -14,7 +15,7 @@ import { createExtensionHost, type ExtensionHost } from "./extension-host.ts";
 import { readPiManifest } from "../pi-manifest.ts";
 import { createSyntheticSourceInfo } from "../source-info.ts";
 import { time } from "../timings.ts";
-import { AtomicTransaction } from "../transaction.ts";
+import { type AtomicOperation, AtomicTransaction, executeAtomic } from "../transaction.ts";
 import type {
 	EntryRenderer,
 	Extension,
@@ -25,14 +26,13 @@ import type {
 	LoadExtensionsResult,
 	MarkdownTransformer,
 	MessageRenderer,
+	ProviderConfig,
 	RegisteredCommand,
 	ToolDefinition,
 } from "./types.ts";
 
-export interface ExtensionLoadTransaction {
+export interface ExtensionLoadTransaction extends AtomicOperation<LoadExtensionsResult> {
 	readonly result: LoadExtensionsResult;
-	commit(): Promise<LoadExtensionsResult>;
-	rollback(): Promise<void>;
 }
 
 /**
@@ -170,6 +170,7 @@ async function loadExtension(
 					const tool = params.tool as ToolDefinition;
 					tool.execute = callback(String(params.id)) as ToolDefinition["execute"];
 					extension.tools.set(tool.name, { definition: tool, sourceInfo: extension.sourceInfo });
+					runtime.refreshTools();
 					break;
 				}
 				case "register_command": {
@@ -210,6 +211,63 @@ async function loadExtension(
 						callback(String(params.id)) as unknown as EntryRenderer,
 					);
 					break;
+				case "register_provider": {
+					const name = typeof params.name === "string" ? params.name : "";
+					if (!name) break;
+					const config = { ...((params.config ?? {}) as ProviderConfig) };
+					const streamSimpleId = typeof params.streamSimpleId === "string" ? params.streamSimpleId : undefined;
+					const refreshModelsId = typeof params.refreshModelsId === "string" ? params.refreshModelsId : undefined;
+					if (streamSimpleId) {
+						config.streamSimple = (model, context, options) => {
+							const stream = createAssistantMessageEventStream();
+							void extensionHost
+								.stream<AssistantMessageEvent>(
+									{ id: streamSimpleId, args: [model, context, options] },
+									(event) => stream.push(event),
+								)
+								.catch((error: unknown) => {
+									stream.push({
+										type: "error",
+										reason: "error",
+										error: {
+											role: "assistant",
+											content: [],
+											api: model.api,
+											provider: model.provider,
+											model: model.id,
+											usage: {
+												input: 0,
+												output: 0,
+												cacheRead: 0,
+												cacheWrite: 0,
+												totalTokens: 0,
+												cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+											},
+											stopReason: "error",
+											errorMessage: error instanceof Error ? error.message : String(error),
+											timestamp: Date.now(),
+										},
+									});
+								});
+							return stream;
+						};
+					}
+					if (refreshModelsId) {
+						config.refreshModels = ((...args: unknown[]) =>
+							extensionHost.request(
+								"invoke",
+								{ id: refreshModelsId, args },
+								30_000,
+							)) as unknown as ProviderConfig["refreshModels"];
+					}
+					runtime.registerProvider(name, config, extension.path);
+					break;
+				}
+				case "unregister_provider": {
+					const name = typeof params.name === "string" ? params.name : "";
+					if (name) runtime.unregisterProvider(name, extension.path);
+					break;
+				}
 				case "register_shortcut": {
 					const options = params.options as Omit<ExtensionShortcut, "shortcut" | "extensionPath">;
 					extension.shortcuts.set(String(params.shortcut) as KeyId, {
@@ -359,6 +417,7 @@ export async function prepareExtensions(
 			return result;
 		},
 		rollback: () => transaction.rollback(),
+		finalize: () => transaction.finalize(),
 	};
 }
 
@@ -368,7 +427,7 @@ export async function loadExtensions(
 	eventBus?: EventBus,
 	runtime?: ExtensionRuntime,
 ): Promise<LoadExtensionsResult> {
-	return (await prepareExtensions(paths, cwd, eventBus, runtime)).commit();
+	return executeAtomic(await prepareExtensions(paths, cwd, eventBus, runtime));
 }
 
 export async function loadExtensionsCached(
@@ -377,7 +436,7 @@ export async function loadExtensionsCached(
 	eventBus?: EventBus,
 	runtime?: ExtensionRuntime,
 ): Promise<LoadExtensionsResult> {
-	return (await prepareExtensions(paths, cwd, eventBus, runtime)).commit();
+	return executeAtomic(await prepareExtensions(paths, cwd, eventBus, runtime));
 }
 
 function isExtensionFile(name: string): boolean {

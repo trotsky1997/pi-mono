@@ -23,10 +23,6 @@ subagent/
 │   ├── planner.md       # Creates implementation plans
 │   ├── reviewer.md      # Code review
 │   └── worker.md        # General-purpose (full capabilities)
-└── prompts/             # Workflow presets (prompt templates)
-    ├── implement.md     # scout -> planner -> worker
-    ├── scout-and-plan.md    # scout -> planner (no implementation)
-    └── implement-and-review.md  # worker -> reviewer -> worker
 ```
 
 ## Installation
@@ -45,11 +41,6 @@ for f in packages/coding-agent/examples/extensions/subagent/agents/*.md; do
   ln -sf "$(pwd)/$f" ~/.pi/agent/agents/$(basename "$f")
 done
 
-# Symlink workflow prompts
-mkdir -p ~/.pi/agent/prompts
-for f in packages/coding-agent/examples/extensions/subagent/prompts/*.md; do
-  ln -sf "$(pwd)/$f" ~/.pi/agent/prompts/$(basename "$f")
-done
 ```
 
 ## Security Model
@@ -81,15 +72,7 @@ Run 2 scouts in parallel: one to find models, one to find providers
 ### Chained workflow
 
 ```
-Use a chain: first have scout find the read tool, then have planner suggest improvements
-```
-
-### Workflow prompts
-
-```
-/implement add Redis caching to the session store
-/scout-and-plan refactor auth to support OAuth
-/implement-and-review add input validation to API endpoints
+Use a chain: first have scout find the bash tool, then have planner suggest improvements
 ```
 
 ## Tool Modes
@@ -126,7 +109,6 @@ Use a chain: first have scout find the read tool, then have planner suggest impr
 **Tool call formatting** (mimics built-in tools):
 
 - `$ command` for bash
-- `read ~/path:1-10` for read
 - `grep /pattern/ in ~/path` for grep
 - etc.
 
@@ -138,7 +120,7 @@ Agents are markdown files with YAML frontmatter:
 ---
 name: my-agent
 description: What this agent does
-tools: read, grep, find, ls
+tools: grep, find, ls, bash
 model: claude-haiku-4-5
 ---
 
@@ -156,20 +138,12 @@ Project agents override user agents with the same name when `agentScope: "both"`
 
 ## Sample Agents
 
-| Agent      | Purpose              | Model  | Tools                      |
-| ---------- | -------------------- | ------ | -------------------------- |
-| `scout`    | Fast codebase recon  | Haiku  | read, grep, find, ls, bash |
-| `planner`  | Implementation plans | Sonnet | read, grep, find, ls       |
-| `reviewer` | Code review          | Sonnet | read, grep, find, ls, bash |
-| `worker`   | General-purpose      | Sonnet | (all default)              |
-
-## Workflow Prompts
-
-| Prompt                          | Flow                       |
-| ------------------------------- | -------------------------- |
-| `/implement <query>`            | scout → planner → worker   |
-| `/scout-and-plan <query>`       | scout → planner            |
-| `/implement-and-review <query>` | worker → reviewer → worker |
+| Agent      | Purpose              | Model  | Tools                |
+| ---------- | -------------------- | ------ | -------------------- |
+| `scout`    | Fast codebase recon  | Haiku  | grep, find, ls, bash |
+| `planner`  | Implementation plans | Sonnet | grep, find, ls, bash |
+| `reviewer` | Code review          | Sonnet | grep, find, ls, bash |
+| `worker`   | General-purpose      | Sonnet | (all default)        |
 
 ## Error Handling
 

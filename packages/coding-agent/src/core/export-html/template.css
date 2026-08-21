@@ -483,10 +483,6 @@
       word-break: break-all;
     }
 
-    .line-numbers {
-      color: var(--warning);
-    }
-
     .line-count {
       color: var(--dim);
     }
@@ -561,16 +557,6 @@
 
     .ansi-line {
       white-space: pre;
-    }
-
-    .tool-images {
-    }
-
-    .tool-image {
-      max-width: 100%;
-      max-height: 500px;
-      border-radius: 4px;
-      margin: var(--line-height) 0;
     }
 
     .expand-hint {

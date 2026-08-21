@@ -171,17 +171,24 @@ function buildPrompt(turn: number): string {
 }
 
 function createMinimalResourceLoader(systemPrompt: string): ResourceLoader {
+	const prepareReload = async () => ({
+		commit: async () => {},
+		finalize: async () => {},
+		rollback: async () => {},
+	});
 	return {
 		getExtensions: () => ({ extensions: [], errors: [], runtime: createExtensionRuntime() }),
 		getSkills: () => ({ skills: [], diagnostics: [] }),
-		getPrompts: () => ({ prompts: [], diagnostics: [] }),
-		getThemes: () => ({ themes: [], diagnostics: [] }),
-		getAgentsFiles: () => ({ agentsFiles: [] }),
 		getSystemPrompt: () => systemPrompt,
 		getSystemPromptSource: () => undefined,
 		getAppendSystemPrompt: () => [],
 		getAppendSystemPromptSources: () => [],
 		extendResources: () => {},
+		prepareExtensionsReload: prepareReload,
+		prepareProjectTrustReload: prepareReload,
+		prepareResourceReload: prepareReload,
+		prepareSkillReplace: prepareReload,
+		prepareReload,
 		reload: async () => {},
 	};
 }

@@ -10,7 +10,7 @@ import { initTheme } from "../src/modes/interactive/theme/theme.ts";
 
 describe("SettingsSelectorComponent", () => {
 	beforeAll(() => {
-		initTheme("dark");
+		initTheme();
 		setKeybindings(new KeybindingsManager());
 	});
 
@@ -22,7 +22,6 @@ describe("SettingsSelectorComponent", () => {
 			fullscreenScrollbar: "auto",
 			warnings: {},
 			availableThinkingLevels: [],
-			availableThemes: [],
 		} as unknown as SettingsConfig;
 		const callbacks = {
 			onFullscreenExitOutputChange: onExitOutputChange,

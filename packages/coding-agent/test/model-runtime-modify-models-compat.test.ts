@@ -292,6 +292,39 @@ describe("extension provider model lifecycle", () => {
 		expect(await modelsStore.read("extension-dynamic")).toBeUndefined();
 	});
 
+	it("replaces the extension provider layer without retaining removed providers", async () => {
+		const runtime = await ModelRuntime.create({
+			credentials: AuthStorage.inMemory(),
+			modelsStore: new InMemoryModelsStore(),
+			modelsPath: null,
+			allowModelNetwork: false,
+		});
+		runtime.registerProvider("extension-dynamic", {
+			baseUrl: "http://localhost:8080/v1",
+			apiKey: "local",
+			api: "openai-completions",
+			models: [model("dynamic")],
+		});
+		runtime.registerNativeProvider({
+			id: "extension-native",
+			name: "Extension Native",
+			auth: {},
+			getModels: () => [{ ...model("native"), provider: "extension-native" }],
+			stream: () => {
+				throw new Error("unused");
+			},
+			streamSimple: () => {
+				throw new Error("unused");
+			},
+		});
+
+		runtime.clearRegisteredProviders();
+
+		expect(runtime.getRegisteredProviderIds()).toEqual([]);
+		expect(runtime.getProvider("extension-dynamic")).toBeUndefined();
+		expect(runtime.getProvider("extension-native")).toBeUndefined();
+	});
+
 	it("applies legacy OAuth modifyModels after async credential initialization", async () => {
 		const runtime = await ModelRuntime.create({
 			credentials: AuthStorage.inMemory({

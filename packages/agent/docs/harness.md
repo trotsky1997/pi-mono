@@ -225,7 +225,7 @@ Source type provenance:
 
 - `AgentMessage`, `AgentTool`, `AgentToolResult`, `QueueMode`, and `ThinkingLevel`: `packages/agent/src/types.ts`.
 - `AgentEventSink`: `packages/agent/src/agent-loop.ts`.
-- `Skill`, `PromptTemplate`, `AgentHarnessResources` (`Resources` below), `AgentHarnessTool`, `AgentHarnessStreamOptions`, and `AgentHarnessStreamOptionsPatch`: `packages/agent/src/harness/types.ts`.
+- `Skill`, `AgentHarnessResources` (`Resources` below), `AgentHarnessTool`, `AgentHarnessStreamOptions`, and `AgentHarnessStreamOptionsPatch`: `packages/agent/src/harness/types.ts`.
 - `Model`, `Models`, `Usage`, `RetryPolicy`, `StopReason`, `AssistantMessage`, `ImageContent`, provider messages, stream options, and deferred handles: `packages/ai`.
 - `CompactionSettings`, `CompactionPreparation`, `CompactResult`, `BranchPreparation`, and `BranchSummaryResult`: `packages/agent/src/harness/compaction/`. Existing preparation and split-turn algorithms remain the implementation starting point unless this document explicitly changes them.
 - `TelemetryContext` and typed schema helpers: `packages/telemetry`; the agent-owned schemas remain in `packages/agent/src/harness/telemetry.ts`.
@@ -2340,7 +2340,7 @@ interface AgentHarnessOptions<TContext extends object | undefined = object | und
 	tools?: AgentHarnessTool<TContext>[];
 	toolContext?: TContext | (() => TContext | Promise<TContext>);
 	systemPrompt?: string | ((ctx: TContext) => string | Promise<string>); // per request
-	resources?: Resources; // skills, prompt templates
+	resources?: Resources; // skills
 
 	streamOptions?: AgentHarnessStreamOptions;
 	retry?: RetryPolicy;
@@ -2356,7 +2356,7 @@ interface AgentHarnessOptions<TContext extends object | undefined = object | und
 	telemetryContext?: TelemetryContext;
 }
 
-type Resources = AgentHarnessResources<Skill, PromptTemplate>;
+type Resources = AgentHarnessResources<Skill>;
 type EntryProjector = (entry: CustomEntry) => AgentMessage[] | undefined | Promise<AgentMessage[] | undefined>;
 ```
 

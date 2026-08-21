@@ -48,6 +48,19 @@ describe("http proxy settings", () => {
 		expect(process.env.HTTPS_PROXY).toBe("http://env-https:8080");
 	});
 
+	it("updates and removes proxy values previously applied from settings", () => {
+		applyHttpProxySettings("http://settings-one:7890");
+		applyHttpProxySettings("http://settings-two:7890");
+
+		expect(process.env.HTTP_PROXY).toBe("http://settings-two:7890");
+		expect(process.env.HTTPS_PROXY).toBe("http://settings-two:7890");
+
+		applyHttpProxySettings(undefined);
+
+		expect(process.env.HTTP_PROXY).toBeUndefined();
+		expect(process.env.HTTPS_PROXY).toBeUndefined();
+	});
+
 	it("ignores empty values", () => {
 		applyHttpProxySettings("   ");
 

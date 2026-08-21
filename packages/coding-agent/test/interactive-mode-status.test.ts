@@ -74,7 +74,7 @@ type ExtensionFixture = {
 describe("InteractiveMode.showStatus", () => {
 	beforeAll(() => {
 		// showStatus uses the global theme instance
-		initTheme("dark");
+		initTheme();
 	});
 
 	test("coalesces immediately-sequential status messages", () => {
@@ -119,7 +119,7 @@ describe("InteractiveMode.showStatus", () => {
 });
 
 describe("InteractiveMode.showManagedToolStatus", () => {
-	beforeAll(() => initTheme("dark"));
+	beforeAll(() => initTheme());
 
 	test("renders tool updates as one contiguous group", () => {
 		const fakeThis: any = {
@@ -167,70 +167,9 @@ describe("InteractiveMode.setToolsExpanded", () => {
 	});
 });
 
-describe("InteractiveMode.createExtensionUIContext setTheme", () => {
-	test("persists theme changes to settings manager", () => {
-		initTheme("dark");
-
-		let currentTheme = "dark";
-		const settingsManager = {
-			getTheme: vi.fn(() => currentTheme),
-			setTheme: vi.fn((theme: string) => {
-				currentTheme = theme;
-			}),
-		};
-		const fakeThis: any = {
-			session: { settingsManager },
-			settingsManager,
-			themeController: {
-				setThemeInstance: vi.fn(() => ({ success: true })),
-				setThemeName: vi.fn(() => {
-					fakeThis.ui.requestRender();
-					return { success: true };
-				}),
-			},
-			ui: { requestRender: vi.fn() },
-		};
-
-		const uiContext = (InteractiveMode as any).prototype.createExtensionUIContext.call(fakeThis);
-		const result = uiContext.setTheme("light");
-
-		expect(result.success).toBe(true);
-		expect(fakeThis.themeController.setThemeName).toHaveBeenCalledWith("light");
-		expect(settingsManager.setTheme).toHaveBeenCalledWith("light");
-		expect(currentTheme).toBe("light");
-		expect(fakeThis.ui.requestRender).toHaveBeenCalledTimes(1);
-	});
-
-	test("does not persist invalid theme names", () => {
-		initTheme("dark");
-
-		const settingsManager = {
-			getTheme: vi.fn(() => "dark"),
-			setTheme: vi.fn(),
-		};
-		const fakeThis: any = {
-			session: { settingsManager },
-			settingsManager,
-			themeController: {
-				setThemeInstance: vi.fn(() => ({ success: true })),
-				setThemeName: vi.fn(() => ({ success: false, error: "Theme not found" })),
-			},
-			ui: { requestRender: vi.fn() },
-		};
-
-		const uiContext = (InteractiveMode as any).prototype.createExtensionUIContext.call(fakeThis);
-		const result = uiContext.setTheme("__missing_theme__");
-
-		expect(result.success).toBe(false);
-		expect(fakeThis.themeController.setThemeName).toHaveBeenCalledWith("__missing_theme__");
-		expect(settingsManager.setTheme).not.toHaveBeenCalled();
-		expect(fakeThis.ui.requestRender).not.toHaveBeenCalled();
-	});
-});
-
 describe("InteractiveMode.showExtensionCustom", () => {
 	beforeAll(() => {
-		initTheme("dark");
+		initTheme();
 	});
 
 	test("overlay custom UI reclaims input after non-overlay custom UI closes", async () => {
@@ -407,7 +346,6 @@ describe("InteractiveMode.createBaseAutocompleteProvider", () => {
 			session: {
 				scopedModels: Array<{ model: TestModel }>;
 				modelRuntime: { getAvailableSnapshot: () => TestModel[] };
-				promptTemplates: [];
 				extensionRunner: { getRegisteredCommands: () => [] };
 				resourceLoader: { getSkills: () => { skills: [] } };
 			};
@@ -432,7 +370,6 @@ describe("InteractiveMode.createBaseAutocompleteProvider", () => {
 			session: {
 				scopedModels: [],
 				modelRuntime: { getAvailableSnapshot: () => models },
-				promptTemplates: [],
 				extensionRunner: { getRegisteredCommands: () => [] },
 				resourceLoader: { getSkills: () => ({ skills: [] }) },
 			},
@@ -459,7 +396,6 @@ describe("InteractiveMode.createBaseAutocompleteProvider", () => {
 			session: {
 				scopedModels: [];
 				modelRuntime: { getAvailableSnapshot: () => [] };
-				promptTemplates: [];
 				extensionRunner: { getRegisteredCommands: () => [] };
 				resourceLoader: { getSkills: () => { skills: [] } };
 			};
@@ -481,7 +417,6 @@ describe("InteractiveMode.createBaseAutocompleteProvider", () => {
 			session: {
 				scopedModels: [],
 				modelRuntime: { getAvailableSnapshot: () => [] },
-				promptTemplates: [],
 				extensionRunner: { getRegisteredCommands: () => [] },
 				resourceLoader: { getSkills: () => ({ skills: [] }) },
 			},
@@ -513,7 +448,7 @@ describe("InteractiveMode.createBaseAutocompleteProvider", () => {
 });
 describe("InteractiveMode.showLoadedResources", () => {
 	beforeAll(() => {
-		initTheme("dark");
+		initTheme();
 	});
 
 	function createShowLoadedResourcesThis(options: {
@@ -521,7 +456,6 @@ describe("InteractiveMode.showLoadedResources", () => {
 		verbose?: boolean;
 		toolOutputExpanded?: boolean;
 		cwd?: string;
-		contextFiles?: Array<{ path: string; content?: string }>;
 		systemPromptSource?: { path: string };
 		appendSystemPromptSources?: Array<{ path: string }>;
 		extensions?: ExtensionFixture[];
@@ -541,29 +475,26 @@ describe("InteractiveMode.showLoadedResources", () => {
 				getCwd: () => options.cwd ?? "/tmp/project",
 			},
 			session: {
-				promptTemplates: [],
 				extensionRunner: {
 					getCommandDiagnostics: () => [],
 					getShortcutDiagnostics: () => [],
 				},
 				resourceLoader: {
 					getPathMetadata: () => new Map(),
-					getAgentsFiles: () => ({ agentsFiles: options.contextFiles ?? [] }),
 					getSystemPromptSource: () => options.systemPromptSource,
 					getAppendSystemPromptSources: () => options.appendSystemPromptSources ?? [],
 					getSkills: () => ({
 						skills: options.skills ?? [],
 						diagnostics: options.skillDiagnostics ?? [],
 					}),
-					getPrompts: () => ({ prompts: [], diagnostics: [] }),
 					getExtensions: () => ({ extensions: options.extensions ?? [], errors: [], runtime: {} }),
-					getThemes: () => ({ themes: [], diagnostics: [] }),
 				},
 			},
 			formatDisplayPath: (p: string) => (InteractiveMode as any).prototype.formatDisplayPath.call(fakeThis, p),
 			formatExtensionDisplayPath: (p: string) =>
 				(InteractiveMode as any).prototype.formatExtensionDisplayPath.call(fakeThis, p),
-			formatContextPath: (p: string) => (InteractiveMode as any).prototype.formatContextPath.call(fakeThis, p),
+			formatSystemPromptPath: (p: string) =>
+				(InteractiveMode as any).prototype.formatSystemPromptPath.call(fakeThis, p),
 			getStartupExpansionState: () => (InteractiveMode as any).prototype.getStartupExpansionState.call(fakeThis),
 			buildScopeGroups: () => [],
 			formatScopeGroups: () => "resource-list",
@@ -1162,33 +1093,13 @@ describe("InteractiveMode.showLoadedResources", () => {
     /tmp/temp/cli-extension.ts"`);
 	});
 
-	test("shows context paths relative to cwd while preserving full external paths", () => {
-		const home = homedir();
-		const cwd = path.join(home, "Development", "pi-mono");
-		const fakeThis = createShowLoadedResourcesThis({
-			quietStartup: false,
-			cwd,
-			contextFiles: [{ path: path.join(home, ".pi", "agent", "AGENTS.md") }, { path: path.join(cwd, "AGENTS.md") }],
-		});
-
-		(InteractiveMode as any).prototype.showLoadedResources.call(fakeThis, {
-			force: false,
-		});
-
-		const output = renderAll(fakeThis.loadedResourcesContainer).replace(/\\/g, "/");
-		expect(output).toContain("[Context]");
-		expect(output).toContain("~/.pi/agent/AGENTS.md, AGENTS.md");
-		expect(output).not.toContain(`${cwd.replace(/\\/g, "/")}/AGENTS.md`);
-	});
-
-	test("shows system prompt context paths before project context files", () => {
+	test("shows system prompt paths", () => {
 		const cwd = "/tmp/project";
 		const fakeThis = createShowLoadedResourcesThis({
 			quietStartup: false,
 			cwd,
 			systemPromptSource: { path: path.join(cwd, ".pi", "SYSTEM.md") },
 			appendSystemPromptSources: [{ path: path.join(cwd, ".pi", "APPEND_SYSTEM.md") }],
-			contextFiles: [{ path: path.join(cwd, "AGENTS.md") }],
 		});
 
 		(InteractiveMode as any).prototype.showLoadedResources.call(fakeThis, {
@@ -1196,29 +1107,8 @@ describe("InteractiveMode.showLoadedResources", () => {
 		});
 
 		const output = renderAll(fakeThis.loadedResourcesContainer).replace(/\\/g, "/");
-		expect(output).toContain("[Context]");
-		expect(output).toContain(".pi/SYSTEM.md, .pi/APPEND_SYSTEM.md, AGENTS.md");
-	});
-
-	test("shows full context paths when expanded", () => {
-		const home = homedir();
-		const cwd = path.join(home, "Development", "pi-mono");
-		const fakeThis = createShowLoadedResourcesThis({
-			quietStartup: false,
-			toolOutputExpanded: true,
-			cwd,
-			contextFiles: [{ path: path.join(home, ".pi", "agent", "AGENTS.md") }, { path: path.join(cwd, "AGENTS.md") }],
-		});
-
-		(InteractiveMode as any).prototype.showLoadedResources.call(fakeThis, {
-			force: false,
-		});
-
-		const output = renderAll(fakeThis.loadedResourcesContainer).replace(/\\/g, "/");
-		expect(output).toContain("[Context]");
-		expect(output).toContain("~/.pi/agent/AGENTS.md");
-		expect(output).toContain("~/Development/pi-mono/AGENTS.md");
-		expect(output).not.toContain("~/.pi/agent/AGENTS.md, AGENTS.md");
+		expect(output).toContain("[System prompt]");
+		expect(output).toContain(".pi/SYSTEM.md, .pi/APPEND_SYSTEM.md");
 	});
 
 	test("does not show verbose listing on quiet startup during reload", () => {

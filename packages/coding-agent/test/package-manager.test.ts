@@ -111,8 +111,6 @@ describe("DefaultPackageManager", () => {
 		it("should return no package-sourced paths when no sources configured", async () => {
 			const result = await packageManager.resolve();
 			expect(result.extensions).toEqual([]);
-			expect(result.prompts).toEqual([]);
-			expect(result.themes).toEqual([]);
 			expect(result.skills.every((r) => r.metadata.source === "auto" && r.metadata.origin === "top-level")).toBe(
 				true,
 			);
@@ -177,18 +175,6 @@ Content`,
 			expect(result.extensions.some((r) => r.path === extPath && r.enabled)).toBe(true);
 		});
 
-		it("should auto-discover user prompts with overrides", async () => {
-			const promptsDir = join(agentDir, "prompts");
-			mkdirSync(promptsDir, { recursive: true });
-			const promptPath = join(promptsDir, "auto.md");
-			writeFileSync(promptPath, "Auto prompt");
-
-			settingsManager.setPromptTemplatePaths(["!prompts/auto.md"]);
-
-			const result = await packageManager.resolve();
-			expect(result.prompts.some((r) => r.path === promptPath && !r.enabled)).toBe(true);
-		});
-
 		it("should resolve symlinked user and project resources once", async () => {
 			const previousHome = process.env.HOME;
 			process.env.HOME = tempDir;
@@ -197,12 +183,8 @@ Content`,
 				const sharedDir = join(tempDir, "shared-resources");
 				const sharedExtensionsDir = join(sharedDir, "extensions");
 				const sharedSkillsDir = join(sharedDir, "skills");
-				const sharedPromptsDir = join(sharedDir, "prompts");
-				const sharedThemesDir = join(sharedDir, "themes");
 				mkdirSync(sharedExtensionsDir, { recursive: true });
 				mkdirSync(sharedSkillsDir, { recursive: true });
-				mkdirSync(sharedPromptsDir, { recursive: true });
-				mkdirSync(sharedThemesDir, { recursive: true });
 
 				writeFileSync(join(sharedExtensionsDir, "shared.ts"), "export default function() {}");
 				mkdirSync(join(sharedSkillsDir, "shared-skill"), { recursive: true });
@@ -214,40 +196,28 @@ description: Shared skill
 ---
 Content`,
 				);
-				writeFileSync(join(sharedPromptsDir, "shared.md"), "Shared prompt");
-				writeFileSync(join(sharedThemesDir, "shared.json"), JSON.stringify({ name: "shared-theme" }));
 
 				mkdirSync(join(agentDir), { recursive: true });
 				mkdirSync(join(tempDir, ".pi"), { recursive: true });
 				symlinkSync(sharedExtensionsDir, join(agentDir, "extensions"), "dir");
 				symlinkSync(sharedSkillsDir, join(agentDir, "skills"), "dir");
-				symlinkSync(sharedPromptsDir, join(agentDir, "prompts"), "dir");
-				symlinkSync(sharedThemesDir, join(agentDir, "themes"), "dir");
 				symlinkSync(sharedExtensionsDir, join(tempDir, ".pi", "extensions"), "dir");
 				symlinkSync(sharedSkillsDir, join(tempDir, ".pi", "skills"), "dir");
-				symlinkSync(sharedPromptsDir, join(tempDir, ".pi", "prompts"), "dir");
-				symlinkSync(sharedThemesDir, join(tempDir, ".pi", "themes"), "dir");
 
 				const result = await packageManager.resolve();
 
 				expect({
 					extensions: result.extensions.length,
 					skills: result.skills.length,
-					prompts: result.prompts.length,
-					themes: result.themes.length,
 				}).toEqual({
 					extensions: 1,
 					skills: 1,
-					prompts: 1,
-					themes: 1,
 				});
 
 				// Project auto-discovered has higher precedence than user auto-discovered,
 				// so the surviving entry should be scoped to project.
 				expect(result.extensions[0].metadata.scope).toBe("project");
 				expect(result.skills[0].metadata.scope).toBe("project");
-				expect(result.prompts[0].metadata.scope).toBe("project");
-				expect(result.themes[0].metadata.scope).toBe("project");
 			} finally {
 				if (previousHome === undefined) {
 					delete process.env.HOME;
@@ -255,18 +225,6 @@ Content`,
 					process.env.HOME = previousHome;
 				}
 			}
-		});
-
-		it("should auto-discover project prompts with overrides", async () => {
-			const promptsDir = join(tempDir, ".pi", "prompts");
-			mkdirSync(promptsDir, { recursive: true });
-			const promptPath = join(promptsDir, "is.md");
-			writeFileSync(promptPath, "Is prompt");
-
-			settingsManager.setProjectPromptTemplatePaths(["!prompts/is.md"]);
-
-			const result = await packageManager.resolve();
-			expect(result.prompts.some((r) => r.path === promptPath && !r.enabled)).toBe(true);
 		});
 
 		it("should resolve directory with package.json pi.extensions in extensions setting", async () => {
@@ -650,13 +608,10 @@ Content`,
 		it("should handle directories with auto-discovery layout", async () => {
 			const pkgDir = join(tempDir, "auto-pkg");
 			mkdirSync(join(pkgDir, "extensions"), { recursive: true });
-			mkdirSync(join(pkgDir, "themes"), { recursive: true });
 			writeFileSync(join(pkgDir, "extensions", "main.ts"), "export default function() {}");
-			writeFileSync(join(pkgDir, "themes", "dark.json"), "{}");
 
 			const result = await packageManager.resolveExtensionSources([pkgDir]);
 			expect(result.extensions.some((r) => pathEndsWith(r.path, "main.ts") && r.enabled)).toBe(true);
-			expect(result.themes.some((r) => pathEndsWith(r.path, "dark.json") && r.enabled)).toBe(true);
 		});
 
 		it("should stop recursing when a package skill directory contains SKILL.md", async () => {
@@ -737,15 +692,15 @@ Content`,
 			);
 		});
 
-		it("should pass legacy peer deps when uninstalling npm packages", async () => {
+		it("should use pnpm when uninstalling packages by default", async () => {
 			mkdirSync(join(agentDir, "npm"), { recursive: true });
 			const runCommandSpy = vi.spyOn(packageManager as any, "runCommand").mockResolvedValue(undefined);
 
 			await packageManager.remove("npm:@scope/pkg");
 
 			expect(runCommandSpy).toHaveBeenCalledWith(
-				"npm",
-				["uninstall", "@scope/pkg", "--prefix", join(agentDir, "npm"), "--legacy-peer-deps"],
+				"pnpm",
+				["uninstall", "@scope/pkg", "--prefix", join(agentDir, "npm")],
 				undefined,
 			);
 		});
@@ -771,7 +726,7 @@ Content`,
 			);
 		});
 
-		it("should install git package dependencies with --omit=dev", async () => {
+		it("should install git package dependencies with pnpm", async () => {
 			const source = "git:github.com/user/repo";
 			const targetDir = join(agentDir, "git", "github.com", "user", "repo");
 			const runCommandSpy = vi
@@ -786,7 +741,7 @@ Content`,
 
 			await packageManager.install(source);
 
-			expect(runCommandSpy).toHaveBeenCalledWith("npm", ["install", "--omit=dev"], {
+			expect(runCommandSpy).toHaveBeenCalledWith("pnpm", ["install"], {
 				cwd: targetDir,
 			});
 		});
@@ -817,7 +772,7 @@ Content`,
 					writeFileSync(join(targetDir, "package.json"), JSON.stringify({ name: "repo", version: "1.0.0" }));
 					return;
 				}
-				if (command === "npm") {
+				if (command === "pnpm") {
 					throw new Error("simulated dependency install failure");
 				}
 			});
@@ -854,7 +809,7 @@ Content`,
 				cwd: targetDir,
 			});
 			expect(runCommandSpy).toHaveBeenCalledWith("git", ["clean", "-fdx"], { cwd: targetDir });
-			expect(runCommandSpy).toHaveBeenCalledWith("npm", ["install", "--omit=dev"], {
+			expect(runCommandSpy).toHaveBeenCalledWith("pnpm", ["install"], {
 				cwd: targetDir,
 			});
 		});
@@ -918,7 +873,7 @@ Content`,
 			expect(runCommandSpy).toHaveBeenCalledWith("pnpm", ["install"], { cwd: targetDir });
 		});
 
-		it("should update git package dependencies with --omit=dev", async () => {
+		it("should update git package dependencies with pnpm", async () => {
 			const source = "git:github.com/user/repo";
 			const targetDir = join(tempDir, ".pi", "git", "github.com", "user", "repo");
 			mkdirSync(targetDir, { recursive: true });
@@ -942,7 +897,7 @@ Content`,
 
 			await packageManager.update(source);
 
-			expect(runCommandSpy).toHaveBeenCalledWith("npm", ["install", "--omit=dev"], {
+			expect(runCommandSpy).toHaveBeenCalledWith("pnpm", ["install"], {
 				cwd: targetDir,
 			});
 		});
@@ -969,7 +924,7 @@ Content`,
 
 			await packageManager.update(source);
 
-			expect(runCommandSpy).toHaveBeenCalledWith("npm", ["install", "--omit=dev"], {
+			expect(runCommandSpy).toHaveBeenCalledWith("pnpm", ["install"], {
 				cwd: targetDir,
 			});
 			expect(runCommandSpy).not.toHaveBeenCalledWith("git", ["clean", "-fdx"], { cwd: targetDir });
@@ -1003,7 +958,7 @@ Content`,
 
 			await expect(packageManager.update(source)).rejects.toThrow("simulated clean failure");
 
-			expect(runCommandSpy).toHaveBeenCalledWith("npm", ["install", "--omit=dev"], {
+			expect(runCommandSpy).toHaveBeenCalledWith("pnpm", ["install"], {
 				cwd: targetDir,
 			});
 		});
@@ -1383,8 +1338,6 @@ Content`,
 					source: "git:github.com/user/repo@v1",
 					extensions: ["extensions/main.ts"],
 					skills: [],
-					prompts: ["prompts/review.md"],
-					themes: ["themes/dark.json"],
 				},
 			]);
 
@@ -1395,8 +1348,6 @@ Content`,
 					source: "git:github.com/user/repo@v2",
 					extensions: ["extensions/main.ts"],
 					skills: [],
-					prompts: ["prompts/review.md"],
-					themes: ["themes/dark.json"],
 				},
 			]);
 		});
@@ -1526,34 +1477,6 @@ Content`,
 			const result = await packageManager.resolve();
 			expect(result.extensions.some((r) => isEnabled(r, "keep.ts"))).toBe(true);
 			expect(result.extensions.some((r) => isDisabled(r, "remove.ts"))).toBe(true);
-		});
-
-		it("should filter themes with glob patterns", async () => {
-			const themesDir = join(agentDir, "themes");
-			mkdirSync(themesDir, { recursive: true });
-			writeFileSync(join(themesDir, "dark.json"), "{}");
-			writeFileSync(join(themesDir, "light.json"), "{}");
-			writeFileSync(join(themesDir, "funky.json"), "{}");
-
-			settingsManager.setThemePaths(["themes", "!funky.json"]);
-
-			const result = await packageManager.resolve();
-			expect(result.themes.some((r) => isEnabled(r, "dark.json"))).toBe(true);
-			expect(result.themes.some((r) => isEnabled(r, "light.json"))).toBe(true);
-			expect(result.themes.some((r) => isDisabled(r, "funky.json"))).toBe(true);
-		});
-
-		it("should filter prompts with exclusion pattern", async () => {
-			const promptsDir = join(agentDir, "prompts");
-			mkdirSync(promptsDir, { recursive: true });
-			writeFileSync(join(promptsDir, "review.md"), "Review code");
-			writeFileSync(join(promptsDir, "explain.md"), "Explain code");
-
-			settingsManager.setPromptTemplatePaths(["prompts", "!explain.md"]);
-
-			const result = await packageManager.resolve();
-			expect(result.prompts.some((r) => isEnabled(r, "review.md"))).toBe(true);
-			expect(result.prompts.some((r) => isDisabled(r, "explain.md"))).toBe(true);
 		});
 
 		it("should filter skills with exclusion pattern", async () => {
@@ -1697,8 +1620,6 @@ Content`,
 					source: pkgDir,
 					extensions: ["!**/bar.ts"],
 					skills: [],
-					prompts: [],
-					themes: [],
 				},
 			]);
 
@@ -1723,8 +1644,6 @@ Content`,
 					source: pkgDir,
 					extensions: ["!**/baz.ts"],
 					skills: [],
-					prompts: [],
-					themes: [],
 				},
 			]);
 
@@ -1732,27 +1651,6 @@ Content`,
 			expect(result.extensions.some((r) => isEnabled(r, "foo.ts"))).toBe(true);
 			expect(result.extensions.some((r) => isEnabled(r, "bar.ts"))).toBe(true);
 			expect(result.extensions.some((r) => isDisabled(r, "baz.ts"))).toBe(true);
-		});
-
-		it("should filter themes from package", async () => {
-			const pkgDir = join(tempDir, "theme-pkg");
-			mkdirSync(join(pkgDir, "themes"), { recursive: true });
-			writeFileSync(join(pkgDir, "themes", "nice.json"), "{}");
-			writeFileSync(join(pkgDir, "themes", "ugly.json"), "{}");
-
-			settingsManager.setPackages([
-				{
-					source: pkgDir,
-					extensions: [],
-					skills: [],
-					prompts: [],
-					themes: ["!ugly.json"],
-				},
-			]);
-
-			const result = await packageManager.resolve();
-			expect(result.themes.some((r) => isEnabled(r, "nice.json"))).toBe(true);
-			expect(result.themes.some((r) => isDisabled(r, "ugly.json"))).toBe(true);
 		});
 
 		it("should combine include and exclude patterns", async () => {
@@ -1767,8 +1665,6 @@ Content`,
 					source: pkgDir,
 					extensions: ["**/alpha.ts", "**/beta.ts", "!**/beta.ts"],
 					skills: [],
-					prompts: [],
-					themes: [],
 				},
 			]);
 
@@ -1789,8 +1685,6 @@ Content`,
 					source: pkgDir,
 					extensions: ["extensions/one.ts"],
 					skills: [],
-					prompts: [],
-					themes: [],
 				},
 			]);
 
@@ -1883,8 +1777,6 @@ Content`,
 					source: pkgDir,
 					extensions: ["!**/*.ts", "+extensions/beta.ts"],
 					skills: [],
-					prompts: [],
-					themes: [],
 				},
 			]);
 
@@ -1908,8 +1800,6 @@ Content`,
 					source: pkgDir,
 					extensions: [],
 					skills: ["!**/*", "+skills/skill-a", "+skills/skill-c"],
-					prompts: [],
-					themes: [],
 				},
 			]);
 
@@ -1954,36 +1844,6 @@ Content`,
 			expect(result.extensions.some((r) => isEnabled(r, "two.ts"))).toBe(true);
 			expect(result.extensions.some((r) => isEnabled(r, "three.ts"))).toBe(true);
 		});
-
-		it("should force-include themes", async () => {
-			const themesDir = join(agentDir, "themes");
-			mkdirSync(themesDir, { recursive: true });
-			writeFileSync(join(themesDir, "dark.json"), "{}");
-			writeFileSync(join(themesDir, "light.json"), "{}");
-			writeFileSync(join(themesDir, "special.json"), "{}");
-
-			settingsManager.setThemePaths(["themes", "!themes/*.json", "+themes/special.json"]);
-
-			const result = await packageManager.resolve();
-			expect(result.themes.some((r) => isDisabled(r, "dark.json"))).toBe(true);
-			expect(result.themes.some((r) => isDisabled(r, "light.json"))).toBe(true);
-			expect(result.themes.some((r) => isEnabled(r, "special.json"))).toBe(true);
-		});
-
-		it("should force-include prompts", async () => {
-			const promptsDir = join(agentDir, "prompts");
-			mkdirSync(promptsDir, { recursive: true });
-			writeFileSync(join(promptsDir, "review.md"), "Review");
-			writeFileSync(join(promptsDir, "explain.md"), "Explain");
-			writeFileSync(join(promptsDir, "debug.md"), "Debug");
-
-			settingsManager.setPromptTemplatePaths(["prompts", "!prompts/*.md", "+prompts/debug.md"]);
-
-			const result = await packageManager.resolve();
-			expect(result.prompts.some((r) => isDisabled(r, "review.md"))).toBe(true);
-			expect(result.prompts.some((r) => isDisabled(r, "explain.md"))).toBe(true);
-			expect(result.prompts.some((r) => isEnabled(r, "debug.md"))).toBe(true);
-		});
 	});
 
 	describe("force-exclude patterns", () => {
@@ -2011,8 +1871,6 @@ Content`,
 					source: pkgDir,
 					extensions: ["extensions/*.ts", "+extensions/alpha.ts", "-extensions/alpha.ts"],
 					skills: [],
-					prompts: [],
-					themes: [],
 				},
 			]);
 
@@ -2253,13 +2111,21 @@ export default function(api) { api.registerTool({ name: "test", description: "te
 			await packageManager.update("npm:example");
 
 			expect(runCommandCaptureSpy).toHaveBeenCalledWith(
-				"npm",
+				"pnpm",
 				["view", "example@^1.0.0", "version", "--json"],
 				expect.objectContaining({ cwd: tempDir, timeoutMs: expect.any(Number) }),
 			);
 			expect(runCommandSpy).toHaveBeenCalledWith(
-				"npm",
-				["install", "example@^1.0.0", "--prefix", join(tempDir, ".pi", "npm"), "--legacy-peer-deps"],
+				"pnpm",
+				[
+					"install",
+					"example@^1.0.0",
+					"--prefix",
+					join(tempDir, ".pi", "npm"),
+					"--config.auto-install-peers=false",
+					"--config.strict-peer-dependencies=false",
+					"--config.strict-dep-builds=false",
+				],
 				undefined,
 			);
 		});
@@ -2278,7 +2144,7 @@ export default function(api) { api.registerTool({ name: "test", description: "te
 			await packageManager.update("npm:example");
 
 			expect(runCommandCaptureSpy).toHaveBeenCalledWith(
-				"npm",
+				"pnpm",
 				["view", "example@^1.0.0", "version", "--json"],
 				expect.objectContaining({ cwd: tempDir, timeoutMs: expect.any(Number) }),
 			);
@@ -2297,7 +2163,7 @@ export default function(api) { api.registerTool({ name: "test", description: "te
 			await packageManager.update("npm:example");
 
 			expect(runCommandCaptureSpy).toHaveBeenCalledWith(
-				"npm",
+				"pnpm",
 				["view", "example", "version", "--json"],
 				expect.objectContaining({ cwd: tempDir, timeoutMs: expect.any(Number) }),
 			);
@@ -2310,7 +2176,9 @@ export default function(api) { api.registerTool({ name: "test", description: "te
 			const managedPath = join(agentDir, "npm", "node_modules", "legacy-pkg");
 			mkdirSync(legacyPath, { recursive: true });
 			writeFileSync(join(legacyPath, "package.json"), JSON.stringify({ name: "legacy-pkg", version: "1.0.0" }));
+			settingsManager = SettingsManager.inMemory({ npmCommand: ["npm"] });
 			settingsManager.setPackages(["npm:legacy-pkg"]);
+			packageManager = new DefaultPackageManager({ cwd: tempDir, agentDir, settingsManager });
 
 			vi.spyOn(packageManager as any, "getGlobalNpmRoot").mockReturnValue(legacyRoot);
 			const runCommandCaptureSpy = vi.spyOn(packageManager as any, "runCommandCapture").mockResolvedValue('"1.0.0"');
@@ -2410,7 +2278,7 @@ export default function(api) { api.registerTool({ name: "test", description: "te
 				.spyOn(packageManager as any, "runCommand")
 				.mockImplementation(async (...callArgs: unknown[]) => {
 					const [command, args] = callArgs as [string, string[]];
-					if (command !== "npm") {
+					if (command !== "pnpm") {
 						throw new Error(`Unexpected runCommand call: ${command} ${args.join(" ")}`);
 					}
 					activeNpmUpdates += 1;
@@ -2434,27 +2302,31 @@ export default function(api) { api.registerTool({ name: "test", description: "te
 			expect(runCommandSpy).toHaveBeenCalledTimes(2);
 			expect(runCommandSpy).toHaveBeenNthCalledWith(
 				1,
-				"npm",
+				"pnpm",
 				[
 					"install",
 					"user-old@latest",
 					"user-unknown@latest",
 					"--prefix",
 					join(agentDir, "npm"),
-					"--legacy-peer-deps",
+					"--config.auto-install-peers=false",
+					"--config.strict-peer-dependencies=false",
+					"--config.strict-dep-builds=false",
 				],
 				undefined,
 			);
 			expect(runCommandSpy).toHaveBeenNthCalledWith(
 				2,
-				"npm",
+				"pnpm",
 				[
 					"install",
 					"project-old@latest",
 					"project-missing@latest",
 					"--prefix",
 					join(tempDir, ".pi", "npm"),
-					"--legacy-peer-deps",
+					"--config.auto-install-peers=false",
+					"--config.strict-peer-dependencies=false",
+					"--config.strict-dep-builds=false",
 				],
 				undefined,
 			);
@@ -2486,7 +2358,7 @@ export default function(api) { api.registerTool({ name: "test", description: "te
 			const installParsedSourceSpy = vi.spyOn(packageManager as any, "installParsedSource");
 
 			const result = await packageManager.resolve();
-			const allResources = [...result.extensions, ...result.skills, ...result.prompts, ...result.themes];
+			const allResources = [...result.extensions, ...result.skills];
 			expect(allResources.some((r) => r.metadata.origin === "package")).toBe(false);
 			expect(installParsedSourceSpy).not.toHaveBeenCalled();
 		});
@@ -2602,7 +2474,7 @@ export default function(api) { api.registerTool({ name: "test", description: "te
 			expect(latest).toBe("1.2.3");
 			expect(runCommandCaptureSpy).toHaveBeenCalledTimes(1);
 			expect(runCommandCaptureSpy).toHaveBeenCalledWith(
-				"npm",
+				"pnpm",
 				["view", "example", "version", "--json"],
 				expect.objectContaining({ cwd: tempDir, timeoutMs: expect.any(Number) }),
 			);

@@ -86,8 +86,6 @@ describe("AgentSessionRuntime characterization", () => {
 					},
 				],
 				noSkills: true,
-				noPromptTemplates: true,
-				noThemes: true,
 			},
 		};
 		const createRuntime: CreateAgentSessionRuntimeFactory = async ({ cwd, sessionManager, sessionStartEvent }) => {
@@ -444,8 +442,6 @@ describe("AgentSessionRuntime characterization", () => {
 					},
 				],
 				noSkills: true,
-				noPromptTemplates: true,
-				noThemes: true,
 			},
 		};
 		const createRuntime: CreateAgentSessionRuntimeFactory = async ({ cwd, sessionManager, sessionStartEvent }) => {
@@ -556,8 +552,6 @@ describe("AgentSessionRuntime characterization", () => {
 					},
 				],
 				noSkills: true,
-				noPromptTemplates: true,
-				noThemes: true,
 			},
 		};
 		const createOtherRuntime: CreateAgentSessionRuntimeFactory = async ({
@@ -632,8 +626,6 @@ describe("AgentSessionRuntime characterization", () => {
 					},
 				],
 				noSkills: true,
-				noPromptTemplates: true,
-				noThemes: true,
 			},
 		};
 		const createOtherRuntime: CreateAgentSessionRuntimeFactory = async ({

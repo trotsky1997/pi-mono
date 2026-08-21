@@ -3,11 +3,9 @@ import { readFileSync } from "node:fs";
 export interface PiManifest {
 	extensions?: string[];
 	skills?: string[];
-	prompts?: string[];
-	themes?: string[];
 }
 
-const RESOURCE_FIELDS = ["extensions", "skills", "prompts", "themes"] as const;
+const RESOURCE_FIELDS = ["extensions", "skills"] as const;
 
 function isObject(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);

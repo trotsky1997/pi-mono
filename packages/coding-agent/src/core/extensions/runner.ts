@@ -258,9 +258,6 @@ const noOpUIContext: ExtensionUIContext = {
 	get theme() {
 		return theme;
 	},
-	getAllThemes: () => [],
-	getTheme: () => undefined,
-	setTheme: (_theme: string | Theme) => ({ success: false, error: "UI not available" }),
 	getToolsExpanded: () => false,
 	setToolsExpanded: () => {},
 };
@@ -351,6 +348,7 @@ export class ExtensionRunner {
 		this.getSystemPromptOptionsFn = contextActions.getSystemPromptOptions ?? (() => ({ cwd: this.cwd }));
 
 		// Flush provider registrations queued during extension loading
+		const providerErrors: Error[] = [];
 		for (const { name, config, extensionPath } of this.runtime.pendingProviderRegistrations) {
 			try {
 				if (providerActions?.registerProvider) {
@@ -359,6 +357,7 @@ export class ExtensionRunner {
 					this.modelRegistry.registerProvider(name, config);
 				}
 			} catch (err) {
+				providerErrors.push(err instanceof Error ? err : new Error(String(err)));
 				this.emitError({
 					extensionPath,
 					event: "register_provider",
@@ -376,6 +375,7 @@ export class ExtensionRunner {
 					this.modelRegistry.registerProvider(provider);
 				}
 			} catch (err) {
+				providerErrors.push(err instanceof Error ? err : new Error(String(err)));
 				this.emitError({
 					extensionPath,
 					event: "register_provider",
@@ -385,6 +385,7 @@ export class ExtensionRunner {
 			}
 		}
 		this.runtime.pendingNativeProviderRegistrations = [];
+		if (providerErrors.length > 0) throw new AggregateError(providerErrors, "Extension provider registration failed");
 
 		// From this point on, provider registration/unregistration takes effect immediately
 		// without requiring a /reload.
@@ -542,12 +543,28 @@ export class ExtensionRunner {
 
 	invalidate(
 		message = "This extension ctx is stale after session replacement or reload. Do not use a captured pi or command ctx after ctx.newSession(), ctx.fork(), ctx.switchSession(), or ctx.reload(). For newSession, fork, and switchSession, move post-replacement work into withSession and use the ctx passed to withSession. For reload, do not use the old ctx after await ctx.reload().",
+		disposeExtensions = true,
 	): void {
 		if (!this.staleMessage) {
 			this.staleMessage = message;
 			this.runtime.invalidate(message);
-			for (const extension of this.extensions) void extension.dispose?.();
+			if (disposeExtensions) {
+				for (const extension of this.extensions) void extension.dispose?.();
+			}
 		}
+	}
+
+	async dispose(message?: string): Promise<void> {
+		this.invalidate(message, false);
+		await Promise.all(
+			this.extensions.map(async (extension) => {
+				try {
+					await extension.dispose?.();
+				} catch {
+					// Disposal must release every remaining host even if one cleanup fails.
+				}
+			}),
+		);
 	}
 
 	private assertActive(): void {
@@ -1153,13 +1170,9 @@ export class ExtensionRunner {
 		reason: ResourcesDiscoverEvent["reason"],
 	): Promise<{
 		skillPaths: Array<{ path: string; extensionPath: string }>;
-		promptPaths: Array<{ path: string; extensionPath: string }>;
-		themePaths: Array<{ path: string; extensionPath: string }>;
 	}> {
 		const ctx = this.createContext();
 		const skillPaths: Array<{ path: string; extensionPath: string }> = [];
-		const promptPaths: Array<{ path: string; extensionPath: string }> = [];
-		const themePaths: Array<{ path: string; extensionPath: string }> = [];
 
 		for (const ext of this.extensions) {
 			const handlers = ext.handlers.get("resources_discover");
@@ -1174,12 +1187,6 @@ export class ExtensionRunner {
 					if (result?.skillPaths?.length) {
 						skillPaths.push(...result.skillPaths.map((path) => ({ path, extensionPath: ext.path })));
 					}
-					if (result?.promptPaths?.length) {
-						promptPaths.push(...result.promptPaths.map((path) => ({ path, extensionPath: ext.path })));
-					}
-					if (result?.themePaths?.length) {
-						themePaths.push(...result.themePaths.map((path) => ({ path, extensionPath: ext.path })));
-					}
 				} catch (err) {
 					const message = err instanceof Error ? err.message : String(err);
 					const stack = err instanceof Error ? err.stack : undefined;
@@ -1193,7 +1200,7 @@ export class ExtensionRunner {
 			}
 		}
 
-		return { skillPaths, promptPaths, themePaths };
+		return { skillPaths };
 	}
 
 	/** Emit input event. Transforms chain, "handled" short-circuits. */

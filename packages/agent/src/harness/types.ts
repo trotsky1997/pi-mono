@@ -56,23 +56,8 @@ export interface Skill {
 	disableModelInvocation?: boolean;
 }
 
-/** Prompt template that can be formatted into a prompt for explicit invocation. */
-export interface PromptTemplate {
-	/** Stable template name used for lookup or application command routing. */
-	name: string;
-	/** Optional description for command lists or autocomplete. */
-	description?: string;
-	/** Template content. Argument placeholders are formatted by `formatPromptTemplateInvocation`. */
-	content: string;
-}
-
 /** Resources made available to explicit invocation methods and system-prompt callbacks. */
-export interface AgentHarnessResources<
-	TSkill extends Skill = Skill,
-	TPromptTemplate extends PromptTemplate = PromptTemplate,
-> {
-	/** Prompt templates available for explicit invocation. */
-	promptTemplates?: TPromptTemplate[];
+export interface AgentHarnessResources<TSkill extends Skill = Skill> {
 	/** Skills available to the model and explicit skill invocation. */
 	skills?: TSkill[];
 }

@@ -75,8 +75,8 @@ describe("coding-agent Harness construction", () => {
 		});
 		try {
 			expect(created.suspended).toEqual([]);
-			expect(await created.harness.getActiveTools()).toEqual(["read", "bash", "edit", "write"]);
-			expect((await created.harness.getTools()).map((tool) => tool.name)).toEqual(["read", "bash", "edit", "write"]);
+			expect(await created.harness.getActiveTools()).toEqual(["bash", "edit", "write"]);
+			expect((await created.harness.getTools()).map((tool) => tool.name)).toEqual(["bash", "edit", "write"]);
 			expect(await created.harness.getStreamOptions()).toEqual({ maxTokens: 123 });
 			expect(await created.harness.getRetryPolicy()).toEqual({
 				enabled: true,
@@ -95,15 +95,10 @@ describe("coding-agent Harness construction", () => {
 		const prompt = buildCodingAgentHarnessSystemPrompt({
 			cwd: "/workspace",
 			tools: defaultPromptTools,
-			activeToolNames: ["read", "bash", "edit", "write"],
+			activeToolNames: ["bash", "edit", "write"],
 		});
-		expect(prompt).toContain("- read: Read file contents");
 		expect(prompt).toContain("- bash: Execute bash commands (ls, grep, find, etc.)");
-		expect(prompt).toContain("Use read to examine files instead of cat or sed.");
 		expect(prompt).toContain("You can inspect PI_* environment variables for current model and session details.");
-		expect(prompt.indexOf("Use read to examine files")).toBeLessThan(
-			prompt.indexOf("You can inspect PI_* environment variables"),
-		);
 	});
 
 	test("preserves caller-supplied tools and activation", async () => {
@@ -238,7 +233,6 @@ describe("coding-agent Harness construction", () => {
 			createSpy.mockRestore();
 			try {
 				const initialPrompt = await resolveSystemPrompt(configuredSystemPrompt);
-				expect(initialPrompt).toContain("- read: Read file contents");
 				expect(initialPrompt).toContain("- bash: Execute bash commands (ls, grep, find, etc.)");
 				expect(initialPrompt).toContain("- edit: Make precise file edits with exact text replacement");
 				expect(initialPrompt).toContain("- write: Create or overwrite files");
@@ -246,15 +240,7 @@ describe("coding-agent Harness construction", () => {
 				await created.harness.setActiveTools(["write"]);
 				const writePrompt = await resolveSystemPrompt(configuredSystemPrompt);
 				expect(writePrompt).toContain("- write: Create or overwrite files");
-				expect(writePrompt).not.toContain("- read:");
 				expect(writePrompt).not.toContain("- bash:");
-
-				const read = (await created.harness.getTools()).find((tool) => tool.name === "read");
-				if (!read) throw new Error("Expected the default read tool");
-				await created.harness.setTools([read]);
-				const readPrompt = await resolveSystemPrompt(configuredSystemPrompt);
-				expect(readPrompt).toContain("- read: Read file contents");
-				expect(readPrompt).not.toContain("- write:");
 
 				const inspectTool: CodingAgentHarnessTool = {
 					name: "inspect",
@@ -318,13 +304,12 @@ describe("coding-agent Harness construction", () => {
 		},
 	);
 
-	test("builds the default prompt from active tools and resolved prompt resources", () => {
+	test("builds the default prompt from active tools and skills", () => {
 		const prompt = buildCodingAgentHarnessSystemPrompt({
 			cwd: "/workspace",
 			tools: defaultPromptTools,
 			activeToolNames: ["write", "read"],
 			systemPromptOptions: {
-				contextFiles: [{ path: "/workspace/AGENTS.md", content: "Follow project policy." }],
 				skills: [
 					{
 						name: "review",
@@ -347,7 +332,6 @@ describe("coding-agent Harness construction", () => {
 		expect(prompt).toContain("- read: Read file contents");
 		expect(prompt).not.toContain("- bash:");
 		expect(prompt).not.toContain("You can inspect PI_* environment variables");
-		expect(prompt).toContain('<project_instructions path="/workspace/AGENTS.md">');
 		expect(prompt).toContain("<name>review</name>");
 		expect(prompt.indexOf("Use write only for new files or complete rewrites.")).toBeLessThan(
 			prompt.indexOf("Use read to examine files instead of cat or sed."),

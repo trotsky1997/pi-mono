@@ -37,7 +37,7 @@ cd /path/to/project
 pi -e ~/.pi/agent/extensions/gondolin
 ```
 
-The extension mounts the host cwd at `/workspace` in the VM and overrides `read`, `write`, `edit`, and `bash`.
+The extension mounts the host cwd at `/workspace` in the VM and overrides `write`, `edit`, and `bash`.
 User `!` commands are routed into the VM, as well.
 File changes under `/workspace` write through to the host.
 

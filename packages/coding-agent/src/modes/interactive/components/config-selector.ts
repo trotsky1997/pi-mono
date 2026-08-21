@@ -23,19 +23,17 @@ import { theme } from "../theme/theme.ts";
 import { DynamicBorder } from "./dynamic-border.ts";
 import { keyHint, rawKeyHint } from "./keybinding-hints.ts";
 
-type ResourceType = "extensions" | "skills" | "prompts" | "themes";
+type ResourceType = "extensions" | "skills";
 type ConfigWriteScope = "global" | "project";
 type SettingsScope = "user" | "project";
 type ProjectOverrideState = "inherit" | "load" | "unload";
 export type ScopedResolvedPaths = Record<ConfigWriteScope, ResolvedPaths>;
 
-const RESOURCE_TYPES = ["extensions", "skills", "prompts", "themes"] as const satisfies readonly ResourceType[];
+const RESOURCE_TYPES = ["extensions", "skills"] as const satisfies readonly ResourceType[];
 
 const RESOURCE_TYPE_LABELS: Record<ResourceType, string> = {
 	extensions: "Extensions",
 	skills: "Skills",
-	prompts: "Prompts",
-	themes: "Themes",
 };
 
 interface ResourceItem {
@@ -152,8 +150,6 @@ function buildGroups(resolved: ResolvedPaths, agentDir: string): ResourceGroup[]
 
 	addToGroup(resolved.extensions, "extensions");
 	addToGroup(resolved.skills, "skills");
-	addToGroup(resolved.prompts, "prompts");
-	addToGroup(resolved.themes, "themes");
 
 	// Sort groups: packages first, then top-level; user before project
 	const groups = Array.from(groupMap.values());
@@ -168,7 +164,7 @@ function buildGroups(resolved: ResolvedPaths, agentDir: string): ResourceGroup[]
 	});
 
 	// Sort subgroups within each group by type order, and items by name
-	const typeOrder: Record<ResourceType, number> = { extensions: 0, skills: 1, prompts: 2, themes: 3 };
+	const typeOrder: Record<ResourceType, number> = { extensions: 0, skills: 1 };
 	for (const group of groups) {
 		group.subgroups.sort((a, b) => typeOrder[a.type] - typeOrder[b.type]);
 		for (const subgroup of group.subgroups) {
@@ -534,7 +530,7 @@ class ResourceList implements Component, Focusable {
 		const settings =
 			scope === "project" ? this.settingsManager.getProjectSettings() : this.settingsManager.getGlobalSettings();
 
-		const arrayKey = item.resourceType as "extensions" | "skills" | "prompts" | "themes";
+		const arrayKey = item.resourceType;
 		const current = (settings[arrayKey] ?? []) as string[];
 
 		// Generate pattern for this resource
@@ -559,20 +555,12 @@ class ResourceList implements Component, Focusable {
 				this.settingsManager.setProjectExtensionPaths(updated);
 			} else if (arrayKey === "skills") {
 				this.settingsManager.setProjectSkillPaths(updated);
-			} else if (arrayKey === "prompts") {
-				this.settingsManager.setProjectPromptTemplatePaths(updated);
-			} else if (arrayKey === "themes") {
-				this.settingsManager.setProjectThemePaths(updated);
 			}
 		} else {
 			if (arrayKey === "extensions") {
 				this.settingsManager.setExtensionPaths(updated);
 			} else if (arrayKey === "skills") {
 				this.settingsManager.setSkillPaths(updated);
-			} else if (arrayKey === "prompts") {
-				this.settingsManager.setPromptTemplatePaths(updated);
-			} else if (arrayKey === "themes") {
-				this.settingsManager.setThemePaths(updated);
 			}
 		}
 	}
@@ -599,7 +587,7 @@ class ResourceList implements Component, Focusable {
 		}
 
 		// Get the resource array for this type
-		const arrayKey = item.resourceType as "extensions" | "skills" | "prompts" | "themes";
+		const arrayKey = item.resourceType;
 		const current = (pkg[arrayKey] ?? []) as string[];
 
 		// Generate pattern relative to package root
@@ -622,9 +610,7 @@ class ResourceList implements Component, Focusable {
 		(pkg as Record<string, unknown>)[arrayKey] = updated.length > 0 ? updated : undefined;
 
 		// Clean up empty filter object
-		const hasFilters = ["extensions", "skills", "prompts", "themes"].some(
-			(k) => (pkg as Record<string, unknown>)[k] !== undefined,
-		);
+		const hasFilters = ["extensions", "skills"].some((k) => (pkg as Record<string, unknown>)[k] !== undefined);
 		if (!hasFilters) {
 			packages[pkgIndex] = (pkg as { source: string }).source;
 		}
@@ -688,9 +674,7 @@ class ResourceList implements Component, Focusable {
 
 	private setProjectTopLevelPaths(key: ResourceType, paths: string[]): void {
 		if (key === "extensions") this.settingsManager.setProjectExtensionPaths(paths);
-		else if (key === "skills") this.settingsManager.setProjectSkillPaths(paths);
-		else if (key === "prompts") this.settingsManager.setProjectPromptTemplatePaths(paths);
-		else this.settingsManager.setProjectThemePaths(paths);
+		else this.settingsManager.setProjectSkillPaths(paths);
 	}
 
 	private setProjectPackageOverride(item: ResourceItem, state: ProjectOverrideState): boolean {

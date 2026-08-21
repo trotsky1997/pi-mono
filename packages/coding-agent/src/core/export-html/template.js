@@ -574,18 +574,6 @@
 
 	function formatToolCall(name, args) {
 		switch (name) {
-			case "read": {
-				const path = shortenPath(String(args.path || args.file_path || ""));
-				const offset = args.offset;
-				const limit = args.limit;
-				let display = path;
-				if (offset !== undefined || limit !== undefined) {
-					const start = offset ?? 1;
-					const end = limit !== undefined ? start + limit - 1 : "";
-					display += `:${start}${end ? `-${end}` : ""}`;
-				}
-				return `[read: ${display}]`;
-			}
 			case "write":
 				return `[write: ${shortenPath(String(args.path || args.file_path || ""))}]`;
 			case "edit":
@@ -962,26 +950,6 @@
 			return textBlocks.map((c) => c.text).join("\n");
 		};
 
-		const getResultImages = () => {
-			if (!result) return [];
-			return result.content.filter((c) => c.type === "image");
-		};
-
-		const renderResultImages = () => {
-			const images = getResultImages();
-			if (images.length === 0) return "";
-			return (
-				'<div class="tool-images">' +
-				images
-					.map(
-						(img) =>
-							`<img src="data:${escapeHtml(img.mimeType || "image/png")};base64,${escapeHtml(img.data || "")}" class="tool-image" />`,
-					)
-					.join("") +
-				"</div>"
-			);
-		};
-
 		const toolDomId = `tool-call-${escapeHtml(call.id)}`;
 		let html = `<div class="tool-execution ${statusClass}" id="${toolDomId}">`;
 		const args = call.arguments || {};
@@ -997,27 +965,6 @@
 				if (result) {
 					const output = getResultText().trim();
 					if (output) html += formatExpandableOutput(output, 5);
-				}
-				break;
-			}
-			case "read": {
-				const filePath = str(args.file_path ?? args.path);
-				const offset = args.offset;
-				const limit = args.limit;
-
-				let pathHtml = filePath === null ? invalidArg : escapeHtml(shortenPath(filePath || ""));
-				if (filePath !== null && (offset !== undefined || limit !== undefined)) {
-					const startLine = offset ?? 1;
-					const endLine = limit !== undefined ? startLine + limit - 1 : "";
-					pathHtml += `<span class="line-numbers">:${startLine}${endLine ? "-" + endLine : ""}</span>`;
-				}
-
-				html += `<div class="tool-header"><span class="tool-name">read</span> <span class="tool-path">${pathHtml}</span></div>`;
-				if (result) {
-					html += renderResultImages();
-					const output = getResultText();
-					const lang = filePath ? getLanguageFromPath(filePath) : null;
-					if (output) html += formatExpandableOutput(output, 10, lang);
 				}
 				break;
 			}

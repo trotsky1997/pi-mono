@@ -19,7 +19,11 @@ import type {
 	InlineExtension,
 	LoadExtensionsResult,
 } from "../src/core/extensions/index.ts";
-import { createExtensionRuntime, loadExtensionFromFactory } from "../src/core/extensions/loader.ts";
+import {
+	createExtensionRuntime,
+	loadExtensionFromFactory,
+	loadExtensionsCached,
+} from "../src/core/extensions/loader.ts";
 import type { ResourceLoader } from "../src/core/resource-loader.ts";
 import { SessionManager } from "../src/core/session-manager.ts";
 import { SettingsManager } from "../src/core/settings-manager.ts";
@@ -190,11 +194,18 @@ export async function createTestExtensionsResult(
 	const extensions: Extension[] = [];
 
 	for (const [index, input] of inputs.entries()) {
-		const isObject = typeof input !== "function";
-		const hasName = isObject && "name" in input;
-		const hasPath = isObject && "path" in input && typeof input.path === "string" && input.path !== "";
-		const factory = isObject ? input.factory : input;
-		const extensionPath = hasName ? `<inline:${input.name}>` : hasPath ? input.path : `<inline:${index + 1}>`;
+		if (typeof input !== "function" && !("factory" in input) && "path" in input) {
+			const result = await loadExtensionsCached([input.path], cwd, eventBus, runtime);
+			if (result.errors.length > 0 || !result.extensions[0]) {
+				throw new Error(result.errors[0]?.error ?? `Failed to load extension: ${input.path}`);
+			}
+			result.extensions[0].hidden = input.hidden;
+			extensions.push(result.extensions[0]);
+			continue;
+		}
+		const factory = typeof input === "function" ? input : input.factory;
+		const extensionPath =
+			typeof input !== "function" && "name" in input ? `<inline:${input.name}>` : `<inline:${index + 1}>`;
 
 		extensions.push(await loadExtensionFromFactory(factory, cwd, eventBus, runtime, extensionPath));
 	}
@@ -216,18 +227,25 @@ export function createTestResourceLoader(options: CreateTestResourceLoaderOption
 		errors: [],
 		runtime: createExtensionRuntime(),
 	};
+	const prepareReload = async () => ({
+		commit: async () => {},
+		finalize: async () => {},
+		rollback: async () => {},
+	});
 
 	return {
 		getExtensions: () => extensionsResult,
 		getSkills: () => ({ skills: [], diagnostics: [] }),
-		getPrompts: () => ({ prompts: [], diagnostics: [] }),
-		getThemes: () => ({ themes: [], diagnostics: [] }),
-		getAgentsFiles: () => ({ agentsFiles: [] }),
 		getSystemPrompt: () => undefined,
 		getSystemPromptSource: () => undefined,
 		getAppendSystemPrompt: () => [],
 		getAppendSystemPromptSources: () => [],
 		extendResources: () => {},
+		prepareExtensionsReload: prepareReload,
+		prepareProjectTrustReload: prepareReload,
+		prepareResourceReload: prepareReload,
+		prepareSkillReplace: prepareReload,
+		prepareReload,
 		reload: async () => {},
 	};
 }

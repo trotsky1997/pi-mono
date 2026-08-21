@@ -73,7 +73,7 @@ If the agent is streaming and no `streamingBehavior` is specified, the command r
 
 **Extension commands**: If the message is an extension command (e.g., `/mycommand`), it executes immediately even during streaming. Extension commands manage their own LLM interaction via `pi.sendMessage()`.
 
-**Input expansion**: Skill commands (`/skill:name`) and prompt templates (`/template`) are expanded before sending/queueing.
+**Input expansion**: Skill commands (`/skill:name`) are expanded before sending or queueing.
 
 Response:
 
@@ -87,7 +87,7 @@ The `images` field is optional. Each image uses `ImageContent` format: `{"type":
 
 #### steer
 
-Queue a steering message while the agent is running. It is delivered after the current assistant turn finishes executing its tool calls, before the next LLM call. Skill commands and prompt templates are expanded. Extension commands are not allowed (use `prompt` instead).
+Queue a steering message while the agent is running. It is delivered after the current assistant turn finishes executing its tool calls, before the next LLM call. Skill commands are expanded. Extension commands are not allowed (use `prompt` instead).
 
 ```json
 { "type": "steer", "message": "Stop and do this instead" }
@@ -115,7 +115,7 @@ See [set_steering_mode](#set_steering_mode) for controlling how steering message
 
 #### follow_up
 
-Queue a follow-up message to be processed after the agent finishes. Delivered only when agent has no more tool calls or steering messages. Skill commands and prompt templates are expanded. Extension commands are not allowed (use `prompt` instead).
+Queue a follow-up message to be processed after the agent finishes. Delivered only when agent has no more tool calls or steering messages. Skill commands are expanded. Extension commands are not allowed (use `prompt` instead).
 
 ```json
 { "type": "follow_up", "message": "After you're done, also do this" }
@@ -858,7 +858,7 @@ The current session name is available via `get_state` in the `sessionName` field
 
 #### get_commands
 
-Get available commands (extension commands, prompt templates, and skills). These can be invoked via the `prompt` command by prefixing with `/`.
+Get available extension and skill commands. These can be invoked via the `prompt` command by prefixing with `/`.
 
 ```json
 { "type": "get_commands" }
@@ -880,13 +880,6 @@ Response:
 				"path": "/home/user/.pi/agent/extensions/session.ts"
 			},
 			{
-				"name": "fix-tests",
-				"description": "Fix failing tests",
-				"source": "prompt",
-				"location": "project",
-				"path": "/home/user/myproject/.pi/agent/prompts/fix-tests.md"
-			},
-			{
 				"name": "skill:brave-search",
 				"description": "Web search via Brave API",
 				"source": "skill",
@@ -904,7 +897,6 @@ Each command has:
 - `description`: Human-readable description (optional for extension commands)
 - `source`: What kind of command:
    - `"extension"`: Registered via `pi.registerCommand()` in an extension
-   - `"prompt"`: Loaded from a prompt template `.md` file
    - `"skill"`: Loaded from a skill directory (name is prefixed with `skill:`)
 - `location`: Where it was loaded from (optional, not present for extensions):
    - `"user"`: User-level (`~/.pi/agent/`)
@@ -1257,9 +1249,6 @@ Some `ExtensionUIContext` methods are not supported or degraded in RPC mode beca
 - `getEditorText()` returns `""`
 - `getToolsExpanded()` returns `false`
 - `pasteToEditor()` delegates to `setEditorText()` (no paste/collapse handling)
-- `getAllThemes()` returns `[]`
-- `getTheme()` returns `undefined`
-- `setTheme()` returns `{ success: false, error: "..." }`
 
 Note: `ctx.mode` is `"rpc"` and `ctx.hasUI` is `true` in RPC mode because the dialog and fire-and-forget methods are functional via the extension UI sub-protocol. Use `ctx.mode === "tui"` to guard TUI-specific features like `custom()` that require a real terminal.
 

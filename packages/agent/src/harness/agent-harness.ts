@@ -23,7 +23,7 @@ import type {
 	SessionTree,
 } from "./session/index.ts";
 import type { TelemetryContext } from "./telemetry.ts";
-import type { AgentHarnessResources, PromptTemplate, Skill } from "./types.ts";
+import type { AgentHarnessResources, Skill } from "./types.ts";
 
 export class LaneBusy extends TaggedError("LaneBusy")<{
 	lane: string;
@@ -235,7 +235,7 @@ class UnavailableRegistry implements Hooks, Events {
 }
 
 export type HarnessTool = AgentTool & { replay?: "never" | "safe" };
-export type Resources = AgentHarnessResources<Skill, PromptTemplate>;
+export type Resources = AgentHarnessResources<Skill>;
 export type StreamOptions = SimpleStreamOptions;
 export type StreamOptionsPatch = Partial<SimpleStreamOptions>;
 export type EntryProjector = (entry: Entry) => AgentMessage[] | Promise<AgentMessage[]>;
@@ -331,7 +331,6 @@ export class AgentHarness implements AgentLane {
 		this.tools = [...(options.tools ?? [])];
 		this.resources = {
 			skills: options.resources?.skills ? [...options.resources.skills] : undefined,
-			promptTemplates: options.resources?.promptTemplates ? [...options.resources.promptTemplates] : undefined,
 		};
 		this.streamOptions = { ...(options.streamOptions ?? {}) };
 		this.retryPolicy = options.retry ?? { enabled: false, maxRetries: 0, baseDelayMs: 1000 };
@@ -460,13 +459,11 @@ export class AgentHarness implements AgentLane {
 	async getResources(): Promise<Resources> {
 		return {
 			skills: this.resources.skills ? [...this.resources.skills] : undefined,
-			promptTemplates: this.resources.promptTemplates ? [...this.resources.promptTemplates] : undefined,
 		};
 	}
 	async setResources(resources: Resources): Promise<void> {
 		this.resources = {
 			skills: resources.skills ? [...resources.skills] : undefined,
-			promptTemplates: resources.promptTemplates ? [...resources.promptTemplates] : undefined,
 		};
 	}
 	async getStreamOptions(): Promise<StreamOptions> {

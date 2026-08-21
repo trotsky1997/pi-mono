@@ -77,8 +77,6 @@ describe("AgentSessionRuntime session lifecycle events", () => {
 			resourceLoaderOptions: {
 				extensionFactories: [extensionFactory],
 				noSkills: true,
-				noPromptTemplates: true,
-				noThemes: true,
 			},
 		};
 		const createRuntime: CreateAgentSessionRuntimeFactory = async ({ cwd, sessionManager, sessionStartEvent }) => {

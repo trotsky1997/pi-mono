@@ -5,6 +5,8 @@ import { getAgentDir } from "../config.ts";
 import { resolvePath } from "../utils/paths.ts";
 import { AgentSession } from "./agent-session.ts";
 import { formatNoModelsAvailableMessage } from "./auth-guidance.ts";
+import type { CodeIntelligenceService } from "./code-intelligence.ts";
+import type { HookService } from "./hook-service.ts";
 import { DEFAULT_THINKING_LEVEL } from "./defaults.ts";
 import type { ExtensionRunner, LoadExtensionsResult, SessionStartEvent, ToolDefinition } from "./extensions/index.ts";
 import { convertToLlm } from "./messages.ts";
@@ -16,12 +18,12 @@ import { DefaultResourceLoader } from "./resource-loader.ts";
 import { getDefaultSessionDir, SessionManager } from "./session-manager.ts";
 import { SettingsManager } from "./settings-manager.ts";
 import { time } from "./timings.ts";
+import { executeAtomic } from "./transaction.ts";
+import { WorkspaceCheckpointStore } from "./workspace-checkpoints.ts";
 import {
 	createBashTool,
 	createCodingTools,
 	createEditTool,
-	createReadOnlyTools,
-	createReadTool,
 	createWriteTool,
 	type ToolName,
 	withFileMutationQueue,
@@ -52,7 +54,7 @@ export interface CreateAgentSessionOptions {
 	 * Optional default tool suppression mode when no explicit allowlist is provided.
 	 *
 	 * - "all": start with no tools enabled
-	 * - "builtin": disable the default built-in tools (read, bash, edit, write)
+	 * - "builtin": disable the default built-in tools (bash, edit, write)
 	 *   but keep extension/custom tools enabled
 	 */
 	noTools?: "all" | "builtin";
@@ -61,7 +63,7 @@ export interface CreateAgentSessionOptions {
 	 *
 	 * When omitted, pi uses the `defaultTools` setting for the initial built-in
 	 * selection when configured. Otherwise it enables the default built-in tools
-	 * (read, bash, edit, write). Extension/custom tools remain enabled unless
+	 * (bash, edit, write). Extension/custom tools remain enabled unless
 	 * `noTools` changes that default. When provided, only the listed tool names are
 	 * enabled.
 	 */
@@ -79,6 +81,10 @@ export interface CreateAgentSessionOptions {
 
 	/** Settings manager. Default: SettingsManager.create(cwd, agentDir) */
 	settingsManager?: SettingsManager;
+	/** Harness-owned language, formatter, and analyzer service. */
+	codeIntelligence?: CodeIntelligenceService;
+	/** Harness-owned declarative hook service. */
+	hooks?: HookService;
 	/** Session start event metadata for extension runtime startup. */
 	sessionStartEvent?: SessionStartEvent;
 }
@@ -106,7 +112,6 @@ export type {
 	SlashCommandSource,
 	ToolDefinition,
 } from "./extensions/index.ts";
-export type { PromptTemplate } from "./prompt-templates.ts";
 export type { Skill } from "./skills.ts";
 export type { Tool } from "./tools/index.ts";
 
@@ -114,8 +119,6 @@ export {
 	withFileMutationQueue,
 	// Tool factories (for custom cwd)
 	createCodingTools,
-	createReadOnlyTools,
-	createReadTool,
 	createBashTool,
 	createEditTool,
 	createWriteTool,
@@ -156,7 +159,7 @@ function getDefaultAgentDir(): string {
  * await loader.reload();
  * const { session } = await createAgentSession({
  *   model: myModel,
- *   tools: ["read", "bash"],
+ *   tools: ["bash"],
  *   resourceLoader: loader,
  *   sessionManager: SessionManager.inMemory(),
  * });
@@ -173,6 +176,21 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 
 	const settingsManager = options.settingsManager ?? SettingsManager.create(cwd, agentDir);
 	const sessionManager = options.sessionManager ?? SessionManager.create(cwd, getDefaultSessionDir(cwd, agentDir));
+	const workspaceCheckpoints = new WorkspaceCheckpointStore(
+		cwd,
+		join(agentDir, "workspace-checkpoints", sessionManager.getSessionId()),
+		[agentDir],
+	);
+	await workspaceCheckpoints.initialize(sessionManager.getWorkspaceHeads(), async (head) => {
+		if (head.contextEntryId !== null && !sessionManager.getEntry(head.contextEntryId)) {
+			throw new Error(`Workspace checkpoint context entry is missing from session: ${head.contextEntryId}`);
+		}
+		await executeAtomic(
+			sessionManager.prepareMutation(() => {
+				sessionManager.setHead(head.contextEntryId, head.workspaceCheckpointId);
+			}),
+		);
+	});
 
 	if (!resourceLoader) {
 		resourceLoader = new DefaultResourceLoader({ cwd, agentDir, settingsManager });
@@ -238,7 +256,7 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		thinkingLevel = clampThinkingLevel(model, thinkingLevel) as ThinkingLevel;
 	}
 
-	const defaultActiveToolNames: ToolName[] = ["read", "bash", "edit", "write"];
+	const defaultActiveToolNames: ToolName[] = ["bash", "edit", "write"];
 	const configuredDefaultToolNames = settingsManager.getDefaultTools();
 	const allowedToolNames = options.tools ?? (options.noTools === "all" ? [] : undefined);
 	const excludedToolNames = options.excludeTools;
@@ -384,6 +402,9 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		excludedToolNames,
 		extensionRunnerRef,
 		sessionStartEvent: options.sessionStartEvent,
+		workspaceCheckpoints,
+		codeIntelligence: options.codeIntelligence,
+		hooks: options.hooks,
 	});
 	const extensionsResult = resourceLoader.getExtensions();
 

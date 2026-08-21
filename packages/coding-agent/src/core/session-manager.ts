@@ -9,8 +9,10 @@ import {
 	mkdirSync,
 	openSync,
 	readdirSync,
+	readFileSync,
 	readSync,
 	statSync,
+	unlinkSync,
 	writeFileSync,
 } from "fs";
 import { readdir, stat } from "fs/promises";
@@ -26,6 +28,7 @@ import {
 	createCompactionSummaryMessage,
 	createCustomMessage,
 } from "./messages.ts";
+import type { AtomicOperation } from "./transaction.ts";
 
 export const CURRENT_SESSION_VERSION = 3;
 
@@ -120,6 +123,14 @@ export interface SessionInfoEntry extends SessionEntryBase {
 	name?: string;
 }
 
+/** The sole persisted pointer to the active context and workspace revision. */
+export interface SessionHead {
+	type: "head";
+	contextEntryId: string | null;
+	workspaceCheckpointId: string | null;
+	timestamp: string;
+}
+
 /**
  * Custom message entry for extensions to inject messages into LLM context.
  * Use customType to identify your extension's entries.
@@ -152,8 +163,8 @@ export type SessionEntry =
 	| LabelEntry
 	| SessionInfoEntry;
 
-/** Raw file entry (includes header) */
-export type FileEntry = SessionHeader | SessionEntry;
+/** Raw file entry (includes header and non-tree head records). */
+export type FileEntry = SessionHeader | SessionHead | SessionEntry;
 
 /** Tree node for getTree() - defensive copy of session structure */
 export interface SessionTreeNode {
@@ -209,6 +220,18 @@ function createSessionId(): string {
 	return uuidv7();
 }
 
+function isSessionEntry(entry: FileEntry): entry is SessionEntry {
+	return entry.type !== "session" && entry.type !== "head";
+}
+
+function isSessionHead(entry: SessionHead): boolean {
+	return (
+		(entry.contextEntryId === null || typeof entry.contextEntryId === "string") &&
+		(entry.workspaceCheckpointId === null || typeof entry.workspaceCheckpointId === "string") &&
+		typeof entry.timestamp === "string"
+	);
+}
+
 export function assertValidSessionId(id: string): void {
 	if (!/^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?$/.test(id)) {
 		throw new Error(
@@ -237,6 +260,7 @@ function migrateV1ToV2(entries: FileEntry[]): void {
 			entry.version = 2;
 			continue;
 		}
+		if (entry.type === "head") continue;
 
 		entry.id = generateId(ids);
 		entry.parentId = prevId;
@@ -247,7 +271,7 @@ function migrateV1ToV2(entries: FileEntry[]): void {
 			const comp = entry as CompactionEntry & { firstKeptEntryIndex?: number };
 			if (typeof comp.firstKeptEntryIndex === "number") {
 				const targetEntry = entries[comp.firstKeptEntryIndex];
-				if (targetEntry && targetEntry.type !== "session") {
+				if (targetEntry && isSessionEntry(targetEntry)) {
 					comp.firstKeptEntryId = targetEntry.id;
 				}
 				delete comp.firstKeptEntryIndex;
@@ -263,6 +287,7 @@ function migrateV2ToV3(entries: FileEntry[]): void {
 			entry.version = 3;
 			continue;
 		}
+		if (entry.type === "head") continue;
 
 		// Update message entries with hookMessage role
 		if (entry.type === "message") {
@@ -864,6 +889,7 @@ export class SessionManager {
 	private labelsById: Map<string, string> = new Map();
 	private labelTimestampsById: Map<string, string> = new Map();
 	private leafId: string | null = null;
+	private workspaceCheckpointId: string | null = null;
 
 	private constructor(
 		cwd: string,
@@ -946,6 +972,7 @@ export class SessionManager {
 		this.labelsById.clear();
 		this.labelTimestampsById.clear();
 		this.leafId = null;
+		this.workspaceCheckpointId = null;
 		this.flushed = false;
 
 		if (this.persist) {
@@ -960,8 +987,15 @@ export class SessionManager {
 		this.labelsById.clear();
 		this.labelTimestampsById.clear();
 		this.leafId = null;
+		this.workspaceCheckpointId = null;
+		let head: SessionHead | undefined;
 		for (const entry of this.fileEntries) {
 			if (entry.type === "session") continue;
+			if (entry.type === "head") {
+				if (!isSessionHead(entry)) throw new Error("Session contains an invalid head record");
+				head = entry;
+				continue;
+			}
 			this.byId.set(entry.id, entry);
 			this.leafId = entry.id;
 			if (entry.type === "label") {
@@ -973,6 +1007,13 @@ export class SessionManager {
 					this.labelTimestampsById.delete(entry.targetId);
 				}
 			}
+		}
+		if (head) {
+			if (head.contextEntryId !== null && !this.byId.has(head.contextEntryId)) {
+				throw new Error(`Session head entry is missing: ${head.contextEntryId}`);
+			}
+			this.leafId = head.contextEntryId;
+			this.workspaceCheckpointId = head.workspaceCheckpointId;
 		}
 	}
 
@@ -1000,6 +1041,15 @@ export class SessionManager {
 		return this.sessionDir;
 	}
 
+	/** Change the directory used by future sessions without moving the active file. */
+	setSessionDir(sessionDir?: string): void {
+		if (!this.persist) return;
+		const nextDir = sessionDir ? normalizePath(sessionDir) : getDefaultSessionDir(this.cwd);
+		if (nextDir === this.sessionDir) return;
+		this.sessionDir = nextDir;
+		if (!existsSync(nextDir)) mkdirSync(nextDir, { recursive: true });
+	}
+
 	usesDefaultSessionDir(): boolean {
 		return this.sessionDir === getDefaultSessionDirPath(this.cwd);
 	}
@@ -1012,13 +1062,13 @@ export class SessionManager {
 		return this.sessionFile;
 	}
 
-	_persist(entry: SessionEntry): void {
+	_persist(entries: readonly FileEntry[]): void {
 		if (!this.persist || !this.sessionFile) return;
 
 		const hasAssistant = this.fileEntries.some((e) => e.type === "message" && e.message.role === "assistant");
 		if (!hasAssistant) {
 			if (this.flushed) {
-				appendFileSync(this.sessionFile, `${JSON.stringify(entry)}\n`);
+				for (const entry of entries) appendFileSync(this.sessionFile, `${JSON.stringify(entry)}\n`);
 			} else {
 				// Mark as not flushed so when assistant arrives, all entries get written
 				this.flushed = false;
@@ -1037,15 +1087,32 @@ export class SessionManager {
 			}
 			this.flushed = true;
 		} else {
-			appendFileSync(this.sessionFile, `${JSON.stringify(entry)}\n`);
+			for (const entry of entries) appendFileSync(this.sessionFile, `${JSON.stringify(entry)}\n`);
 		}
+	}
+
+	private _createHead(): SessionHead {
+		return {
+			type: "head",
+			contextEntryId: this.leafId,
+			workspaceCheckpointId: this.workspaceCheckpointId,
+			timestamp: new Date().toISOString(),
+		};
+	}
+
+	private _persistHead(): void {
+		const head = this._createHead();
+		this.fileEntries.push(head);
+		this._persist([head]);
 	}
 
 	private _appendEntry(entry: SessionEntry): void {
 		this.fileEntries.push(entry);
 		this.byId.set(entry.id, entry);
 		this.leafId = entry.id;
-		this._persist(entry);
+		const head = this._createHead();
+		this.fileEntries.push(head);
+		this._persist([entry, head]);
 	}
 
 	/** Append a message as child of current leaf, then advance leaf. Returns entry id.
@@ -1196,6 +1263,28 @@ export class SessionManager {
 		return this.leafId;
 	}
 
+	getWorkspaceCheckpointId(): string | null {
+		return this.workspaceCheckpointId;
+	}
+
+	getWorkspaceHeads(): Array<{ contextEntryId: string | null; workspaceCheckpointId: string | null }> {
+		const heads = this.fileEntries
+			.filter((entry): entry is SessionHead => entry.type === "head")
+			.map(({ contextEntryId, workspaceCheckpointId }) => ({ contextEntryId, workspaceCheckpointId }));
+		return heads.length > 0
+			? heads
+			: [{ contextEntryId: this.leafId, workspaceCheckpointId: this.workspaceCheckpointId }];
+	}
+
+	setHead(contextEntryId: string | null, workspaceCheckpointId: string | null): void {
+		if (contextEntryId !== null && !this.byId.has(contextEntryId)) {
+			throw new Error(`Entry ${contextEntryId} not found`);
+		}
+		this.leafId = contextEntryId;
+		this.workspaceCheckpointId = workspaceCheckpointId;
+		this._persistHead();
+	}
+
 	getLeafEntry(): SessionEntry | undefined {
 		return this.leafId ? this.byId.get(this.leafId) : undefined;
 	}
@@ -1299,7 +1388,36 @@ export class SessionManager {
 	 * change the leaf pointer. Entries cannot be modified or deleted.
 	 */
 	getEntries(): SessionEntry[] {
-		return this.fileEntries.filter((e): e is SessionEntry => e.type !== "session");
+		return this.fileEntries.filter(isSessionEntry);
+	}
+
+	/** Prepare an append/branch mutation that can restore both memory and JSONL persistence. */
+	prepareMutation(mutate: () => void): AtomicOperation {
+		const fileEntries = this.fileEntries.slice();
+		const leafId = this.leafId;
+		const workspaceCheckpointId = this.workspaceCheckpointId;
+		const flushed = this.flushed;
+		const fileExisted = this.sessionFile ? existsSync(this.sessionFile) : false;
+		const fileContent = this.sessionFile && fileExisted ? readFileSync(this.sessionFile) : undefined;
+		let applied = false;
+		return {
+			commit: () => {
+				applied = true;
+				mutate();
+			},
+			rollback: () => {
+				if (!applied) return;
+				this.fileEntries = fileEntries;
+				this._buildIndex();
+				this.leafId = leafId;
+				this.workspaceCheckpointId = workspaceCheckpointId;
+				this.flushed = flushed;
+				if (!this.persist || !this.sessionFile) return;
+				if (fileContent) writeFileSync(this.sessionFile, fileContent);
+				else if (!fileExisted && existsSync(this.sessionFile)) unlinkSync(this.sessionFile);
+			},
+			finalize: () => {},
+		};
 	}
 
 	/**
@@ -1362,6 +1480,7 @@ export class SessionManager {
 			throw new Error(`Entry ${branchFromId} not found`);
 		}
 		this.leafId = branchFromId;
+		this._persistHead();
 	}
 
 	/**
@@ -1371,6 +1490,7 @@ export class SessionManager {
 	 */
 	resetLeaf(): void {
 		this.leafId = null;
+		this._persistHead();
 	}
 
 	/**
@@ -1473,6 +1593,7 @@ export class SessionManager {
 			this.sessionId = newSessionId;
 			this.sessionFile = newSessionFile;
 			this._buildIndex();
+			this.fileEntries.push(this._createHead());
 
 			// Only write the file now if it contains an assistant message.
 			// Otherwise defer to _persist(), which creates the file on the
@@ -1508,6 +1629,7 @@ export class SessionManager {
 		this.fileEntries = [header, ...pathWithoutLabels, ...labelEntries];
 		this.sessionId = newSessionId;
 		this._buildIndex();
+		this.fileEntries.push(this._createHead());
 		return undefined;
 	}
 
@@ -1547,6 +1669,27 @@ export class SessionManager {
 		// If no sessionDir provided, derive from file's parent directory
 		const dir = sessionDir ? normalizePath(sessionDir) : resolve(resolvedPath, "..");
 		return new SessionManager(cwd, dir, resolvedPath, true, undefined, preloadedFileEntries);
+	}
+
+	/** Open a session snapshot without allowing migrations or mutations to write its file. */
+	static openReadonly(path: string): SessionManager {
+		const resolvedPath = resolvePath(path);
+		const entries = loadEntriesFromFile(resolvedPath);
+		const header = entries[0]?.type === "session" ? entries[0] : undefined;
+		if (!header) throw new Error(`Session file is not a valid ${APP_NAME} session: ${resolvedPath}`);
+		return new SessionManager(
+			getSessionHeaderCwd(header) ?? process.cwd(),
+			resolve(resolvedPath, ".."),
+			resolvedPath,
+			false,
+			undefined,
+			entries,
+		);
+	}
+
+	/** Read only the bounded session header used for discovery. */
+	static readHeader(path: string): SessionHeader | null {
+		return readSessionHeaderForDiscovery(resolvePath(path));
 	}
 
 	/**
@@ -1621,7 +1764,7 @@ export class SessionManager {
 
 		// Copy all non-header entries from source
 		for (const entry of sourceEntries) {
-			if (entry.type !== "session") {
+			if (isSessionEntry(entry)) {
 				appendFileSync(newSessionFile, `${JSON.stringify(entry)}\n`);
 			}
 		}

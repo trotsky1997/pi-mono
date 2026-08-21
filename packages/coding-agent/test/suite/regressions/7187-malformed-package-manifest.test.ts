@@ -14,11 +14,11 @@ describe("issue #7187 malformed package manifest", () => {
 		try {
 			const packageDir = join(agentDir, "npm", "node_modules", "bad-package");
 			const skillPath = join(packageDir, "skills", "bad", "SKILL.md");
-			const promptPath = join(packageDir, "prompts", "valid.md");
+			const extensionPath = join(packageDir, "extensions", "valid.ts");
 			mkdirSync(join(packageDir, "skills", "bad"), { recursive: true });
-			mkdirSync(join(packageDir, "prompts"), { recursive: true });
+			mkdirSync(join(packageDir, "extensions"), { recursive: true });
 			writeFileSync(skillPath, "---\nname: bad\ndescription: Must not load\n---\n");
-			writeFileSync(promptPath, "Valid prompt\n");
+			writeFileSync(extensionPath, "export default function () {}\n");
 			writeFileSync(
 				join(packageDir, "package.json"),
 				JSON.stringify({
@@ -26,7 +26,7 @@ describe("issue #7187 malformed package manifest", () => {
 					version: "1.0.0",
 					pi: {
 						skills: "./skills",
-						prompts: ["./prompts"],
+						extensions: ["./extensions"],
 					},
 				}),
 			);
@@ -38,7 +38,7 @@ describe("issue #7187 malformed package manifest", () => {
 
 			const resources = await packageManager.resolve();
 			expect(resources.skills.map((skill) => skill.path)).not.toContain(skillPath);
-			expect(resources.prompts.map((prompt) => prompt.path)).toContain(promptPath);
+			expect(resources.extensions.map((extension) => extension.path)).toContain(extensionPath);
 		} finally {
 			rmSync(tempDir, { recursive: true, force: true });
 			harness.cleanup();

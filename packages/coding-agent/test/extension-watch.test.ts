@@ -24,4 +24,21 @@ describe("extension hot plug", () => {
 		writeFileSync(extensionPath, "export default () => {}");
 		await expect(changed).resolves.toEqual({ path: extensionPath, kind: "extension" });
 	});
+
+	it("classifies persisted trust changes for hot switching", async () => {
+		const cwd = mkdtempSync(join(tmpdir(), "pi-trust-watch-"));
+		const agentDir = join(cwd, "agent");
+		tempDirs.push(cwd);
+		mkdirSync(agentDir, { recursive: true });
+		const loader = new DefaultResourceLoader({ cwd, agentDir });
+		let stop = () => {};
+		const changed = new Promise<{ path: string; kind: string }>((resolve) => {
+			stop = loader.watchResources?.((changes) => resolve(changes[0])) ?? stop;
+		});
+
+		const trustPath = join(agentDir, "trust.json");
+		writeFileSync(trustPath, JSON.stringify({ [cwd]: true }));
+		await expect(changed).resolves.toEqual({ path: trustPath, kind: "trust" });
+		stop();
+	});
 });

@@ -32,19 +32,26 @@ const settingsManager = SettingsManager.inMemory({
 });
 
 const cwd = process.cwd();
+const prepareReload = async () => ({
+	commit: async () => {},
+	finalize: async () => {},
+	rollback: async () => {},
+});
 
 const resourceLoader: ResourceLoader = {
 	getExtensions: () => ({ extensions: [], errors: [], runtime: createExtensionRuntime() }),
 	getSkills: () => ({ skills: [], diagnostics: [] }),
-	getPrompts: () => ({ prompts: [], diagnostics: [] }),
-	getThemes: () => ({ themes: [], diagnostics: [] }),
-	getAgentsFiles: () => ({ agentsFiles: [] }),
 	getSystemPrompt: () => `You are a minimal assistant.
-Available: read, bash. Be concise.`,
+Available: bash. Be concise.`,
 	getSystemPromptSource: () => undefined,
 	getAppendSystemPrompt: () => [],
 	getAppendSystemPromptSources: () => [],
 	extendResources: () => {},
+	prepareExtensionsReload: prepareReload,
+	prepareProjectTrustReload: prepareReload,
+	prepareResourceReload: prepareReload,
+	prepareSkillReplace: prepareReload,
+	prepareReload,
 	reload: async () => {},
 };
 
@@ -55,7 +62,7 @@ const { session } = await createAgentSession({
 	thinkingLevel: "off",
 	modelRuntime,
 	resourceLoader,
-	tools: ["read", "bash"],
+	tools: ["bash"],
 	sessionManager: SessionManager.inMemory(cwd),
 	settingsManager,
 });

@@ -31,7 +31,7 @@ function createAssistantMessage(text: string): AssistantMessage {
 }
 
 function setup(options: { activeTools?: string[]; selectChoice?: string; editorText?: string } = {}) {
-	let activeTools = options.activeTools ?? ["read", "bash", "edit", "write"];
+	let activeTools = options.activeTools ?? ["bash", "edit", "write"];
 	const commands = new Map<string, CommandHandler>();
 	let agentEndHandler: AgentEndHandler | undefined;
 
@@ -105,18 +105,18 @@ function setup(options: { activeTools?: string[]; selectChoice?: string; editorT
 describe("plan-mode example extension", () => {
 	it("preserves custom active tools while toggling plan mode", async () => {
 		const { activeTools, runCommand, setActiveTools } = setup({
-			activeTools: ["read", "bash", "edit", "write", "echo_tool"],
+			activeTools: ["bash", "edit", "write", "echo_tool"],
 		});
 
 		await runCommand("plan");
 
-		expect(activeTools()).toEqual(["read", "bash", "echo_tool", "questionnaire"]);
-		expect(setActiveTools).toHaveBeenLastCalledWith(["read", "bash", "echo_tool", "questionnaire"]);
+		expect(activeTools()).toEqual(["bash", "echo_tool", "questionnaire"]);
+		expect(setActiveTools).toHaveBeenLastCalledWith(["bash", "echo_tool", "questionnaire"]);
 
 		await runCommand("plan");
 
-		expect(activeTools()).toEqual(["read", "bash", "edit", "write", "echo_tool"]);
-		expect(setActiveTools).toHaveBeenLastCalledWith(["read", "bash", "edit", "write", "echo_tool"]);
+		expect(activeTools()).toEqual(["bash", "edit", "write", "echo_tool"]);
+		expect(setActiveTools).toHaveBeenLastCalledWith(["bash", "edit", "write", "echo_tool"]);
 	});
 
 	it("does not prompt when the assistant response contains no plan", async () => {
@@ -143,14 +143,14 @@ describe("plan-mode example extension", () => {
 
 	it("queues plan execution as a follow-up custom message", async () => {
 		const { activeTools, runCommand, sendMessage, triggerAgentEnd } = setup({
-			activeTools: ["read", "bash", "edit", "write", "echo_tool"],
+			activeTools: ["bash", "edit", "write", "echo_tool"],
 			selectChoice: "Execute the plan (track progress)",
 		});
 
 		await runCommand("plan");
 		await triggerAgentEnd("Plan:\n1. Inspect the current implementation\n2. Add a regression test");
 
-		expect(activeTools()).toEqual(["read", "bash", "edit", "write", "echo_tool"]);
+		expect(activeTools()).toEqual(["bash", "edit", "write", "echo_tool"]);
 		expect(sendMessage).toHaveBeenCalledWith(expect.objectContaining({ customType: "plan-mode-execute" }), {
 			triggerTurn: true,
 			deliverAs: "followUp",

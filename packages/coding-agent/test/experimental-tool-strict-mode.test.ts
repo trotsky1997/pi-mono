@@ -2,13 +2,11 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 import {
 	createBashToolDefinition,
 	createEditToolDefinition,
-	createReadToolDefinition,
 	createWriteToolDefinition,
 } from "../src/core/tools/index.ts";
 
 function createBuiltInTools() {
 	return [
-		createReadToolDefinition(process.cwd()),
 		createBashToolDefinition(process.cwd()),
 		createEditToolDefinition(process.cwd()),
 		createWriteToolDefinition(process.cwd()),

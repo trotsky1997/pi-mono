@@ -24,15 +24,10 @@ function addToolGuidance(options: BuildSystemPromptOptions, basePrompt: string):
 
 	const parts: string[] = [];
 
-	if (hasTool("read")) {
-		parts.push(
-			"• Use the `read` tool for file contents (supports text and images).",
-			"  - For large files, use `offset` and `limit` to read in chunks.",
-		);
-	}
-
 	if (hasTool("bash")) {
-		parts.push("• Execute commands with the `bash` tool. Use it for file operations like `ls`, `find`, `grep`.");
+		parts.push(
+			"• Execute commands with the `bash` tool. Use it for file operations like reading files, `ls`, `find`, and `grep`.",
+		);
 	}
 
 	if (hasTool("edit")) {
@@ -73,7 +68,7 @@ function mergeWithUserAppend(options: BuildSystemPromptOptions): string {
 ## Extension-Added Context
 
 This prompt includes tool guidance and skill information loaded dynamically.
-If you have additional requirements, configure them via --append-system-prompt or project context files.
+If you have additional requirements, configure them via --append-system-prompt or APPEND_SYSTEM.md.
 `;
 
 	if (userAppend) {

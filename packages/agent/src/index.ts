@@ -74,7 +74,6 @@ export {
 	shouldCompact,
 } from "./harness/compaction/compaction.ts";
 export * from "./harness/messages.ts";
-export * from "./harness/prompt-templates.ts";
 // Harness
 export * from "./harness/result.ts";
 export * from "./harness/session/index.ts";
@@ -128,7 +127,6 @@ export {
 	getOrThrow,
 	getOrUndefined,
 	ok,
-	type PromptTemplate,
 	type Shell,
 	type ShellExecOptions,
 	type Skill,
