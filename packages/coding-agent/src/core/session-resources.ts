@@ -25,6 +25,7 @@ import type { AgentSessionRuntime } from "./agent-session-runtime.ts";
 import type { DebugActionInput } from "./debug-service.ts";
 import { execCommand } from "./exec.ts";
 import type { Extension, ToolInfo } from "./extensions/types.ts";
+import { createMemoryResources } from "./memory-store.ts";
 import { BUILTIN_SLASH_COMMANDS } from "./slash-commands.ts";
 import type { ResourceChange } from "./resource-loader.ts";
 import { createReflectReplResource } from "./reflect-repl.ts";
@@ -1612,6 +1613,10 @@ async function dispatchBuiltinCommand(
 			return session.getLastAssistantText();
 		case "compact":
 			return await session.compact(args.trim() || undefined);
+		case "hookify":
+		case "skillify":
+			await session.prompt(`/${name}${args.trim() ? ` ${args.trim()}` : ""}`, { source: "interactive" });
+			return { accepted: true };
 		case "export":
 			return args.trim().endsWith(".jsonl")
 				? session.exportToJsonl(args.trim())
@@ -2080,6 +2085,9 @@ export function createSessionResourceRegistry(runtime: AgentSessionRuntime): {
 		{ resource: analyzerResource(runtime), identity: "analyzer-registry" },
 		{ resource: debugResource(runtime), identity: "debug-registry" },
 		{ resource: hookRegistryResource(runtime), identity: "hook-registry" },
+		...createMemoryResources(runtime.cwd, runtime.services.agentDir, () =>
+			runtime.services.settingsManager.isProjectTrusted(),
+		).map((resource) => ({ resource, identity: resource.ref })),
 		...createCuaResources(runtime.cwd, undefined, runtime.session.sessionId).map((resource) => ({
 			resource,
 			identity: `cua:${resource.ref}`,

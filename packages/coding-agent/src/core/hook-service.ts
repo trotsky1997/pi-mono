@@ -1,8 +1,11 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import { parse } from "yaml";
+import { parseFrontmatter } from "../utils/frontmatter.ts";
 import { execCommand } from "./exec.ts";
+import { getPendingMemoryFeedback } from "./memory-store.ts";
 import type { SettingsManager } from "./settings-manager.ts";
+import { expandHarnessPromptCommand } from "./slash-commands.ts";
 
 export type HookEventName = "input" | "tool_call" | "tool_result" | "before_agent_start" | "agent_end";
 
@@ -103,6 +106,15 @@ const OPERATORS = new Set<HookPredicateLeaf["op"]>([
 	"lt",
 	"lte",
 ]);
+const HOOKIFY_EVENTS = new Set(["bash", "file", "stop", "prompt", "all"]);
+const HOOKIFY_OPERATORS = new Map<string, HookPredicateLeaf["op"]>([
+	["regex_match", "regex"],
+	["contains", "contains"],
+	["equals", "eq"],
+	["not_contains", "not_contains"],
+	["starts_with", "starts_with"],
+	["ends_with", "ends_with"],
+]);
 
 function record(value: unknown, message: string): Record<string, unknown> {
 	if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(message);
@@ -191,6 +203,96 @@ function parseRule(value: unknown, filePath: string): HookRule {
 		respond: item.respond === undefined ? undefined : record(item.respond, `${filePath}: respond must be an object`),
 		filePath,
 	};
+}
+
+function parseHookifyRules(rawContent: string, filePath: string): HookRule[] {
+	const { frontmatter, body } = parseFrontmatter(rawContent);
+	const name = string(frontmatter.name, `${filePath}: name is required`);
+	if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name)) throw new Error(`${filePath}: name must be kebab-case`);
+	const event = string(frontmatter.event, `${filePath}: event is required`);
+	if (!HOOKIFY_EVENTS.has(event)) throw new Error(`${filePath}: unsupported hookify event ${event}`);
+	const action =
+		frontmatter.action === undefined ? "warn" : string(frontmatter.action, `${filePath}: action is invalid`);
+	if (action !== "warn" && action !== "block") throw new Error(`${filePath}: action must be warn or block`);
+	if (!body) throw new Error(`${filePath}: message body is required`);
+
+	const rawConditions = frontmatter.conditions;
+	if (rawConditions !== undefined && !Array.isArray(rawConditions))
+		throw new Error(`${filePath}: conditions must be an array`);
+	if (rawConditions !== undefined && rawConditions.length === 0)
+		throw new Error(`${filePath}: conditions must not be empty`);
+	if (rawConditions === undefined && (typeof frontmatter.pattern !== "string" || !frontmatter.pattern.trim()))
+		throw new Error(`${filePath}: pattern or conditions is required`);
+
+	const targets: Array<{ event: HookEventName; tool?: string | string[]; defaultField: string }> = [];
+	if (event === "prompt" || event === "all") targets.push({ event: "input", defaultField: "user_prompt" });
+	if (event === "bash" || event === "all") targets.push({ event: "tool_call", tool: "bash", defaultField: "command" });
+	if (event === "file" || event === "all")
+		targets.push({ event: "tool_call", tool: ["edit", "write"], defaultField: "new_text" });
+	if (event === "stop" || event === "all") targets.push({ event: "agent_end", defaultField: "transcript" });
+
+	return targets.map((target) => {
+		const predicates: HookPredicate[] = (
+			rawConditions ?? [
+				{
+					field: event === "all" ? "content" : target.defaultField,
+					operator: "regex_match",
+					pattern: frontmatter.pattern,
+				},
+			]
+		).map((rawCondition) => {
+			const condition = record(rawCondition, `${filePath}: condition must be an object`);
+			const field = string(condition.field, `${filePath}: condition.field is required`);
+			const operatorName = string(
+				condition.operator ?? "regex_match",
+				`${filePath}: condition.operator is required`,
+			);
+			const op = HOOKIFY_OPERATORS.get(operatorName);
+			if (!op) throw new Error(`${filePath}: unsupported hookify operator ${operatorName}`);
+			const pattern = string(condition.pattern, `${filePath}: condition.pattern is required`);
+			if (op === "regex") {
+				try {
+					new RegExp(pattern, "i");
+				} catch (error) {
+					throw new Error(`${filePath}: invalid regex ${pattern}`, { cause: error });
+				}
+			}
+			return {
+				field: `meta.hookify.${field}`,
+				op,
+				value: pattern,
+				ignoreCase: op === "regex",
+			};
+		});
+		const message = `**[${name}]**\n${body}`;
+		const terminal = target.event === "agent_end";
+		return {
+			name,
+			enabled: frontmatter.enabled !== false,
+			priority: 0,
+			stopAfterMatch: false,
+			on: { event: target.event, tool: target.tool },
+			when: predicates.length === 1 ? predicates[0] : { all: predicates },
+			do:
+				action === "warn" || terminal
+					? [{ kind: "send_message", content: message, customType: "hookify", deliverAs: "nextTurn" }]
+					: target.event === "input"
+						? [{ kind: "notify", text: message, level: "error" }]
+						: [],
+			respond:
+				action !== "block" || terminal
+					? undefined
+					: target.event === "input"
+						? { action: "handled" }
+						: { block: true, reason: message },
+			filePath,
+		};
+	});
+}
+
+function parseRuleFile(filePath: string): HookRule[] {
+	const content = readFileSync(filePath, "utf8");
+	return filePath.endsWith(".md") ? parseHookifyRules(content, filePath) : [parseRule(parse(content), filePath)];
 }
 
 function getByPath(value: unknown, path: string): unknown {
@@ -292,11 +394,12 @@ export class HookService {
 	async reload(): Promise<HookSnapshot> {
 		const files = this.files();
 		const nextFingerprint = files.map((file) => `${file}:${statSync(file).mtimeMs}:${statSync(file).size}`).join("|");
-		const parsed = files.map((filePath) => parseRule(parse(readFileSync(filePath, "utf8")), filePath));
-		const byName = new Map<string, HookRule>();
-		for (const rule of parsed) byName.set(rule.name, rule);
+		const parsed = files.map(parseRuleFile);
+		const byName = new Map<string, HookRule[]>();
+		for (const rules of parsed) byName.set(rules[0].name, rules);
 		this.snapshot = {
 			rules: [...byName.values()]
+				.flat()
 				.filter((rule) => rule.enabled)
 				.sort((a, b) => b.priority - a.priority || a.name.localeCompare(b.name)),
 			errors: [],
@@ -308,6 +411,27 @@ export class HookService {
 
 	async run(event: HookEvent, sink: HookEffectSink): Promise<HookRunResult> {
 		await this.refresh();
+		event = this.withHookifyMeta(event);
+		if (event.eventName === "agent_end") {
+			const pending = getPendingMemoryFeedback(this.cwd, this.agentDir, this.settings.isProjectTrusted());
+			if (pending.length > 0) {
+				await sink.sendMessage(
+					{
+						customType: "memory-callback-required",
+						content: [
+							"Memory feedback is mandatory before finishing.",
+							...pending.map(
+								(item) =>
+									`Call callback on pi://memory/${item.scope} with token ${item.token} for: ${item.ids.join(", ")}. Each result requires outcome used|ignored|stale|wrong and a non-empty comment.`,
+							),
+						].join("\n"),
+						display: true,
+						details: { pending },
+					},
+					{ deliverAs: "followUp" },
+				);
+			}
+		}
 		let response: Record<string, unknown> | undefined;
 		for (const rule of this.snapshot.rules) {
 			if (
@@ -336,9 +460,13 @@ export class HookService {
 	}> {
 		const result = await this.run({ eventName: "input", input: { text, source } }, sink);
 		if (result.blocked || result.response?.action === "handled") return { action: "handled", text };
-		if (result.response?.action === "transform" && typeof result.response.text === "string") {
-			return { action: "transform", text: result.response.text };
-		}
+		const transformed =
+			result.response?.action === "transform" && typeof result.response.text === "string"
+				? result.response.text
+				: text;
+		const command = expandHarnessPromptCommand(transformed);
+		if (command) return { action: "transform", text: command };
+		if (transformed !== text) return { action: "transform", text: transformed };
 		return { action: "continue", text };
 	}
 
@@ -418,16 +546,58 @@ export class HookService {
 	}
 
 	private files(): string[] {
-		const directories = [join(this.agentDir, "hooks")];
-		if (this.settings.isProjectTrusted()) directories.push(join(this.cwd, ".pi", "hooks"));
-		return directories.flatMap((directory) =>
-			existsSync(directory)
-				? readdirSync(directory, { withFileTypes: true })
+		const roots = [this.agentDir];
+		if (this.settings.isProjectTrusted()) roots.push(join(this.cwd, ".pi"));
+		return roots.flatMap((root) => {
+			const yamlDirectory = join(root, "hooks");
+			const yaml = existsSync(yamlDirectory)
+				? readdirSync(yamlDirectory, { withFileTypes: true })
 						.filter((entry) => entry.isFile() && /\.ya?ml$/i.test(entry.name))
-						.map((entry) => join(directory, entry.name))
+						.map((entry) => join(yamlDirectory, entry.name))
 						.sort()
-				: [],
-		);
+				: [];
+			const markdown = existsSync(root)
+				? readdirSync(root, { withFileTypes: true })
+						.filter((entry) => entry.isFile() && /^hookify\..+\.local\.md$/i.test(entry.name))
+						.map((entry) => join(root, entry.name))
+						.sort()
+				: [];
+			return [...yaml, ...markdown];
+		});
+	}
+
+	private withHookifyMeta(event: HookEvent): HookEvent {
+		const input = event.tool?.input ?? {};
+		const edits = Array.isArray(input.edits)
+			? input.edits.filter((edit): edit is Record<string, unknown> => Boolean(edit) && typeof edit === "object")
+			: [];
+		const transcript = event.eventName === "agent_end" ? JSON.stringify(event.meta?.messages ?? []) : undefined;
+		const content =
+			event.input?.text ?? transcript ?? (typeof input.content === "string" ? input.content : JSON.stringify(input));
+		return {
+			...event,
+			meta: {
+				...event.meta,
+				hookify: {
+					command: typeof input.command === "string" ? input.command : "",
+					file_path: typeof input.path === "string" ? input.path : "",
+					new_text:
+						typeof input.content === "string"
+							? input.content
+							: edits
+									.map((edit) => edit.newText)
+									.filter((value) => typeof value === "string")
+									.join("\n"),
+					old_text: edits
+						.map((edit) => edit.oldText)
+						.filter((value) => typeof value === "string")
+						.join("\n"),
+					content,
+					user_prompt: event.input?.text ?? "",
+					transcript: transcript ?? "",
+				},
+			},
+		};
 	}
 
 	private async refresh(): Promise<void> {

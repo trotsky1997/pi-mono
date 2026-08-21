@@ -23,6 +23,8 @@
 - Added internal `pi://kind/name[/path]` URLs for every reflected resource, `pi reflect list/read/write/grep/glob` routing, JSONL output, parallel multi-resource URL-glob search, safe Skill asset paths, and MCP resource resolution.
 - Added read-only `pi://docs` access to installed Pi documentation with file, directory, grep, and glob operations.
 - Added `pi computer` and `pi browser` commands plus atomic reflected `pi://computer` and `pi://browser` resources. Computer Use calls now run the OCU-compatible nine-tool protocol through one process-isolated OMP native desktop session with persistent screenshots and AX references; the upstream CLIs remain available for auxiliary commands.
+- Added `/hookify` for hot Markdown hook rules and `/skillify` for capturing a validated session workflow as a reusable Pi skill.
+- Added reflected global and project OKF memory documents with JSON metadata, keywords, Wikipedia-style links and backlinks, atomic persistence, grep/glob lookup, recall/use counts, and mandatory per-recall callback comments.
 
 ### Changed
 
