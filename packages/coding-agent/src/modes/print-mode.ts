@@ -6,11 +6,11 @@
  * - `pi --mode json "prompt"` - JSON event stream
  */
 
-import type { AssistantMessage, ImageContent } from "@earendil-works/pi-ai";
-import type { AgentSessionRuntime } from "../core/agent-session-runtime.ts";
-import { flushRawStdout, waitForRawStdoutBackpressure, writeRawStdout } from "../core/output-guard.ts";
+import type { AgentMessage } from "@earendil-works/pi-agent-core";
+import type { ImageContent } from "@earendil-works/pi-ai";
+import type { RuntimeHost } from "../core/runtime-host.ts";
+import { flushRawStdout, writeRawStdout } from "../core/output-guard.ts";
 import { killTrackedDetachedChildren } from "../utils/shell.ts";
-import { toJsonEvent } from "./json-event.ts";
 
 /**
  * Options for print mode.
@@ -26,24 +26,30 @@ export interface PrintModeOptions {
 	initialImages?: ImageContent[];
 }
 
+function userMessage(text: string, images: ImageContent[] = []): AgentMessage {
+	return {
+		role: "user",
+		content: images.length === 0 ? text : [{ type: "text", text }, ...images],
+		timestamp: Date.now(),
+	};
+}
+
 /**
  * Run in print (single-shot) mode.
  * Sends prompts to the agent and outputs the result.
  */
-export async function runPrintMode(runtimeHost: AgentSessionRuntime, options: PrintModeOptions): Promise<number> {
+export async function runPrintMode(runtimeHost: RuntimeHost, options: PrintModeOptions): Promise<number> {
 	const { mode, messages = [], initialMessage, initialImages } = options;
 	let exitCode = 0;
-	let session = runtimeHost.session;
-	let unsubscribe: (() => void) | undefined;
-	let unsubscribeBackpressure: (() => void) | undefined;
+	let runtime = runtimeHost.runtime;
+	let unsubscribeRuntime: (() => void) | undefined;
 	let disposed = false;
 	const signalCleanupHandlers: Array<() => void> = [];
 
 	const disposeRuntime = async (): Promise<void> => {
 		if (disposed) return;
 		disposed = true;
-		unsubscribe?.();
-		unsubscribeBackpressure?.();
+		unsubscribeRuntime?.();
 		await runtimeHost.dispose();
 	};
 
@@ -72,18 +78,18 @@ export async function runPrintMode(runtimeHost: AgentSessionRuntime, options: Pr
 	});
 
 	const rebindSession = async (): Promise<void> => {
-		session = runtimeHost.session;
-		await session.bindExtensions({
+		runtime = runtimeHost.runtime;
+		await runtimeHost.bindExtensions({
 			mode: mode === "json" ? "json" : "print",
 			commandContextActions: {
-				waitForIdle: () => session.waitForIdle(),
+				waitForIdle: () => runtimeHost.waitForIdle(),
 				newSession: async (newSessionOptions) => runtimeHost.newSession(newSessionOptions),
 				fork: async (entryId, forkOptions) => {
 					const result = await runtimeHost.fork(entryId, forkOptions);
 					return { cancelled: result.cancelled };
 				},
 				navigateTree: async (targetId, navigateOptions) => {
-					const result = await session.navigateTree(targetId, {
+					const result = await runtimeHost.navigate(targetId, {
 						summarize: navigateOptions?.summarize,
 						customInstructions: navigateOptions?.customInstructions,
 						replaceInstructions: navigateOptions?.replaceInstructions,
@@ -95,7 +101,7 @@ export async function runPrintMode(runtimeHost: AgentSessionRuntime, options: Pr
 					return runtimeHost.switchSession(sessionPath, switchOptions);
 				},
 				reload: async () => {
-					await session.reload();
+					await runtimeHost.reload();
 				},
 			},
 			onError: (err) => {
@@ -103,50 +109,44 @@ export async function runPrintMode(runtimeHost: AgentSessionRuntime, options: Pr
 			},
 		});
 
-		unsubscribe?.();
-		unsubscribeBackpressure?.();
-		unsubscribe = session.subscribe((event) => {
-			if (mode === "json") {
-				writeRawStdout(`${JSON.stringify(toJsonEvent(event))}\n`);
-			}
-		});
-		unsubscribeBackpressure =
+		unsubscribeRuntime?.();
+		unsubscribeRuntime =
 			mode === "json"
-				? session.agent.subscribe(async () => {
-						await waitForRawStdoutBackpressure();
-					})
+				? runtime.subscribe((update) => writeRawStdout(`${JSON.stringify({ type: "runtime_update", update })}\n`))
 				: undefined;
 	};
 
 	try {
 		if (mode === "json") {
-			const header = session.sessionManager.getHeader();
-			if (header) {
-				writeRawStdout(`${JSON.stringify(header)}\n`);
-			}
+			writeRawStdout(`${JSON.stringify({ type: "runtime_snapshot", snapshot: await runtime.snapshot() })}\n`);
 		}
 
 		await rebindSession();
 
 		if (initialMessage) {
-			await session.prompt(initialMessage, { images: initialImages });
+			await runtime.dispatch({ type: "prompt", messages: [userMessage(initialMessage, initialImages)] });
 		}
 
 		for (const message of messages) {
-			await session.prompt(message);
+			await runtime.dispatch({ type: "prompt", messages: [userMessage(message)] });
 		}
 
 		if (mode === "text") {
-			const state = session.state;
-			const lastMessage = state.messages[state.messages.length - 1];
+			const snapshot = await runtime.snapshot();
+			const lastMessageEntry = [...snapshot.entries]
+				.reverse()
+				.find(
+					(entry): entry is Extract<(typeof snapshot.entries)[number], { type: "message" }> =>
+						entry.type === "message" && entry.message.role === "assistant",
+				);
+			const lastMessage = lastMessageEntry?.message;
 
 			if (lastMessage?.role === "assistant") {
-				const assistantMsg = lastMessage as AssistantMessage;
-				if (assistantMsg.stopReason === "error" || assistantMsg.stopReason === "aborted") {
-					console.error(assistantMsg.errorMessage || `Request ${assistantMsg.stopReason}`);
+				if (lastMessage.stopReason === "error" || lastMessage.stopReason === "aborted") {
+					console.error(lastMessage.errorMessage || `Request ${lastMessage.stopReason}`);
 					exitCode = 1;
 				} else {
-					for (const content of assistantMsg.content) {
+					for (const content of lastMessage.content) {
 						if (content.type === "text") {
 							writeRawStdout(`${content.text}\n`);
 						}

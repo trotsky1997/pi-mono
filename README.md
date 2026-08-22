@@ -32,6 +32,10 @@ To learn more about Pi:
 | **[@earendil-works/pi-agent-core](packages/agent)**          | Agent runtime with tool calling and state management                                        |
 | **[@earendil-works/pi-coding-agent](packages/coding-agent)** | Interactive coding agent CLI                                                                |
 | **[@earendil-works/pi-tui](packages/tui)**                   | Terminal UI library with differential rendering                                             |
+| **[@earendil-works/pi-protocol](packages/protocol)**         | Transport-neutral framed CBOR protocol for remote sessions                                  |
+| **[@earendil-works/pi-client](packages/client)**             | Transport-neutral client for remote sessions                                                |
+| **[@earendil-works/pi-server](packages/server)**             | Experimental remote session server                                                          |
+| **[@earendil-works/pi-evals](packages/evals)**               | Model-backed behavioral evaluation harness                                                  |
 
 For Slack/chat automation and workflows see [earendil-works/pi-chat](https://github.com/earendil-works/pi-chat).
 

@@ -388,7 +388,7 @@ pi.on("resources_discover", async (event, _ctx) => {
 
 ### Session Events
 
-See [Session Format](session-format.md) for session storage internals and the SessionManager API.
+See [Session Format](session-format.md) for durable snapshot and JSONL storage details.
 
 #### session_start
 
@@ -398,7 +398,7 @@ Fired when a session is started, loaded, or reloaded.
 pi.on("session_start", async (event, ctx) => {
 	// event.reason - "startup" | "reload" | "new" | "resume" | "fork"
 	// event.previousSessionFile - present for "new", "resume", and "fork"
-	ctx.ui.notify(`Session: ${ctx.sessionManager.getSessionFile() ?? "ephemeral"}`, "info");
+	ctx.ui.notify(`Session: ${ctx.getSessionFile() ?? "ephemeral"}`, "info");
 });
 ```
 
@@ -675,7 +675,7 @@ Handlers mutate `event.headers` in place. Set a key to a string to add or overri
 ```typescript
 pi.on("before_provider_headers", (event, ctx) => {
 	// Add or override — e.g. a session id for gateway tracing/attribution
-	event.headers["x-session-id"] = ctx.sessionManager.getSessionId();
+	event.headers["x-session-id"] = ctx.getSessionId();
 
 	// Drop a tracking header pi adds for this call
 	event.headers["X-OpenRouter-Title"] = null;
@@ -759,9 +759,9 @@ Use this to update extension UI when `pi.setThinkingLevel()`, model changes, or 
 
 Fired after `tool_execution_start`, before the tool executes. **Can block.** Use `isToolCallEventType` to narrow and get typed inputs.
 
-Before `tool_call` runs, pi waits for previously emitted Agent events to finish draining through `AgentSession`. This means `ctx.sessionManager` is up to date through the current assistant tool-calling message.
+Before `tool_call` runs, pi commits the current assistant tool-calling message. `ctx.getSessionSnapshot()` therefore includes it.
 
-In the default parallel tool execution mode, sibling tool calls from the same assistant message are preflighted sequentially, then executed concurrently. `tool_call` is not guaranteed to see sibling tool results from that same assistant message in `ctx.sessionManager`.
+In the default parallel tool execution mode, sibling tool calls from the same assistant message are preflighted sequentially, then executed concurrently. `tool_call` is not guaranteed to see sibling tool results from that same assistant message in the snapshot.
 
 `event.input` is mutable. Mutate it in place to patch tool arguments before execution.
 
@@ -975,17 +975,19 @@ Returns whether project-local trust is active for the current session context. T
 
 Use this before reading project-local extension configuration that should only be honored for trusted projects.
 
-### ctx.sessionManager
+### ctx.getSessionSnapshot() / ctx.getSessionFile() / ctx.getSessionId()
 
-Read-only access to session state. See [Session Format](session-format.md) for the full SessionManager API and entry types.
+`getSessionSnapshot()` returns a copy of the authoritative durable Runtime snapshot. `getSessionFile()` returns the current JSONL path when persistence is enabled, and `getSessionId()` returns the host session identifier.
 
 For `tool_call`, this state is synchronized through the current assistant message before handlers run. In parallel tool execution mode it is still not guaranteed to include sibling tool results from the same assistant message.
 
 ```typescript
-ctx.sessionManager.getEntries(); // All entries
-ctx.sessionManager.getBranch(); // Current branch
-ctx.sessionManager.buildContextEntries(); // Active branch entries with compaction applied
-ctx.sessionManager.getLeafId(); // Current leaf entry ID
+import { getRuntimeBranch } from "@earendil-works/pi-coding-agent";
+
+const snapshot = ctx.getSessionSnapshot();
+snapshot.entries; // All durable entries
+getRuntimeBranch(snapshot); // Current branch
+snapshot.leafId; // Current leaf entry ID
 ```
 
 ### ctx.modelRegistry / ctx.model / ctx.thinkingLevel / ctx.scopedModels
@@ -1119,18 +1121,11 @@ pi.registerCommand("my-cmd", {
 Create a new session:
 
 ```typescript
-const parentSession = ctx.sessionManager.getSessionFile();
+const parentSession = ctx.getSessionFile();
 const kickoff = "Continue in the replacement session";
 
 const result = await ctx.newSession({
 	parentSession,
-	setup: async (sm) => {
-		sm.appendMessage({
-			role: "user",
-			content: [{ type: "text", text: "Context from previous session..." }],
-			timestamp: Date.now(),
-		});
-	},
 	withSession: async (ctx) => {
 		// Use only the replacement-session ctx here.
 		await ctx.sendUserMessage(kickoff);
@@ -1145,7 +1140,6 @@ if (result.cancelled) {
 Options:
 
 - `parentSession`: parent session file to record in the new session header
-- `setup`: mutate the new session's `SessionManager` before `withSession` runs
 - `withSession`: run post-switch work against a fresh replacement-session context. Do not use captured old `pi` / command `ctx`; see [Session replacement lifecycle and footguns](#session-replacement-lifecycle-and-footguns).
 
 ### ctx.fork(entryId, options?)
@@ -1214,31 +1208,6 @@ Options:
 
 - `withSession`: run post-switch work against a fresh replacement-session context. Do not use captured old `pi` / command `ctx`; see [Session replacement lifecycle and footguns](#session-replacement-lifecycle-and-footguns).
 
-To discover available sessions, use the static `SessionManager.list()` or `SessionManager.listAll()` methods:
-
-```typescript
-import { SessionManager } from "@earendil-works/pi-coding-agent";
-
-pi.registerCommand("switch", {
-	description: "Switch to another session",
-	handler: async (args, ctx) => {
-		const sessions = await SessionManager.list(ctx.cwd);
-		if (sessions.length === 0) return;
-		const choice = await ctx.ui.select(
-			"Pick session:",
-			sessions.map((s) => s.file),
-		);
-		if (choice) {
-			await ctx.switchSession(choice, {
-				withSession: async (ctx) => {
-					ctx.ui.notify("Switched session", "info");
-				},
-			});
-		}
-	},
-});
-```
-
 ### Session replacement lifecycle and footguns
 
 `withSession` receives a fresh `ReplacedSessionContext`, which extends `ExtensionCommandContext` with async `sendMessage()` and `sendUserMessage()` helpers bound to the replacement session.
@@ -1248,7 +1217,7 @@ Lifecycle and footguns:
 - `withSession` runs only after the old session has emitted `session_shutdown`, the old runtime has been torn down, the replacement session has been rebound, and the new extension instance has already received `session_start`.
 - The callback still executes in the original closure, not inside the new extension instance. That means your old extension instance may already have run its shutdown cleanup before `withSession` starts.
 - Captured old `pi` / old command `ctx` session-bound objects are stale after replacement and will throw if used. Use only the `ctx` passed to `withSession` for session-bound work.
-- Previously extracted raw objects are still your responsibility. For example, if you capture `const sm = ctx.sessionManager` before replacement, `sm` is still the old `SessionManager` object. Do not reuse it after replacement.
+- Previously captured snapshots are immutable copies of the old session. Call `getSessionSnapshot()` on the replacement context for current state.
 - Code in `withSession` should assume any state invalidated by your `session_shutdown` handler is already gone. Only capture plain data that survives shutdown cleanly, such as strings, ids, and serialized config.
 
 Safe pattern:
@@ -1271,11 +1240,11 @@ Unsafe pattern:
 ```typescript
 pi.registerCommand("handoff", {
 	handler: async (_args, ctx) => {
-		const oldSessionManager = ctx.sessionManager;
+		const oldCtx = ctx;
 		await ctx.newSession({
 			withSession: async (_ctx) => {
-				// stale old objects: do not do this
-				oldSessionManager.getSessionFile();
+				// stale old context: do not do this
+				oldCtx.getSessionFile();
 				pi.sendUserMessage("wrong");
 			},
 		});
@@ -1289,7 +1258,7 @@ Run the same runtime reload flow used by automatic file watching.
 
 ```typescript
 pi.registerCommand("reload-runtime", {
-	description: "Reload extensions, skills, and prompts",
+	description: "Reload extensions, skills, and system prompts",
 	handler: async (_args, ctx) => {
 		await ctx.reload();
 		return;
@@ -1318,7 +1287,7 @@ import { Type } from "typebox";
 
 export default function (pi: ExtensionAPI) {
 	pi.registerCommand("reload-runtime", {
-		description: "Reload extensions, skills, and prompts",
+		description: "Reload extensions, skills, and system prompts",
 		handler: async (_args, ctx) => {
 			await ctx.reload();
 			return;
@@ -1328,7 +1297,7 @@ export default function (pi: ExtensionAPI) {
 	pi.registerTool({
 		name: "reload_runtime",
 		label: "Reload Runtime",
-		description: "Reload extensions, skills, and prompts",
+		description: "Reload extensions, skills, and system prompts",
 		parameters: Type.Object({}),
 		async execute() {
 			pi.sendUserMessage("/reload-runtime", { deliverAs: "followUp" });
@@ -1464,7 +1433,7 @@ pi.appendEntry("status-card", { title: "Indexed files", count: 17 });
 
 // Restore on reload
 pi.on("session_start", async (_event, ctx) => {
-	for (const entry of ctx.sessionManager.getEntries()) {
+	for (const entry of ctx.getSessionSnapshot().entries) {
 		if (entry.type === "custom" && entry.customType === "my-state") {
 			// Reconstruct from entry.data
 		}
@@ -1501,9 +1470,6 @@ pi.setLabel(entryId, "checkpoint-before-refactor");
 
 // Clear a label
 pi.setLabel(entryId, undefined);
-
-// Read labels via sessionManager
-const label = ctx.sessionManager.getLabel(entryId);
 ```
 
 Labels persist in the session and survive restarts. Use them to mark important points (turns, checkpoints) in the conversation tree.
@@ -1518,7 +1484,7 @@ If multiple extensions register the same command name, pi keeps them all and ass
 pi.registerCommand("stats", {
 	description: "Show session statistics",
 	handler: async (args, ctx) => {
-		const count = ctx.sessionManager.getEntries().length;
+		const count = ctx.getSessionSnapshot().entries.length;
 		ctx.ui.notify(`${count} entries`, "info");
 	},
 });
@@ -1685,7 +1651,7 @@ pi.setActiveTools(["bash"]); // Switch to shell-only
 Typical `sourceInfo.source` values:
 
 - `builtin` for built-in tools
-- `sdk` for tools passed via `createAgentSession({ customTools })`
+- `sdk` for tools passed via `createRuntime({ customTools })`
 - extension source metadata for tools registered by extensions
 
 ### pi.setModel(model)
@@ -1873,7 +1839,7 @@ export default function (pi: ExtensionAPI) {
 	// Reconstruct state from session
 	pi.on("session_start", async (_event, ctx) => {
 		items = [];
-		for (const entry of ctx.sessionManager.getBranch()) {
+		for (const entry of getRuntimeBranch(ctx.getSessionSnapshot())) {
 			if (entry.type === "message" && entry.message.role === "toolResult") {
 				if (entry.message.toolName === "my_tool") {
 					items = entry.message.details?.items ?? [];

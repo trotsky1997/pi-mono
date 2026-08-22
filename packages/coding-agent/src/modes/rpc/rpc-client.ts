@@ -5,13 +5,11 @@
  */
 
 import { type ChildProcess, spawn } from "node:child_process";
-import type { AgentMessage, ThinkingLevel } from "@earendil-works/pi-agent-core";
+import type { AgentMessage, Entry, RuntimeResult, RuntimeUpdate, ThinkingLevel } from "@earendil-works/pi-agent-core";
 import type { ImageContent } from "@earendil-works/pi-ai";
-import type { SessionStats } from "../../core/agent-session.ts";
+import type { SessionStats } from "../../core/runtime-session-view.ts";
 import type { BashResult } from "../../core/bash-executor.ts";
-import type { CompactionResult } from "../../core/compaction/index.ts";
-import type { SessionEntry, SessionTreeNode } from "../../core/session-manager.ts";
-import type { JsonAgentSessionEvent } from "../json-event.ts";
+import type { RuntimeTreeNode } from "../../core/runtime-session-view.ts";
 import { attachJsonlLineReader, serializeJsonLine } from "./jsonl.ts";
 import type { RpcCommand, RpcResponse, RpcSessionState, RpcSlashCommand } from "./rpc-types.ts";
 
@@ -47,7 +45,8 @@ export interface ModelInfo {
 	reasoning: boolean;
 }
 
-export type RpcEventListener = (event: JsonAgentSessionEvent) => void;
+export type RpcEventListener = (event: RuntimeUpdate) => void;
+export type RpcRuntimeUpdateListener = (update: RuntimeUpdate) => void;
 
 // ============================================================================
 // RPC Client
@@ -57,6 +56,7 @@ export class RpcClient {
 	private process: ChildProcess | null = null;
 	private stopReadingStdout: (() => void) | null = null;
 	private eventListeners: RpcEventListener[] = [];
+	private runtimeUpdateListeners: RpcRuntimeUpdateListener[] = [];
 	private pendingRequests: Map<string, { resolve: (response: RpcResponse) => void; reject: (error: Error) => void }> =
 		new Map();
 	private requestId = 0;
@@ -176,6 +176,15 @@ export class RpcClient {
 			if (index !== -1) {
 				this.eventListeners.splice(index, 1);
 			}
+		};
+	}
+
+	/** Subscribe to authoritative RuntimePort snapshots and transient progress. */
+	onRuntimeUpdate(listener: RpcRuntimeUpdateListener): () => void {
+		this.runtimeUpdateListeners.push(listener);
+		return () => {
+			const index = this.runtimeUpdateListeners.indexOf(listener);
+			if (index !== -1) this.runtimeUpdateListeners.splice(index, 1);
 		};
 	}
 
@@ -306,7 +315,7 @@ export class RpcClient {
 	/**
 	 * Compact session context.
 	 */
-	async compact(customInstructions?: string): Promise<CompactionResult> {
+	async compact(customInstructions?: string): Promise<RuntimeResult> {
 		const response = await this.send({ type: "compact", customInstructions });
 		return this.getData(response);
 	}
@@ -401,17 +410,17 @@ export class RpcClient {
 	/**
 	 * Get session entries in append order, optionally only those after the `since` entry id.
 	 */
-	async getEntries(since?: string): Promise<{ entries: SessionEntry[]; leafId: string | null }> {
+	async getEntries(since?: string): Promise<{ entries: Entry[]; leafId: string | null }> {
 		const response = await this.send({ type: "get_entries", since });
-		return this.getData<{ entries: SessionEntry[]; leafId: string | null }>(response);
+		return this.getData<{ entries: Entry[]; leafId: string | null }>(response);
 	}
 
 	/**
 	 * Get the session entry tree.
 	 */
-	async getTree(): Promise<{ tree: SessionTreeNode[]; leafId: string | null }> {
+	async getTree(): Promise<{ tree: RuntimeTreeNode[]; leafId: string | null }> {
 		const response = await this.send({ type: "get_tree" });
-		return this.getData<{ tree: SessionTreeNode[]; leafId: string | null }>(response);
+		return this.getData<{ tree: RuntimeTreeNode[]; leafId: string | null }>(response);
 	}
 
 	/**
@@ -451,7 +460,7 @@ export class RpcClient {
 
 	/**
 	 * Wait for agent to become idle (no streaming).
-	 * Resolves when agent_settled event is received.
+	 * Resolves when the runtime returns to idle.
 	 */
 	waitForIdle(timeout = 60000): Promise<void> {
 		return new Promise((resolve, reject) => {
@@ -461,7 +470,7 @@ export class RpcClient {
 			}, timeout);
 
 			const unsubscribe = this.onEvent((event) => {
-				if (event.type === "agent_settled") {
+				if (event.type === "snapshot" && event.snapshot.state.status === "idle") {
 					clearTimeout(timer);
 					unsubscribe();
 					resolve();
@@ -473,9 +482,9 @@ export class RpcClient {
 	/**
 	 * Collect events until agent becomes idle.
 	 */
-	collectEvents(timeout = 60000): Promise<JsonAgentSessionEvent[]> {
+	collectEvents(timeout = 60000): Promise<RuntimeUpdate[]> {
 		return new Promise((resolve, reject) => {
-			const events: JsonAgentSessionEvent[] = [];
+			const events: RuntimeUpdate[] = [];
 			const timer = setTimeout(() => {
 				unsubscribe();
 				reject(new Error(`Timeout collecting events. Stderr: ${this.stderr}`));
@@ -483,7 +492,7 @@ export class RpcClient {
 
 			const unsubscribe = this.onEvent((event) => {
 				events.push(event);
-				if (event.type === "agent_settled") {
+				if (event.type === "snapshot" && event.snapshot.state.status === "idle") {
 					clearTimeout(timer);
 					unsubscribe();
 					resolve(events);
@@ -495,7 +504,7 @@ export class RpcClient {
 	/**
 	 * Send prompt and wait for completion, returning all events.
 	 */
-	async promptAndWait(message: string, images?: ImageContent[], timeout = 60000): Promise<JsonAgentSessionEvent[]> {
+	async promptAndWait(message: string, images?: ImageContent[], timeout = 60000): Promise<RuntimeUpdate[]> {
 		const eventsPromise = this.collectEvents(timeout);
 		await this.prompt(message, images);
 		return eventsPromise;
@@ -516,10 +525,11 @@ export class RpcClient {
 				pending.resolve(data as RpcResponse);
 				return;
 			}
-
-			// Otherwise it's an event
-			for (const listener of this.eventListeners) {
-				listener(data as JsonAgentSessionEvent);
+			if (data.type === "runtime_update" && data.update) {
+				const update = data.update as RuntimeUpdate;
+				for (const listener of this.runtimeUpdateListeners) listener(update);
+				for (const listener of this.eventListeners) listener(update);
+				return;
 			}
 		} catch {
 			// Ignore non-JSON lines

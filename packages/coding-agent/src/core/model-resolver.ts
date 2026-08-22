@@ -12,8 +12,7 @@ import {
 } from "@earendil-works/pi-ai";
 import chalk from "chalk";
 import { minimatch } from "minimatch";
-import { isValidThinkingLevel } from "../cli/args.ts";
-import { DEFAULT_THINKING_LEVEL } from "./defaults.ts";
+import { DEFAULT_THINKING_LEVEL, isValidThinkingLevel } from "./defaults.ts";
 import type { ModelRuntime } from "./model-runtime.ts";
 
 /** Default model IDs for each known provider */

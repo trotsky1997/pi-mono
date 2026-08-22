@@ -34,7 +34,7 @@ describe("PiClient", () => {
 		await first.detach();
 		expect(first.attached).toBe(false);
 		expect(second.attached).toBe(true);
-		await expect(first.abort()).rejects.toBeInstanceOf(PiSessionDetachedError);
+		await expect(first.dispatch({ type: "abort" })).rejects.toBeInstanceOf(PiSessionDetachedError);
 	});
 
 	test("detaches a shared session only after its final lease is released", async () => {
@@ -154,7 +154,7 @@ describe("PiClient", () => {
 
 		const firstDetach = lease.detach();
 		const failedDetachRequest = requests.at(-1);
-		await expect(lease.abort()).rejects.toBeInstanceOf(PiSessionDetachedError);
+		await expect(lease.dispatch({ type: "abort" })).rejects.toBeInstanceOf(PiSessionDetachedError);
 		if (!failedDetachRequest) throw new Error("Missing detach request");
 		server.send({
 			type: "response",
@@ -252,10 +252,10 @@ describe("PiClient", () => {
 		});
 
 		const first = await client.attachSession("session-1");
-		expect(first.snapshot?.revision).toBe(10);
+		expect(first.view?.revision).toBe(10);
 		await first.detach();
 		const reopened = await client.attachSession("session-1");
 		expect(reopened).not.toBe(first);
-		expect(reopened.snapshot?.revision).toBe(0);
+		expect(reopened.view?.revision).toBe(0);
 	});
 });

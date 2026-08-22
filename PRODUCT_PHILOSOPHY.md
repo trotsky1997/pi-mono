@@ -149,11 +149,9 @@ Pi 不应规定：
 
 ## 当前事实
 
-当前可用的 Coding Agent 主要运行在 `AgentSession` 上。它已经提供模型调用、工具执行、消息队列、会话树、压缩、扩展和交互模式。
+当前 Coding Agent 的所有入口都通过 `RuntimePort` 驱动 `DurableRuntime`。模型、工具、重试、队列、压缩、分支、导航和外部效果共享同一个权威快照与回执模型；`CodingAgentHost` 只提供扩展、资源和默认工具等瞬态 Host 能力。
 
-新的 `AgentHarness` 定义了正确的耐久执行目标，包括 lane、操作记录、副作用恢复和统一快照，但当前核心执行路径仍是可编译脚手架。`prompt`、`resume`、`compact`、`watch` 和部分恢复路径尚未实现。
-
-因此，耐久 Harness 是产品承诺，不应被描述成已经完整交付的体验。
+旧 JSONL 会话只在启动时单向导入。新状态直接写入 Runtime JSONL，不再与旧会话树双写。
 
 Reflect 已经形成正确的能力架构：用极少的高频工具暴露一个大型、动态、按需发现的资源空间。它必须继续收敛为统一地址、统一方法、统一结果和统一错误语言，而不是扩张成模型需要记忆的内部操作系统。
 
@@ -194,7 +192,7 @@ prompt
 
 ### P0：收敛为一个运行时契约
 
-不能长期维护一个当前 `AgentSession` 产品和一个未来 `AgentHarness` 产品。选择一个行为契约，让 CLI、TUI、SDK、Server 和 Web 逐步共享它。
+CLI、TUI、SDK、Server 和 Web 必须继续共享 `RuntimePort` 的命令、快照和进度语义，不得重新引入入口专用执行循环。
 
 ### P1：建立模型体验评测
 

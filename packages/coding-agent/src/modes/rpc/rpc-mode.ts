@@ -7,12 +7,14 @@
  * Protocol:
  * - Commands: JSON objects with `type` field, optional `id` for correlation
  * - Responses: JSON objects with `type: "response"`, `command`, `success`, and optional `data`/`error`
- * - Events: AgentSessionEvent objects streamed as they occur
+ * - Events: Runtime updates streamed as they occur
  * - Extension UI: Extension UI requests are emitted, client responds with extension_ui_response
  */
 
 import * as crypto from "node:crypto";
-import type { AgentSessionRuntime } from "../../core/agent-session-runtime.ts";
+import { buildSessionContext, type AgentMessage } from "@earendil-works/pi-agent-core";
+import type { ImageContent } from "@earendil-works/pi-ai";
+import type { RuntimeHost } from "../../core/runtime-host.ts";
 import type {
 	ExtensionUIContext,
 	ExtensionUIDialogOptions,
@@ -25,9 +27,15 @@ import {
 	waitForRawStdoutBackpressure,
 	writeRawStdout,
 } from "../../core/output-guard.ts";
+import {
+	getRuntimeBranch,
+	getRuntimeSessionName,
+	getRuntimeTree,
+	getRuntimeUserMessages,
+} from "../../core/runtime-session-view.ts";
+import { exportRuntimeHostToHtml } from "../../export-html/runtime-host.ts";
 import { killTrackedDetachedChildren } from "../../utils/shell.ts";
 import { theme } from "../interactive/theme/theme.ts";
-import { toJsonEvent } from "../json-event.ts";
 import { attachJsonlLineReader, serializeJsonLine } from "./jsonl.ts";
 import type {
 	RpcCommand,
@@ -47,15 +55,22 @@ export type {
 	RpcSessionState,
 } from "./rpc-types.ts";
 
+function userMessage(text: string, images: ImageContent[] = []): AgentMessage {
+	return {
+		role: "user",
+		content: images.length === 0 ? text : [{ type: "text", text }, ...images],
+		timestamp: Date.now(),
+	};
+}
+
 /**
  * Run in RPC mode.
  * Listens for JSON commands on stdin, outputs events and responses on stdout.
  */
-export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<never> {
+export async function runRpcMode(runtimeHost: RuntimeHost): Promise<never> {
 	takeOverStdout();
-	let session = runtimeHost.session;
-	let unsubscribe: (() => void) | undefined;
-	let unsubscribeBackpressure: (() => void) | undefined;
+	let runtime = runtimeHost.runtime;
+	let unsubscribeRuntime: (() => void) | undefined;
 
 	const output = (obj: RpcResponse | RpcExtensionUIRequest | object) => {
 		writeRawStdout(serializeJsonLine(obj));
@@ -302,19 +317,19 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 	});
 
 	const rebindSession = async (): Promise<void> => {
-		session = runtimeHost.session;
-		await session.bindExtensions({
+		runtime = runtimeHost.runtime;
+		await runtimeHost.bindExtensions({
 			uiContext: createExtensionUIContext(),
 			mode: "rpc",
 			commandContextActions: {
-				waitForIdle: () => session.waitForIdle(),
+				waitForIdle: () => runtimeHost.waitForIdle(),
 				newSession: async (options) => runtimeHost.newSession(options),
 				fork: async (entryId, forkOptions) => {
 					const result = await runtimeHost.fork(entryId, forkOptions);
 					return { cancelled: result.cancelled };
 				},
 				navigateTree: async (targetId, options) => {
-					const result = await session.navigateTree(targetId, {
+					const result = await runtimeHost.navigate(targetId, {
 						summarize: options?.summarize,
 						customInstructions: options?.customInstructions,
 						replaceInstructions: options?.replaceInstructions,
@@ -326,7 +341,7 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 					return runtimeHost.switchSession(sessionPath, options);
 				},
 				reload: async () => {
-					await session.reload();
+					await runtimeHost.reload();
 				},
 			},
 			shutdownHandler: () => {
@@ -337,16 +352,12 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			},
 		});
 
-		unsubscribe?.();
-		unsubscribeBackpressure?.();
-		unsubscribe = session.subscribe((event) => {
-			output(toJsonEvent(event));
-			if (event.type === "agent_settled") {
+		unsubscribeRuntime?.();
+		unsubscribeRuntime = runtime.subscribe((update) => {
+			output({ type: "runtime_update", update });
+			if (update.type === "snapshot" && update.snapshot.state.status === "idle") {
 				void checkShutdownRequested();
 			}
-		});
-		unsubscribeBackpressure = session.agent.subscribe(async () => {
-			await waitForRawStdoutBackpressure();
 		});
 	};
 
@@ -379,41 +390,34 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			// =================================================================
 
 			case "prompt": {
-				// Start prompt handling immediately, but emit the authoritative response only after
-				// prompt preflight succeeds. Queued and immediately handled prompts also count as success.
-				let preflightSucceeded = false;
-				void session
-					.prompt(command.message, {
-						images: command.images,
-						streamingBehavior: command.streamingBehavior,
-						source: "rpc",
-						preflightResult: (didSucceed) => {
-							if (didSucceed) {
-								preflightSucceeded = true;
-								output(success(id, "prompt"));
-							}
-						},
-					})
-					.catch((e) => {
-						if (!preflightSucceeded) {
-							output(error(id, "prompt", e.message));
-						}
-					});
+				const message = userMessage(command.message, command.images);
+				void runtime
+					.dispatch(
+						command.streamingBehavior === "steer"
+							? { type: "steer", message }
+							: command.streamingBehavior === "followUp"
+								? { type: "follow_up", message }
+								: { type: "prompt", messages: [message] },
+					)
+					.then(
+						() => output(success(id, "prompt")),
+						(e: unknown) => output(error(id, "prompt", e instanceof Error ? e.message : String(e))),
+					);
 				return undefined;
 			}
 
 			case "steer": {
-				await session.steer(command.message, command.images);
+				await runtime.dispatch({ type: "steer", message: userMessage(command.message, command.images) });
 				return success(id, "steer");
 			}
 
 			case "follow_up": {
-				await session.followUp(command.message, command.images);
+				await runtime.dispatch({ type: "follow_up", message: userMessage(command.message, command.images) });
 				return success(id, "follow_up");
 			}
 
 			case "abort": {
-				await session.abort();
+				await runtime.dispatch({ type: "abort" });
 				return success(id, "abort");
 			}
 
@@ -431,19 +435,20 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			// =================================================================
 
 			case "get_state": {
+				const snapshot = await runtime.snapshot();
 				const state: RpcSessionState = {
-					model: session.model,
-					thinkingLevel: session.thinkingLevel,
-					isStreaming: session.isStreaming,
-					isCompacting: session.isCompacting,
-					steeringMode: session.steeringMode,
-					followUpMode: session.followUpMode,
-					sessionFile: session.sessionFile,
-					sessionId: session.sessionId,
-					sessionName: session.sessionName,
-					autoCompactionEnabled: session.autoCompactionEnabled,
-					messageCount: session.messages.length,
-					pendingMessageCount: session.pendingMessageCount,
+					model: runtimeHost.getModel(snapshot.state.model.provider, snapshot.state.model.modelId),
+					thinkingLevel: snapshot.state.thinkingLevel,
+					isStreaming: snapshot.state.status !== "idle",
+					isCompacting: snapshot.state.status === "compaction_effect_pending",
+					steeringMode: snapshot.state.steeringMode,
+					followUpMode: snapshot.state.followUpMode,
+					sessionFile: runtimeHost.sessionFile,
+					sessionId: runtimeHost.sessionId,
+					sessionName: getRuntimeSessionName(snapshot),
+					autoCompactionEnabled: snapshot.state.compaction.enabled,
+					messageCount: snapshot.entries.filter((entry) => entry.type === "message").length,
+					pendingMessageCount: snapshot.state.steering.length + snapshot.state.followUps.length,
 				};
 				return success(id, "get_state", state);
 			}
@@ -453,17 +458,17 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			// =================================================================
 
 			case "set_model": {
-				const models = session.modelRuntime.getAvailableSnapshot();
+				const models = runtimeHost.getAvailableModels();
 				const model = models.find((m) => m.provider === command.provider && m.id === command.modelId);
 				if (!model) {
 					return error(id, "set_model", `Model not found: ${command.provider}/${command.modelId}`);
 				}
-				await session.setModel(model);
+				await runtimeHost.setModel(command.provider, command.modelId);
 				return success(id, "set_model", model);
 			}
 
 			case "cycle_model": {
-				const result = await session.cycleModel();
+				const result = await runtimeHost.cycleModel();
 				if (!result) {
 					return success(id, "cycle_model", null);
 				}
@@ -471,7 +476,7 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			}
 
 			case "get_available_models": {
-				const models = session.modelRuntime.getAvailableSnapshot();
+				const models = runtimeHost.getAvailableModels();
 				return success(id, "get_available_models", { models });
 			}
 
@@ -480,12 +485,12 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			// =================================================================
 
 			case "set_thinking_level": {
-				session.setThinkingLevel(command.level);
+				await runtimeHost.setThinkingLevel(command.level);
 				return success(id, "set_thinking_level");
 			}
 
 			case "cycle_thinking_level": {
-				const level = session.cycleThinkingLevel();
+				const level = await runtimeHost.cycleThinkingLevel();
 				if (!level) {
 					return success(id, "cycle_thinking_level", null);
 				}
@@ -493,7 +498,7 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			}
 
 			case "get_available_thinking_levels": {
-				const levels = session.getAvailableThinkingLevels();
+				const levels = runtimeHost.getAvailableThinkingLevels();
 				return success(id, "get_available_thinking_levels", { levels });
 			}
 
@@ -502,12 +507,12 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			// =================================================================
 
 			case "set_steering_mode": {
-				session.setSteeringMode(command.mode);
+				await runtimeHost.setSteeringMode(command.mode);
 				return success(id, "set_steering_mode");
 			}
 
 			case "set_follow_up_mode": {
-				session.setFollowUpMode(command.mode);
+				await runtimeHost.setFollowUpMode(command.mode);
 				return success(id, "set_follow_up_mode");
 			}
 
@@ -516,12 +521,12 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			// =================================================================
 
 			case "compact": {
-				const result = await session.compact(command.customInstructions);
+				const result = await runtime.dispatch({ type: "compact", customInstructions: command.customInstructions });
 				return success(id, "compact", result);
 			}
 
 			case "set_auto_compaction": {
-				session.setAutoCompactionEnabled(command.enabled);
+				await runtimeHost.setAutoCompactionEnabled(command.enabled);
 				return success(id, "set_auto_compaction");
 			}
 
@@ -530,12 +535,12 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			// =================================================================
 
 			case "set_auto_retry": {
-				session.setAutoRetryEnabled(command.enabled);
+				await runtimeHost.setAutoRetryEnabled(command.enabled);
 				return success(id, "set_auto_retry");
 			}
 
 			case "abort_retry": {
-				session.abortRetry();
+				await runtimeHost.abortRetry();
 				return success(id, "abort_retry");
 			}
 
@@ -544,30 +549,15 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			// =================================================================
 
 			case "bash": {
-				const eventResult = await session.extensionRunner.emitUserBash({
-					type: "user_bash",
-					command: command.command,
-					excludeFromContext: command.excludeFromContext ?? false,
-					cwd: session.sessionManager.getCwd(),
-				});
-
-				if (eventResult?.result) {
-					session.recordBashResult(command.command, eventResult.result, {
-						excludeFromContext: command.excludeFromContext,
-					});
-					return success(id, "bash", eventResult.result);
-				}
-
-				const result = await session.executeBash(command.command, undefined, {
+				const result = await runtimeHost.executeBash(command.command, undefined, {
 					excludeFromContext: command.excludeFromContext,
 					id,
-					operations: eventResult?.operations,
 				});
 				return success(id, "bash", result);
 			}
 
 			case "abort_bash": {
-				session.abortBash();
+				runtimeHost.abortBash();
 				return success(id, "abort_bash");
 			}
 
@@ -576,12 +566,16 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			// =================================================================
 
 			case "get_session_stats": {
-				const stats = session.getSessionStats();
+				const stats = await runtimeHost.stats();
 				return success(id, "get_session_stats", stats);
 			}
 
 			case "export_html": {
-				const path = await session.exportToHtml(command.outputPath);
+				const path = await runtimeHost.executeExternalEffect(
+					"session_export",
+					{ format: "html", path: command.outputPath ?? null },
+					() => exportRuntimeHostToHtml(runtimeHost, command.outputPath),
+				);
 				return success(id, "export_html", { path });
 			}
 
@@ -602,7 +596,7 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			}
 
 			case "clone": {
-				const leafId = session.sessionManager.getLeafId();
+				const leafId = (await runtime.snapshot()).leafId;
 				if (!leafId) {
 					return error(id, "clone", "Cannot clone session: no current entry selected");
 				}
@@ -614,13 +608,13 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			}
 
 			case "get_fork_messages": {
-				const messages = session.getUserMessagesForForking();
+				const messages = getRuntimeUserMessages(await runtime.snapshot());
 				return success(id, "get_fork_messages", { messages });
 			}
 
 			case "get_entries": {
-				const sessionManager = session.sessionManager;
-				let entries = sessionManager.getEntries();
+				const snapshot = await runtime.snapshot();
+				let entries = snapshot.entries;
 				if (command.since !== undefined) {
 					const sinceIndex = entries.findIndex((e) => e.id === command.since);
 					if (sinceIndex === -1) {
@@ -628,16 +622,16 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 					}
 					entries = entries.slice(sinceIndex + 1);
 				}
-				return success(id, "get_entries", { entries, leafId: sessionManager.getLeafId() });
+				return success(id, "get_entries", { entries, leafId: snapshot.leafId });
 			}
 
 			case "get_tree": {
-				const sessionManager = session.sessionManager;
-				return success(id, "get_tree", { tree: sessionManager.getTree(), leafId: sessionManager.getLeafId() });
+				const snapshot = await runtime.snapshot();
+				return success(id, "get_tree", { tree: getRuntimeTree(snapshot), leafId: snapshot.leafId });
 			}
 
 			case "get_last_assistant_text": {
-				const text = session.getLastAssistantText();
+				const text = await runtimeHost.lastAssistantText();
 				return success(id, "get_last_assistant_text", { text });
 			}
 
@@ -646,7 +640,7 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 				if (!name) {
 					return error(id, "set_session_name", "Session name cannot be empty");
 				}
-				session.setSessionName(name);
+				await runtime.dispatch({ type: "set_name", name });
 				return success(id, "set_session_name");
 			}
 
@@ -655,7 +649,8 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			// =================================================================
 
 			case "get_messages": {
-				return success(id, "get_messages", { messages: session.messages });
+				const snapshot = await runtime.snapshot();
+				return success(id, "get_messages", { messages: buildSessionContext(getRuntimeBranch(snapshot)).messages });
 			}
 
 			// =================================================================
@@ -665,7 +660,7 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			case "get_commands": {
 				const commands: RpcSlashCommand[] = [];
 
-				for (const command of session.extensionRunner.getRegisteredCommands()) {
+				for (const command of runtimeHost.getRegisteredCommands()) {
 					commands.push({
 						name: command.invocationName,
 						description: command.description,
@@ -674,7 +669,7 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 					});
 				}
 
-				for (const skill of session.resourceLoader.getSkills().skills) {
+				for (const skill of runtimeHost.getSkills()) {
 					commands.push({
 						name: `skill:${skill.name}`,
 						description: skill.description,
@@ -707,8 +702,7 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 		for (const cleanup of signalCleanupHandlers) {
 			cleanup();
 		}
-		unsubscribe?.();
-		unsubscribeBackpressure?.();
+		unsubscribeRuntime?.();
 		await runtimeHost.dispose();
 		detachInput();
 		process.stdin.pause();

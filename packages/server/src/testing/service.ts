@@ -7,14 +7,18 @@ import type {
 	ThinkingLevel,
 	TranscriptProgress,
 } from "@earendil-works/pi-protocol";
-import { PiServerError } from "../errors.ts";
 import type {
-	CreateSessionOptions,
-	PiServerService,
-	PiSessionRuntime,
-	PiSessionRuntimeEvent,
-	PromptInput,
-} from "../types.ts";
+	DurableRuntimeState,
+	RuntimeCommand,
+	RuntimePort,
+	RuntimeProgress,
+	RuntimeResult,
+	RuntimeSnapshot,
+	RuntimeUpdate,
+} from "@earendil-works/pi-agent-core";
+import { contentText } from "@earendil-works/pi-ai";
+import { PiServerError } from "../errors.ts";
+import type { CreateSessionOptions, PiServerService, PiSessionRuntime } from "../types.ts";
 
 export const TEST_MODEL: ModelMetadata = {
 	provider: "test",
@@ -51,27 +55,121 @@ interface StoredSession {
 
 export class TestSessionRuntime implements PiSessionRuntime {
 	readonly disposed = new Deferred<void>();
+	readonly port: RuntimePort;
 	disposeCount = 0;
-	readonly steers: PromptInput[] = [];
+	readonly steers: { text: string }[] = [];
 	private readonly stored: StoredSession;
 	private readonly onDispose: () => void;
-	private readonly listeners = new Set<(event: PiSessionRuntimeEvent) => void>();
-	private pendingPrompt?: { input: PromptInput; done: Deferred<"complete" | "aborted"> };
+	private readonly listeners = new Set<(event: RuntimeUpdate) => void>();
+	private readonly errorListeners = new Set<(error: PiServerError) => void>();
+	private pendingProgress: TranscriptProgress | undefined;
+	private pendingPrompt?: { input: { text: string }; done: Deferred<"complete" | "aborted"> };
 
 	constructor(stored: StoredSession, onDispose: () => void) {
 		this.stored = stored;
 		this.onDispose = onDispose;
+		this.port = {
+			dispatch: (command) => this.dispatch(command),
+			snapshot: async () => this.runtimeSnapshot(),
+			subscribe: (listener) => {
+				this.listeners.add(listener);
+				return () => this.listeners.delete(listener);
+			},
+			close: () => this.dispose(),
+		};
 	}
 
 	snapshot(): SessionSnapshot {
 		return structuredClone(this.stored.snapshot);
 	}
 
+	present(_snapshot: RuntimeSnapshot): SessionSnapshot {
+		return this.snapshot();
+	}
+
+	presentProgress(_progress: RuntimeProgress): TranscriptProgress | undefined {
+		return this.pendingProgress;
+	}
+
+	subscribeErrors(listener: (error: PiServerError) => void): () => void {
+		this.errorListeners.add(listener);
+		return () => this.errorListeners.delete(listener);
+	}
+
 	getPhase(): SessionPhase {
 		return this.stored.snapshot.phase;
 	}
 
-	async prompt(input: PromptInput): Promise<void> {
+	private async dispatch(command: RuntimeCommand): Promise<RuntimeResult> {
+		switch (command.type) {
+			case "prompt": {
+				if (command.messages.length !== 1 || command.messages[0]?.role !== "user") {
+					throw new PiServerError("invalid_request", "Test runtime requires one user prompt");
+				}
+				await this.prompt({ text: contentText(command.messages[0].content) });
+				break;
+			}
+			case "steer":
+				if (command.message.role !== "user") {
+					throw new PiServerError("invalid_request", "Test runtime requires a user steering message");
+				}
+				await this.steer({ text: contentText(command.message.content) });
+				break;
+			case "follow_up":
+				if (command.message.role !== "user") {
+					throw new PiServerError("invalid_request", "Test runtime requires a user follow-up message");
+				}
+				await this.steer({ text: contentText(command.message.content) });
+				break;
+			case "abort":
+				await this.abort();
+				break;
+			case "set_model":
+				await this.setModel({ provider: command.provider, id: command.modelId });
+				break;
+			case "set_thinking":
+				await this.setThinking(command.level);
+				break;
+			case "resume":
+				break;
+			case "compact":
+			case "navigate":
+				throw new PiServerError("not_implemented", `Test runtime does not implement ${command.type}`);
+		}
+		return { snapshot: this.runtimeSnapshot() };
+	}
+
+	private runtimeSnapshot(): RuntimeSnapshot {
+		const configuration = {
+			model: { provider: this.stored.snapshot.model.provider, modelId: this.stored.snapshot.model.id },
+			thinkingLevel: this.stored.snapshot.thinkingLevel,
+			systemPrompt: "test",
+			steering: [],
+			followUps: [],
+			steeringMode: "one-at-a-time" as const,
+			followUpMode: "one-at-a-time" as const,
+			retry: { enabled: false, maxRetries: 0, baseDelayMs: 0 },
+			retryAttempt: 0,
+			excludedModelEntryIds: [],
+			compaction: { enabled: false, reserveTokens: 16_384, keepRecentTokens: 20_000 },
+			overflowRecoveryAttempted: false,
+			toolExecution: "sequential" as const,
+			activeTools: [],
+		};
+		const state: DurableRuntimeState =
+			this.getPhase() === "idle"
+				? { ...configuration, status: "idle" }
+				: { ...configuration, status: "need_model", operationId: "test-operation" };
+		return {
+			revision: this.stored.snapshot.revision,
+			state,
+			entries: [],
+			leafId: null,
+			receipts: [],
+		};
+	}
+
+	async prompt(input: { text: string }): Promise<void> {
 		if (this.getPhase() !== "idle") throw new PiServerError("busy", "A prompt is already running");
 		const done = new Deferred<"complete" | "aborted">();
 		this.pendingPrompt = { input, done };
@@ -115,7 +213,7 @@ export class TestSessionRuntime implements PiSessionRuntime {
 		this.pendingPrompt = undefined;
 	}
 
-	async steer(input: PromptInput): Promise<void> {
+	async steer(input: { text: string }): Promise<void> {
 		if (this.getPhase() === "idle") throw new PiServerError("busy", "There is no active prompt to steer");
 		this.steers.push(input);
 		this.update({
@@ -147,13 +245,10 @@ export class TestSessionRuntime implements PiSessionRuntime {
 		this.update({ thinkingLevel });
 	}
 
-	subscribe(listener: (event: PiSessionRuntimeEvent) => void): () => void {
-		this.listeners.add(listener);
-		return () => this.listeners.delete(listener);
-	}
-
 	async dispose(): Promise<void> {
 		this.disposeCount += 1;
+		this.listeners.clear();
+		this.errorListeners.clear();
 		this.onDispose();
 		this.disposed.resolve(undefined);
 	}
@@ -168,15 +263,29 @@ export class TestSessionRuntime implements PiSessionRuntime {
 	}
 
 	emitProgress(progress: TranscriptProgress): void {
-		for (const listener of this.listeners) listener({ type: "progress", progress });
+		this.pendingProgress = progress;
+		for (const listener of this.listeners) {
+			listener({
+				type: "progress",
+				progress: {
+					type: "model_delta",
+					operationId: "test-operation",
+					messageId: "test-message",
+					contentIndex: 0,
+					kind: "text",
+					delta: "",
+				},
+			});
+		}
 	}
 
 	emitError(error: PiServerError): void {
-		for (const listener of this.listeners) listener({ type: "error", error });
+		for (const listener of this.errorListeners) listener(error);
 	}
 
 	emitSnapshot(): void {
-		for (const listener of this.listeners) listener({ type: "snapshot" });
+		const snapshot = this.runtimeSnapshot();
+		for (const listener of this.listeners) listener({ type: "snapshot", snapshot });
 	}
 
 	private update(updates: Partial<SessionSnapshot>): void {

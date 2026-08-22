@@ -12,18 +12,7 @@ export {
 	getReadmePath,
 	VERSION,
 } from "./config.ts";
-export {
-	AgentSession,
-	type AgentSessionConfig,
-	type AgentSessionEvent,
-	type AgentSessionEventListener,
-	type ModelCycleResult,
-	type ParsedSkillBlock,
-	type PromptOptions,
-	type ReloadOptions,
-	parseSkillBlock,
-	type SessionStats,
-} from "./core/agent-session.ts";
+export { type ParsedSkillBlock, parseSkillBlock } from "./core/skill-block.ts";
 export { readStoredCredential } from "./core/auth-storage.ts";
 export {
 	CodeIntelligenceService,
@@ -31,31 +20,6 @@ export {
 	type FileCommandResult,
 	type LspStatus,
 } from "./core/code-intelligence.ts";
-// Compaction
-export {
-	type BranchPreparation,
-	type BranchSummaryResult,
-	type CacheFriendlySummaryOptions,
-	type CollectEntriesResult,
-	type CompactionResult,
-	type CutPointResult,
-	calculateContextTokens,
-	collectEntriesForBranchSummary,
-	compact,
-	DEFAULT_COMPACTION_SETTINGS,
-	estimateTokens,
-	type FileOperations,
-	findCutPoint,
-	findTurnStartIndex,
-	type GenerateBranchSummaryOptions,
-	generateBranchSummary,
-	generateSummary,
-	generateSummaryWithUsage,
-	getLastAssistantUsage,
-	prepareBranchEntries,
-	serializeConversation,
-	shouldCompact,
-} from "./core/compaction/index.ts";
 export { createEventBus, type EventBus, type EventBusController } from "./core/event-bus.ts";
 export {
 	type HookEffectSink,
@@ -245,54 +209,32 @@ export {
 	ReflectResourceHost,
 	type ReflectHostedResource,
 } from "./core/reflect-resource-host.ts";
-// SDK for programmatic usage
 export {
-	AgentSessionRuntime,
-	type AgentSessionRuntimeDiagnostic,
-	type AgentSessionServices,
-	type CreateAgentSessionFromServicesOptions,
-	type CreateAgentSessionOptions,
-	type CreateAgentSessionResult,
-	type CreateAgentSessionRuntimeFactory,
-	type CreateAgentSessionRuntimeResult,
-	type CreateAgentSessionServicesOptions,
-	// Factory
-	createAgentSession,
-	createAgentSessionFromServices,
-	createAgentSessionRuntime,
-	createAgentSessionServices,
-	createBashTool,
-	// Tool factories (for custom cwd)
-	createCodingTools,
-	createEditTool,
-	createWriteTool,
-} from "./core/sdk.ts";
+	getRuntimeBranch,
+	getRuntimeLastAssistantText,
+	getRuntimeSessionStats,
+	getRuntimeSessionName,
+	getRuntimeTree,
+	getRuntimeUserMessages,
+	getRuntimeWorkspaceHeads,
+	type RuntimeSessionStats,
+	type SessionStats,
+	type RuntimeTreeNode,
+	type RuntimeWorkspaceHead,
+} from "./core/runtime-session-view.ts";
+// Runtime SDK
+export { createRuntime, type CreateRuntimeOptions } from "./core/runtime-sdk.ts";
 export {
-	type BranchSummaryEntry,
-	buildContextEntries,
-	buildSessionContext,
-	type CompactionEntry,
-	CURRENT_SESSION_VERSION,
-	type CustomEntry,
-	type CustomMessageEntry,
-	type FileEntry,
-	getLatestCompactionEntry,
-	type ModelChangeEntry,
-	migrateSessionEntries,
-	type NewSessionOptions,
-	parseSessionEntries,
-	type SessionContext,
-	type SessionEntry,
-	type SessionEntryBase,
-	type SessionHeader,
-	type SessionInfo,
-	type SessionInfoEntry,
-	SessionManager,
-	type SessionMessageEntry,
-	type SessionTreeNode,
-	sessionEntryToContextMessages,
-	type ThinkingLevelChangeEntry,
-} from "./core/session-manager.ts";
+	RuntimeCommandError,
+	type RuntimeCommand,
+	type RuntimePort,
+	type RuntimeProgress,
+	type RuntimeResult,
+	type RuntimeSnapshot,
+	type RuntimeTerminalOutcome,
+	type RuntimeUpdate,
+} from "@earendil-works/pi-agent-core";
+export { createBashTool, createCodingTools, createEditTool, createWriteTool } from "./core/sdk.ts";
 export {
 	type CompactionSettings,
 	type DefaultProjectTrust,
@@ -355,13 +297,9 @@ export {
 } from "./core/trust-manager.ts";
 // Main entry point
 export { type MainOptions, main } from "./main.ts";
-// Run modes for programmatic SDK usage
+// RPC transport client
 export {
-	InteractiveMode,
-	type InteractiveModeOptions,
-	type JsonAgentSessionEvent,
 	type ModelInfo,
-	type PrintModeOptions,
 	RpcClient,
 	type RpcClientOptions,
 	type RpcCommand,
@@ -370,8 +308,6 @@ export {
 	type RpcExtensionUIResponse,
 	type RpcResponse,
 	type RpcSessionState,
-	runPrintMode,
-	runRpcMode,
 } from "./modes/index.ts";
 // UI components for extensions
 export {
@@ -388,6 +324,7 @@ export {
 	ExtensionInputComponent,
 	ExtensionSelectorComponent,
 	FooterComponent,
+	type FooterRuntimeView,
 	keyHint,
 	keyText,
 	LoginDialogComponent,
@@ -419,9 +356,9 @@ export {
 	getSettingsListTheme,
 	highlightCode,
 	initTheme,
-	Theme,
 	type ThemeColor,
 } from "./modes/interactive/theme/theme.ts";
+export type { UiTheme as Theme } from "./ui-theme.ts";
 // Clipboard utilities
 export { copyToClipboard } from "./utils/clipboard.ts";
 export { parseFrontmatter, stripFrontmatter } from "./utils/frontmatter.ts";

@@ -262,7 +262,7 @@ When multiple sources specify a session directory, precedence is `--session-dir`
 
 ### Resources
 
-These settings define where to load extensions, skills, and prompts from.
+These settings define where to load extensions and skills from. System prompts are managed separately through `SYSTEM.md`, `APPEND_SYSTEM.md`, and their CLI flags.
 
 Paths in `~/.pi/agent/settings.json` resolve relative to `~/.pi/agent`. Paths in `.pi/settings.json` resolve relative to `.pi`. Absolute paths and `~` are supported.
 

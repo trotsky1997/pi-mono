@@ -1,13 +1,9 @@
 import { stripVTControlCharacters } from "node:util";
+import type { Entry, MessageEntry, ModelChangeEntry } from "@earendil-works/pi-agent-core";
 import { setKeybindings, visibleWidth } from "@earendil-works/pi-tui";
 import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import { KeybindingsManager } from "../src/core/keybindings.ts";
-import type {
-	ModelChangeEntry,
-	SessionEntry,
-	SessionMessageEntry,
-	SessionTreeNode,
-} from "../src/core/session-manager.ts";
+import type { RuntimeTreeNode } from "../src/core/runtime-session-view.ts";
 import { TreeSelectorComponent } from "../src/modes/interactive/components/tree-selector.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
 
@@ -21,23 +17,25 @@ beforeEach(() => {
 });
 
 // Helper to create a user message entry
-function userMessage(id: string, parentId: string | null, content: string): SessionMessageEntry {
+function userMessage(id: string, parentId: string | null, content: string): MessageEntry {
 	return {
 		type: "message",
 		id,
 		parentId,
-		timestamp: new Date().toISOString(),
+		seq: 0,
+		timestamp: Date.now(),
 		message: { role: "user", content, timestamp: Date.now() },
 	};
 }
 
 // Helper to create an assistant message entry
-function assistantMessage(id: string, parentId: string | null, text: string): SessionMessageEntry {
+function assistantMessage(id: string, parentId: string | null, text: string): MessageEntry {
 	return {
 		type: "message",
 		id,
 		parentId,
-		timestamp: new Date().toISOString(),
+		seq: 0,
+		timestamp: Date.now(),
 		message: {
 			role: "assistant",
 			content: [{ type: "text", text }],
@@ -59,12 +57,13 @@ function assistantMessage(id: string, parentId: string | null, text: string): Se
 }
 
 // Helper to create a tool-call-only assistant message (filtered out in default mode)
-function toolCallOnlyAssistant(id: string, parentId: string | null): SessionMessageEntry {
+function toolCallOnlyAssistant(id: string, parentId: string | null): MessageEntry {
 	return {
 		type: "message",
 		id,
 		parentId,
-		timestamp: new Date().toISOString(),
+		seq: 0,
+		timestamp: Date.now(),
 		message: {
 			role: "assistant",
 			content: [{ type: "toolCall", id: `tc-${id}`, name: "read", arguments: { path: "test.ts" } }],
@@ -91,27 +90,28 @@ function modelChange(id: string, parentId: string | null): ModelChangeEntry {
 		type: "model_change",
 		id,
 		parentId,
-		timestamp: new Date().toISOString(),
+		seq: 0,
+		timestamp: Date.now(),
 		provider: "anthropic",
 		modelId: "claude-sonnet-4",
 	};
 }
 
 // Helper to build a tree from entries using parentId relationships
-function buildTree(entries: Array<SessionEntry>): SessionTreeNode[] {
+function buildTree(entries: Entry[]): RuntimeTreeNode[] {
 	if (entries.length === 0) return [];
 
-	const nodes: SessionTreeNode[] = entries.map((entry) => ({
-		entry,
+	const nodes: RuntimeTreeNode[] = entries.map((entry, index) => ({
+		entry: { ...entry, seq: index + 1 },
 		children: [],
 	}));
 
-	const byId = new Map<string, SessionTreeNode>();
+	const byId = new Map<string, RuntimeTreeNode>();
 	for (const node of nodes) {
 		byId.set(node.entry.id, node);
 	}
 
-	const roots: SessionTreeNode[] = [];
+	const roots: RuntimeTreeNode[] = [];
 	for (const node of nodes) {
 		if (node.entry.parentId === null) {
 			roots.push(node);
@@ -166,7 +166,8 @@ describe("TreeSelectorComponent", () => {
 					type: "thinking_level_change" as const,
 					id: "thinking-1",
 					parentId: "user-2",
-					timestamp: new Date().toISOString(),
+					seq: 0,
+					timestamp: Date.now(),
 					thinkingLevel: "high",
 				},
 				userMessage("user-3", "asst-1", "sibling branch"),
@@ -301,7 +302,7 @@ describe("TreeSelectorComponent", () => {
 			const tree = buildTree(entries);
 			const labelDate = new Date(2026, 2, 28, 14, 32, 0);
 			tree[0]!.label = "checkpoint";
-			tree[0]!.labelTimestamp = labelDate.toISOString();
+			tree[0]!.labelTimestamp = labelDate.getTime();
 
 			const selector = new TreeSelectorComponent(
 				tree,
@@ -418,7 +419,7 @@ describe("TreeSelectorComponent", () => {
 		// Foldable nodes: user-1 (root), user-3a (segment start), user-3b (segment start)
 
 		function buildBranchingTree() {
-			const entries: SessionEntry[] = [
+			const entries: Entry[] = [
 				userMessage("user-1", null, "first message"),
 				assistantMessage("asst-1", "user-1", "response 1"),
 				userMessage("user-2", "asst-1", "second message"),
@@ -568,7 +569,7 @@ describe("TreeSelectorComponent", () => {
 		});
 
 		test("fold and navigate with multiple roots", () => {
-			const entries: SessionEntry[] = [
+			const entries: Entry[] = [
 				userMessage("user-1", null, "first root"),
 				assistantMessage("asst-1", "user-1", "response 1"),
 				userMessage("user-2", null, "second root"),
@@ -610,7 +611,7 @@ describe("TreeSelectorComponent", () => {
 
 		test("folding root hides descendants even when intermediate nodes are filtered out", () => {
 			// user-1 → toolCallOnly-1 (filtered out) → user-2 → asst-2
-			const entries: SessionEntry[] = [
+			const entries: Entry[] = [
 				userMessage("user-1", null, "hello"),
 				toolCallOnlyAssistant("tool-asst-1", "user-1"),
 				userMessage("user-2", "tool-asst-1", "follow up"),

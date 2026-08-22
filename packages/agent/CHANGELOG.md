@@ -4,8 +4,13 @@
 
 ### Breaking Changes
 
+- Removed the `Agent`, low-level agent-loop, default stream-function compatibility APIs, and their loop-specific option types. Use `DurableRuntime` through `RuntimePort`.
 - Removed prompt-template loading, formatting, resource types, and exports from the harness API.
 - Removed the built-in `read` harness tool and its public factory and types. Use `bash` or an application-defined tool for file reads.
+
+### Added
+
+- Added the durable runtime command, snapshot, state, effect receipt, store, and port contracts with in-memory and JSONL single-writer stores plus a recoverable streaming-model, retry, compaction, branch/navigation, serial/parallel-tool, extension-hook, cancellation, steering, and follow-up interpreter.
 
 ## [0.84.2] - 2026-08-14
 

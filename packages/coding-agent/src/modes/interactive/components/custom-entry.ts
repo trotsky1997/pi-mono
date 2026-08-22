@@ -1,7 +1,7 @@
 import type { Component } from "@earendil-works/pi-tui";
 import { Box, Container, Spacer, Text } from "@earendil-works/pi-tui";
 import type { EntryRenderer } from "../../../core/extensions/types.ts";
-import type { CustomEntry } from "../../../core/session-manager.ts";
+import type { CustomEntry } from "../../../core/runtime-host.ts";
 import { theme } from "../theme/theme.ts";
 
 /**

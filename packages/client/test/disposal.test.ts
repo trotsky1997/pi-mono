@@ -38,7 +38,7 @@ describe("PiClient disposal", () => {
 		expect(client.connected).toBe(false);
 		expect(handle.attached).toBe(false);
 		await expect(pending).rejects.toBeInstanceOf(PiClientDisposedError);
-		await expect(handle.prompt("after disposal")).rejects.toBeInstanceOf(PiClientDisposedError);
+		await expect(handle.dispatch({ type: "abort" })).rejects.toBeInstanceOf(PiClientDisposedError);
 		await firstDisposal;
 	});
 

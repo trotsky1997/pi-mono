@@ -75,7 +75,7 @@ export class ClientState {
 	}
 
 	applyResult(result: CommandResult): void {
-		if (result.command === "list") return;
+		if (result.command === "list" || result.command === "runtime_snapshot") return;
 		if (result.command === "detach") {
 			this.#attachedSessionIds.delete(result.sessionId);
 			const snapshot = this.#sessionSnapshots.get(result.sessionId);
@@ -151,6 +151,8 @@ function addMappedListener<T>(
 
 function getEventSessionId(event: ServerEvent): string | undefined {
 	if (event.type === "session_snapshot") return event.snapshot.id;
-	if (event.type === "session_progress" || event.type === "session_removed") return event.sessionId;
+	if (event.type === "session_progress" || event.type === "runtime_update" || event.type === "session_removed") {
+		return event.sessionId;
+	}
 	return undefined;
 }

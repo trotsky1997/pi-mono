@@ -22,7 +22,7 @@ import {
 	type CompactionEntry,
 	type SessionEntry,
 	sessionEntryToContextMessages,
-} from "../session-manager.ts";
+} from "../session-target.ts";
 import {
 	computeFileLists,
 	createFileOps,
@@ -123,7 +123,7 @@ function collectSourceMessages(
 	return messages;
 }
 
-/** Result from compact() - SessionManager adds uuid/parentUuid when saving */
+/** Result from compact() - SessionTarget adds uuid/parentUuid when saving */
 export interface CompactionResult<T = unknown> {
 	summary: string;
 	firstKeptEntryId: string;
@@ -985,7 +985,7 @@ Be concise. Focus on what's needed to understand the kept suffix.`;
 
 /**
  * Generate summaries for compaction using prepared data.
- * Returns CompactionResult - SessionManager adds uuid/parentUuid when saving.
+ * Returns CompactionResult - SessionTarget adds uuid/parentUuid when saving.
  *
  * @param preparation - Pre-calculated preparation from prepareCompaction()
  * @param customInstructions - Optional custom focus for the summary

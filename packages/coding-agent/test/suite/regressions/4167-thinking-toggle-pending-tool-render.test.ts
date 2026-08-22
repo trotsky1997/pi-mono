@@ -2,10 +2,9 @@ import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { AssistantMessage, ToolResultMessage, Usage } from "@earendil-works/pi-ai";
 import { Container, Text, type TUI } from "@earendil-works/pi-tui";
 import { beforeAll, describe, expect, test, vi } from "vite-plus/test";
-import type { AgentSessionEvent } from "../../../src/core/agent-session.ts";
-import type { SessionEntry } from "../../../src/core/session-manager.ts";
 import type { ToolExecutionComponent } from "../../../src/modes/interactive/components/tool-execution.ts";
 import { InteractiveMode } from "../../../src/modes/interactive/interactive-mode.ts";
+import type { RuntimeViewEvent } from "../../../src/modes/interactive/runtime-event-presenter.ts";
 import { initTheme } from "../../../src/modes/interactive/theme/theme.ts";
 import { stripAnsi } from "../../../src/utils/ansi.ts";
 
@@ -43,10 +42,10 @@ type RenderSessionContextThis = {
 		getImageWidthCells(): number;
 		getShowCacheMissNotices(): boolean;
 	};
-	sessionManager: { getCwd(): string; getEntries(): SessionEntry[] };
+	settingsView: { showCacheMissNotices: boolean };
+	runtimeHost: { cwd: string };
 	session: {
 		retryAttempt: number;
-		modelRegistry: { find(provider: string, modelId: string): undefined };
 	};
 	toolOutputExpanded: boolean;
 	isInitialized: boolean;
@@ -56,13 +55,7 @@ type RenderSessionContextThis = {
 	renderSessionItems: RenderSessionItems;
 };
 
-type RenderSessionEntries = (
-	this: RenderSessionContextThis,
-	entries: SessionEntry[],
-	options?: { updateFooter?: boolean; populateHistory?: boolean },
-) => void;
-
-type HandleEvent = (this: RenderSessionContextThis, event: AgentSessionEvent) => Promise<void>;
+type HandleEvent = (this: RenderSessionContextThis, event: RuntimeViewEvent) => Promise<void>;
 
 function createFakeInteractiveModeThis(): RenderSessionContextThis {
 	const chatContainer = new Container();
@@ -76,8 +69,9 @@ function createFakeInteractiveModeThis(): RenderSessionContextThis {
 			getImageWidthCells: () => 60,
 			getShowCacheMissNotices: () => false,
 		},
-		sessionManager: { getCwd: () => process.cwd(), getEntries: () => [] },
-		session: { retryAttempt: 0, modelRegistry: { find: () => undefined } },
+		settingsView: { showCacheMissNotices: false },
+		runtimeHost: { cwd: process.cwd() },
+		session: { retryAttempt: 0 },
 		toolOutputExpanded: false,
 		isInitialized: true,
 		updateEditorBorderColor: vi.fn(),
@@ -121,38 +115,22 @@ function createToolResultMessage(text: string): ToolResultMessage {
 	};
 }
 
-function createSessionEntries(messages: AgentMessage[]): SessionEntry[] {
-	let parentId: string | null = null;
-	return messages.map((message, index) => {
-		const entry: SessionEntry = {
-			type: "message",
-			id: `entry-${index}`,
-			parentId,
-			timestamp: new Date().toISOString(),
-			message,
-		};
-		parentId = entry.id;
-		return entry;
-	});
-}
-
 function renderChat(container: Container): string {
 	return stripAnsi(container.render(120).join("\n"));
 }
 
-describe("InteractiveMode.renderSessionEntries", () => {
+describe("InteractiveMode.renderSessionItems", () => {
 	beforeAll(() => {
 		initTheme();
 	});
 
 	test("keeps unresolved rendered tool calls registered for live completion events", async () => {
 		const fakeThis = createFakeInteractiveModeThis();
-		const renderSessionEntries = (
-			InteractiveMode.prototype as unknown as { renderSessionEntries: RenderSessionEntries }
-		).renderSessionEntries;
+		const renderSessionItems = (InteractiveMode.prototype as unknown as { renderSessionItems: RenderSessionItems })
+			.renderSessionItems;
 		const handleEvent = (InteractiveMode.prototype as unknown as { handleEvent: HandleEvent }).handleEvent;
 
-		renderSessionEntries.call(fakeThis, createSessionEntries([createAssistantToolCallMessage()]));
+		renderSessionItems.call(fakeThis, [createAssistantToolCallMessage()]);
 
 		expect(fakeThis.pendingTools.has(TOOL_CALL_ID)).toBe(true);
 
@@ -170,14 +148,13 @@ describe("InteractiveMode.renderSessionEntries", () => {
 
 	test("does not keep completed historical tool calls registered as pending", () => {
 		const fakeThis = createFakeInteractiveModeThis();
-		const renderSessionEntries = (
-			InteractiveMode.prototype as unknown as { renderSessionEntries: RenderSessionEntries }
-		).renderSessionEntries;
+		const renderSessionItems = (InteractiveMode.prototype as unknown as { renderSessionItems: RenderSessionItems })
+			.renderSessionItems;
 
-		renderSessionEntries.call(
-			fakeThis,
-			createSessionEntries([createAssistantToolCallMessage(), createToolResultMessage("HISTORICAL_RESULT")]),
-		);
+		renderSessionItems.call(fakeThis, [
+			createAssistantToolCallMessage(),
+			createToolResultMessage("HISTORICAL_RESULT"),
+		]);
 
 		expect(fakeThis.pendingTools.size).toBe(0);
 		expect(renderChat(fakeThis.chatContainer)).toContain("HISTORICAL_RESULT");

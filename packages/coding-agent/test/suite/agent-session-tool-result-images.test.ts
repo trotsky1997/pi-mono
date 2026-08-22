@@ -24,7 +24,7 @@ const screenshotTool: AgentTool = {
 	}),
 };
 
-describe("AgentSession tool result images", () => {
+describe("CodingAgentHost tool result images", () => {
 	const harnesses: Harness[] = [];
 
 	afterEach(() => {
@@ -45,7 +45,7 @@ describe("AgentSession tool result images", () => {
 			fauxAssistantMessage("done"),
 		]);
 
-		await harness.session.prompt("take a screenshot");
+		await harness.prompt("take a screenshot");
 
 		expect(normalizeToolResultImages).toHaveBeenCalledWith(expect.any(Array), {
 			autoResizeImages: false,

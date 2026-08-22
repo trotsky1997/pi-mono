@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { createExtensionRuntime } from "../src/core/extensions/loader.ts";
 import type { ResourceLoader } from "../src/core/resource-loader.ts";
-import { createAgentSession } from "../src/core/sdk.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
+import { createUnboundHost } from "../src/core/sdk.ts";
+import { SessionTarget } from "../src/core/session-target.ts";
 import { createSyntheticSourceInfo } from "../src/core/source-info.ts";
 
 const prepareReload = async () => ({
@@ -45,10 +45,10 @@ This is a test skill.
 	});
 
 	it("should discover skills by default and expose them on session.skills", async () => {
-		const { session } = await createAgentSession({
+		const { session } = await createUnboundHost({
 			cwd: tempDir,
 			agentDir: tempDir,
-			sessionManager: SessionManager.inMemory(),
+			sessionManager: SessionTarget.inMemory(),
 		});
 
 		// Skills should be discovered and exposed on the session
@@ -73,10 +73,10 @@ This is a test skill.
 			reload: async () => {},
 		};
 
-		const { session } = await createAgentSession({
+		const { session } = await createUnboundHost({
 			cwd: tempDir,
 			agentDir: tempDir,
-			sessionManager: SessionManager.inMemory(),
+			sessionManager: SessionTarget.inMemory(),
 			resourceLoader,
 		});
 
@@ -110,10 +110,10 @@ This is a test skill.
 			reload: async () => {},
 		};
 
-		const { session } = await createAgentSession({
+		const { session } = await createUnboundHost({
 			cwd: tempDir,
 			agentDir: tempDir,
-			sessionManager: SessionManager.inMemory(),
+			sessionManager: SessionTarget.inMemory(),
 			resourceLoader,
 		});
 

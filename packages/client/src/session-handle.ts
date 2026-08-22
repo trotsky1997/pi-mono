@@ -1,11 +1,15 @@
-import type {
-	Command,
-	ModelRef,
-	ResultForCommand,
-	ServerEvent,
-	SessionSnapshot,
-	ThinkingLevel,
-} from "@earendil-works/pi-protocol";
+import {
+	decodeRuntimeCommand,
+	decodeRuntimeResult,
+	decodeRuntimeSnapshot,
+	decodeRuntimeUpdate,
+	type RuntimeCommand,
+	type RuntimePort,
+	type RuntimeResult,
+	type RuntimeSnapshot,
+	type RuntimeUpdate,
+} from "@earendil-works/pi-agent-core";
+import type { Command, ResultForCommand, ServerEvent, SessionSnapshot } from "@earendil-works/pi-protocol";
 import type { Unsubscribe } from "./types.ts";
 
 type SessionCommand = Extract<Command, { sessionId: string }>;
@@ -16,20 +20,15 @@ export interface AcquireSessionOptions {
 	mode: SessionLeaseMode;
 }
 
-export interface SessionLease extends AsyncDisposable {
+export interface SessionLease extends RuntimePort, AsyncDisposable {
 	readonly id: string;
 	readonly active: boolean;
 	readonly attached: boolean;
-	readonly snapshot: SessionSnapshot | undefined;
-	subscribe(listener: (snapshot: SessionSnapshot) => void): Unsubscribe;
+	readonly view: SessionSnapshot | undefined;
+	subscribeView(listener: (snapshot: SessionSnapshot) => void): Unsubscribe;
 	onEvent(listener: (event: ServerEvent) => void): Unsubscribe;
 	detach(): Promise<void>;
 	dispose(): Promise<void>;
-	prompt(text: string): Promise<SessionSnapshot>;
-	steer(text: string): Promise<SessionSnapshot>;
-	abort(): Promise<SessionSnapshot>;
-	setModel(model: ModelRef): Promise<SessionSnapshot>;
-	setThinking(thinkingLevel: ThinkingLevel): Promise<SessionSnapshot>;
 }
 
 export type PiSessionHandle = SessionLease;
@@ -61,12 +60,18 @@ export class SessionHandle implements SessionLease {
 		return this.attached;
 	}
 
-	get snapshot(): SessionSnapshot | undefined {
+	get view(): SessionSnapshot | undefined {
 		return this.#callbacks.getSnapshot();
 	}
 
-	subscribe(listener: (snapshot: SessionSnapshot) => void): Unsubscribe {
+	subscribeView(listener: (snapshot: SessionSnapshot) => void): Unsubscribe {
 		return this.#callbacks.subscribe(listener);
+	}
+
+	subscribe(listener: (update: RuntimeUpdate) => void): Unsubscribe {
+		return this.#callbacks.onEvent((event) => {
+			if (event.type === "runtime_update") listener(decodeRuntimeUpdate(event.update));
+		});
 	}
 
 	onEvent(listener: (event: ServerEvent) => void): Unsubscribe {
@@ -81,28 +86,26 @@ export class SessionHandle implements SessionLease {
 		return this.#callbacks.dispose();
 	}
 
+	close(): Promise<void> {
+		return this.dispose();
+	}
+
 	[Symbol.asyncDispose](): Promise<void> {
 		return this.dispose();
 	}
 
-	async prompt(text: string): Promise<SessionSnapshot> {
-		return (await this.#request({ command: "prompt", sessionId: this.id, text })).session;
+	async dispatch(command: RuntimeCommand): Promise<RuntimeResult> {
+		const result = await this.#request({
+			command: "runtime_dispatch",
+			sessionId: this.id,
+			runtime: decodeRuntimeCommand(command),
+		});
+		return decodeRuntimeResult(result.runtime);
 	}
 
-	async steer(text: string): Promise<SessionSnapshot> {
-		return (await this.#request({ command: "steer", sessionId: this.id, text })).session;
-	}
-
-	async abort(): Promise<SessionSnapshot> {
-		return (await this.#request({ command: "abort", sessionId: this.id })).session;
-	}
-
-	async setModel(model: ModelRef): Promise<SessionSnapshot> {
-		return (await this.#request({ command: "set_model", sessionId: this.id, model })).session;
-	}
-
-	async setThinking(thinkingLevel: ThinkingLevel): Promise<SessionSnapshot> {
-		return (await this.#request({ command: "set_thinking", sessionId: this.id, thinkingLevel })).session;
+	async snapshot(): Promise<RuntimeSnapshot> {
+		const result = await this.#request({ command: "runtime_snapshot", sessionId: this.id });
+		return decodeRuntimeSnapshot(result.runtime);
 	}
 
 	#request<const TCommand extends SessionCommand>(command: TCommand): Promise<ResultForCommand<TCommand>> {

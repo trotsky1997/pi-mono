@@ -1,6 +1,6 @@
 # Pi evals
 
-Pi evals are behavioral, model-backed checks for Pi workflows. They adapt a real `AgentSession` to `vitest-evals`, run
+Pi evals are behavioral, model-backed checks for Pi workflows. They adapt the production `RuntimePort` to `vitest-evals`, run
 it in isolated temporary project and agent directories, and attach native Pi session artifacts.
 Use them to measure end-to-end behavior and compare prompts, tools, skills, models, or other harness configurations.
 
@@ -62,7 +62,7 @@ describeEval("Pi smoke", { harness }, (it) => {
 - `model`: optional `{ provider, id }` selection. It overrides the runner's default model.
 - `noTools`: Pi's tool-disable configuration.
 - `transformSystemPrompt`: transforms the complete default prompt before the eval starts.
-- `output`: transforms the final response and `AgentSession` into a JSON-safe domain result.
+- `output`: transforms the final response and `RuntimeSnapshot` into a JSON-safe domain result.
 
 An explicitly selected model makes model-comparison harnesses independent of the runner default:
 

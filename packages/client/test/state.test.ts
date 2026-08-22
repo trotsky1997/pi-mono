@@ -5,6 +5,7 @@ import {
 	collectRequests,
 	connectClient,
 	MemoryByteServer,
+	runtimeSnapshot,
 	sessionSnapshot,
 } from "./support.ts";
 
@@ -16,8 +17,12 @@ describe("PiClient", () => {
 		const initial = sessionSnapshot("session-1", { revision: 1, phase: "idle" });
 		const handle = await attachSession(client, server, initial);
 		const observed: number[] = [];
+		const runtimeRevisions: number[] = [];
 		const progressTypes: string[] = [];
-		const unsubscribe = handle.subscribe((snapshot) => observed.push(snapshot.revision));
+		const unsubscribe = handle.subscribeView((snapshot) => observed.push(snapshot.revision));
+		const unsubscribeRuntime = handle.subscribe((update) => {
+			if (update.type === "snapshot") runtimeRevisions.push(update.snapshot.revision);
+		});
 		const unsubscribeEvents = handle.onEvent((event) => progressTypes.push(event.type));
 		server.send({
 			type: "event",
@@ -34,24 +39,47 @@ describe("PiClient", () => {
 			},
 		});
 		expect(progressTypes).toEqual(["session_progress"]);
-		expect(handle.snapshot).toEqual(initial);
+		expect(handle.view).toEqual(initial);
+		server.send({
+			type: "event",
+			event: {
+				type: "runtime_update",
+				sessionId: "session-1",
+				update: { type: "snapshot", snapshot: runtimeSnapshot({ revision: 1 }) },
+			},
+		});
+		expect(runtimeRevisions).toEqual([1]);
+		const reading = handle.snapshot();
+		const snapshotRequest = requests.find((request) => request.request.command === "runtime_snapshot");
+		if (!snapshotRequest) throw new Error("Missing runtime snapshot request");
+		server.send({
+			type: "response",
+			id: snapshotRequest.id,
+			ok: true,
+			result: { command: "runtime_snapshot", runtime: runtimeSnapshot({ revision: 1 }) },
+		});
+		await expect(reading).resolves.toEqual(runtimeSnapshot({ revision: 1 }));
 
-		const prompting = handle.prompt("hello");
-		expect(handle.snapshot).toEqual(initial);
-		const promptRequest = requests.find((request) => request.request.command === "prompt");
+		const prompting = handle.dispatch({
+			type: "prompt",
+			messages: [{ role: "user", content: "hello", timestamp: 1 }],
+		});
+		expect(handle.view).toEqual(initial);
+		const promptRequest = requests.find((request) => request.request.command === "runtime_dispatch");
 		if (!promptRequest) throw new Error("Missing prompt request");
 		const updated = sessionSnapshot("session-1", { revision: 2, phase: "turn" });
 		server.send({
 			type: "response",
 			id: promptRequest.id,
 			ok: true,
-			result: { command: "prompt", session: updated },
+			result: { command: "runtime_dispatch", runtime: { snapshot: runtimeSnapshot() }, session: updated },
 		});
-		await expect(prompting).resolves.toEqual(updated);
-		expect(handle.snapshot).toEqual(updated);
+		await expect(prompting).resolves.toEqual({ snapshot: runtimeSnapshot() });
+		expect(handle.view).toEqual(updated);
 		expect(observed).toEqual([2]);
 
 		unsubscribe();
+		unsubscribeRuntime();
 		unsubscribeEvents();
 		server.send({
 			type: "event",
@@ -86,8 +114,8 @@ describe("PiClient", () => {
 		const initial = sessionSnapshot("session-1", { revision: 1, thinkingLevel: "off" });
 		const handle = await attachSession(client, server, initial);
 		const requests = collectRequests(server);
-		const changing = handle.setThinking("high");
-		const request = requests.find((candidate) => candidate.request.command === "set_thinking");
+		const changing = handle.dispatch({ type: "set_thinking", level: "high" });
+		const request = requests.find((candidate) => candidate.request.command === "runtime_dispatch");
 		if (!request) throw new Error("Missing set_thinking request");
 		server.send({
 			type: "event",
@@ -101,13 +129,14 @@ describe("PiClient", () => {
 			id: request.id,
 			ok: true,
 			result: {
-				command: "set_thinking",
+				command: "runtime_dispatch",
+				runtime: { snapshot: runtimeSnapshot({ revision: 2 }) },
 				session: sessionSnapshot("session-1", { revision: 2, thinkingLevel: "medium" }),
 			},
 		});
 
 		await changing;
-		expect(handle.snapshot).toMatchObject({ revision: 3, thinkingLevel: "high" });
+		expect(handle.view).toMatchObject({ revision: 3, thinkingLevel: "high" });
 	});
 
 	test("does not let an attach response replace a newer snapshot from the reacquired runtime", async () => {
@@ -141,6 +170,6 @@ describe("PiClient", () => {
 		});
 
 		const handle = await client.attachSession("session-1");
-		expect(handle.snapshot).toMatchObject({ revision: 3, thinkingLevel: "high" });
+		expect(handle.view).toMatchObject({ revision: 3, thinkingLevel: "high" });
 	});
 });

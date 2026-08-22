@@ -19,20 +19,13 @@ async function main() {
 	});
 
 	// Stream events to console
-	client.onEvent((event) => {
-		if (event.type === "message_update") {
-			const { assistantMessageEvent } = event;
-			if (assistantMessageEvent.type === "text_delta" || assistantMessageEvent.type === "thinking_delta") {
-				process.stdout.write(assistantMessageEvent.delta);
-			}
-		}
-
-		if (event.type === "tool_execution_start") {
-			console.log(`\n[Tool: ${event.toolName}]`);
-		}
-
-		if (event.type === "tool_execution_end") {
-			console.log(`[Result: ${JSON.stringify(event.result).slice(0, 200)}...]\n`);
+	client.onEvent((update) => {
+		if (
+			update.type === "progress" &&
+			update.progress.type === "model_delta" &&
+			(update.progress.kind === "text" || update.progress.kind === "thinking")
+		) {
+			process.stdout.write(update.progress.delta);
 		}
 	});
 

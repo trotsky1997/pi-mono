@@ -1,8 +1,17 @@
 import { randomUUID } from "node:crypto";
+import {
+	decodeRuntimeCommand,
+	decodeRuntimeResult,
+	decodeRuntimeSnapshot,
+	decodeRuntimeUpdate,
+	RuntimeStoreError,
+	type RuntimeCommand,
+	type RuntimeUpdate,
+} from "@earendil-works/pi-agent-core";
 import type { Command, EventEnvelope, SessionMetadata, SessionSnapshot } from "@earendil-works/pi-protocol";
 import type { ByteConnection, ConnectionState } from "./connection.ts";
 import { PiServerError } from "./errors.ts";
-import type { CreateSessionOptions, PiServerService, PiSessionRuntime, PiSessionRuntimeEvent } from "./types.ts";
+import type { CreateSessionOptions, PiServerService, PiSessionRuntime } from "./types.ts";
 
 interface LiveSession {
 	id: string;
@@ -87,34 +96,25 @@ export class LiveSessionManager {
 				}
 				return { command: "detach" as const, sessionId: command.sessionId };
 			}
-			case "prompt": {
+			case "runtime_dispatch": {
 				const live = this.requireAttached(connection, command.sessionId);
-				const session = await this.runOperation(connection, live, () =>
-					live.runtime.prompt({ text: command.text }),
+				let runtimeCommand: RuntimeCommand;
+				try {
+					runtimeCommand = decodeRuntimeCommand(command.runtime);
+				} catch (error) {
+					if (error instanceof RuntimeStoreError && error.code === "invalid_payload") {
+						throw new PiServerError("invalid_request", error.message);
+					}
+					throw error;
+				}
+				const { result, session } = await this.runOperation(connection, live, () =>
+					live.runtime.port.dispatch(runtimeCommand).then(decodeRuntimeResult),
 				);
-				return { command: "prompt" as const, session };
+				return { command: "runtime_dispatch" as const, runtime: result, session };
 			}
-			case "steer": {
+			case "runtime_snapshot": {
 				const live = this.requireAttached(connection, command.sessionId);
-				const session = await this.runOperation(connection, live, () => live.runtime.steer({ text: command.text }));
-				return { command: "steer" as const, session };
-			}
-			case "abort": {
-				const live = this.requireAttached(connection, command.sessionId);
-				const session = await this.runOperation(connection, live, () => live.runtime.abort());
-				return { command: "abort" as const, session };
-			}
-			case "set_model": {
-				const live = this.requireAttached(connection, command.sessionId);
-				const session = await this.runOperation(connection, live, () => live.runtime.setModel(command.model));
-				return { command: "set_model" as const, session };
-			}
-			case "set_thinking": {
-				const live = this.requireAttached(connection, command.sessionId);
-				const session = await this.runOperation(connection, live, () =>
-					live.runtime.setThinking(command.thinkingLevel),
-				);
-				return { command: "set_thinking" as const, session };
+				return { command: "runtime_snapshot" as const, runtime: await this.runtimeSnapshot(live) };
 			}
 		}
 	}
@@ -163,20 +163,20 @@ export class LiveSessionManager {
 					return;
 				}
 				live.unsubscribe();
-				await live.runtime.dispose();
+				await live.runtime.port.close();
 			}),
 		);
 	}
 
-	private async runOperation(
+	private async runOperation<T>(
 		connection: ConnectionState,
 		live: LiveSession,
-		operation: () => Promise<void>,
-	): Promise<SessionSnapshot> {
+		operation: () => Promise<T>,
+	): Promise<{ result: T; session: SessionSnapshot }> {
 		live.operationCount += 1;
 		try {
-			await operation();
-			return this.forConnection(await this.broadcastSnapshot(live), connection);
+			const result = await operation();
+			return { result, session: this.forConnection(await this.broadcastSnapshot(live), connection) };
 		} finally {
 			live.operationCount -= 1;
 			this.scheduleMaybeDispose(live);
@@ -209,12 +209,12 @@ export class LiveSessionManager {
 	private async create(id: string, acquireRuntime: () => Promise<PiSessionRuntime>): Promise<LiveSession> {
 		const runtime = await acquireRuntime();
 		if (this.options.isClosing()) {
-			await runtime.dispose();
+			await runtime.port.close();
 			throw new Error("PiServer closed while acquiring a session runtime");
 		}
 		let live: LiveSession | undefined;
 		try {
-			const snapshot = await runtime.snapshot();
+			const snapshot = await runtime.present(decodeRuntimeSnapshot(await runtime.port.snapshot()));
 			if (snapshot.id !== id) {
 				throw new PiServerError(
 					"invalid_request",
@@ -230,14 +230,19 @@ export class LiveSessionManager {
 				ready: false,
 				terminal: false,
 			};
-			live.unsubscribe = runtime.subscribe((event) => this.handleRuntimeEvent(live!, event));
+			const unsubscribeRuntime = runtime.port.subscribe((event) => this.handleRuntimeUpdate(live!, event));
+			const unsubscribeErrors = runtime.subscribeErrors((error) => this.handleRuntimeError(live!, error));
+			live.unsubscribe = () => {
+				unsubscribeRuntime();
+				unsubscribeErrors();
+			};
 			this.liveSessions.set(id, live);
 			live.ready = true;
 			return live;
 		} catch (error) {
 			if (live) live.unsubscribe();
 			try {
-				await runtime.dispose();
+				await runtime.port.close();
 			} catch (disposeError) {
 				this.options.reportError(disposeError);
 			}
@@ -245,21 +250,35 @@ export class LiveSessionManager {
 		}
 	}
 
-	private handleRuntimeEvent(live: LiveSession, event: PiSessionRuntimeEvent): void {
-		if (event.type === "error") {
-			void this.terminate(live, event.error).catch((error: unknown) => this.options.reportError(error));
+	private handleRuntimeUpdate(live: LiveSession, event: RuntimeUpdate): void {
+		try {
+			event = decodeRuntimeUpdate(event);
+		} catch {
+			this.handleRuntimeError(live, new PiServerError("invalid_request", "Runtime emitted an invalid update"));
 			return;
 		}
+		const runtimeEnvelope: EventEnvelope = {
+			type: "event",
+			event: { type: "runtime_update", sessionId: live.id, update: event },
+		};
+		for (const connection of live.connections) void this.options.sendMessage(connection, runtimeEnvelope);
 		if (event.type === "progress") {
-			const envelope: EventEnvelope = {
-				type: "event",
-				event: { type: "session_progress", sessionId: live.id, progress: event.progress },
-			};
-			for (const connection of live.connections) void this.options.sendMessage(connection, envelope);
+			const progress = live.runtime.presentProgress(event.progress);
+			if (progress) {
+				const envelope: EventEnvelope = {
+					type: "event",
+					event: { type: "session_progress", sessionId: live.id, progress },
+				};
+				for (const connection of live.connections) void this.options.sendMessage(connection, envelope);
+			}
 		} else {
 			void this.broadcastSnapshot(live).catch((error: unknown) => this.options.reportError(error));
 		}
 		this.scheduleMaybeDispose(live);
+	}
+
+	private handleRuntimeError(live: LiveSession, error: PiServerError): void {
+		void this.terminate(live, error).catch((cause: unknown) => this.options.reportError(cause));
 	}
 
 	private async terminate(live: LiveSession, error: PiServerError): Promise<void> {
@@ -274,13 +293,12 @@ export class LiveSessionManager {
 	}
 
 	private async normalizedSnapshot(live: LiveSession): Promise<SessionSnapshot> {
-		const snapshot = await live.runtime.snapshot();
+		const snapshot = await live.runtime.present(await this.runtimeSnapshot(live));
 		if (snapshot.id !== live.id) {
 			throw new PiServerError("invalid_request", `Runtime session ID changed from ${live.id} to ${snapshot.id}`);
 		}
 		return {
 			...snapshot,
-			phase: live.runtime.getPhase(),
 			attached: live.connections.size > 0,
 			locked: true,
 		};
@@ -288,6 +306,10 @@ export class LiveSessionManager {
 
 	private forConnection(snapshot: SessionSnapshot, connection: ConnectionState): SessionSnapshot {
 		return { ...snapshot, attached: connection.sessionIds.has(snapshot.id) };
+	}
+
+	private async runtimeSnapshot(live: LiveSession) {
+		return decodeRuntimeSnapshot(await live.runtime.port.snapshot());
 	}
 
 	private async broadcastSnapshot(live: LiveSession): Promise<SessionSnapshot> {
@@ -328,14 +350,14 @@ export class LiveSessionManager {
 			live.disposing ||
 			live.connections.size > 0 ||
 			live.operationCount > 0 ||
-			(!live.terminal && live.runtime.getPhase() !== "idle")
+			(!live.terminal && (await this.runtimeSnapshot(live)).state.status !== "idle")
 		) {
 			return live.disposing;
 		}
 		live.unsubscribe();
 		live.disposing = (async () => {
 			try {
-				await live.runtime.dispose();
+				await live.runtime.port.close();
 			} finally {
 				if (this.liveSessions.get(live.id) === live) this.liveSessions.delete(live.id);
 			}

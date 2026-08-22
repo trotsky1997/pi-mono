@@ -303,13 +303,14 @@ function toRpcValue(value: unknown, registerFunction?: (fn: (...args: unknown[])
 			} catch {
 				continue;
 			}
-			if (key === "sessionManager" && entry !== null && typeof entry === "object") {
-				result[key] = toRpcSessionManager(entry);
-			} else if (key === "ui" && (value as Record<string, unknown>).hasUI === false) {
+			if (key === "ui" && (value as Record<string, unknown>).hasUI === false) {
 				result[key] = { __rpcNoUi: true };
 			} else if (typeof entry !== "function") result[key] = toRpcValue(entry, registerFunction);
 			else if (
 				key === "getSystemPrompt" ||
+				key === "getSessionSnapshot" ||
+				key === "getSessionFile" ||
+				key === "getSessionId" ||
 				key === "isIdle" ||
 				key === "isProjectTrusted" ||
 				key === "hasPendingMessages" ||
@@ -332,38 +333,6 @@ function toRpcValue(value: unknown, registerFunction?: (fn: (...args: unknown[])
 		return result;
 	}
 	return undefined;
-}
-
-function toRpcSessionManager(value: object): unknown {
-	const method = (name: string): unknown => {
-		const fn = (value as Record<string, unknown>)[name];
-		return typeof fn === "function" ? toRpcValue(fn.call(value)) : undefined;
-	};
-	const entries = method("getEntries");
-	const labels: Record<string, unknown> = {};
-	if (Array.isArray(entries)) {
-		const getLabel = (value as Record<string, unknown>).getLabel;
-		if (typeof getLabel === "function") {
-			for (const entry of entries) {
-				if (isRecord(entry) && typeof entry.id === "string")
-					labels[entry.id] = toRpcValue(getLabel.call(value, entry.id));
-			}
-		}
-	}
-	return {
-		__rpcSessionManager: {
-			cwd: method("getCwd"),
-			sessionDir: method("getSessionDir"),
-			sessionId: method("getSessionId"),
-			sessionFile: method("getSessionFile"),
-			leafId: method("getLeafId"),
-			header: method("getHeader"),
-			sessionName: method("getSessionName"),
-			entries,
-			contextEntries: method("buildContextEntries"),
-			labels,
-		},
-	};
 }
 
 function isNotificationMessage(value: unknown): value is ExtensionHostNotification {

@@ -18,7 +18,13 @@
  */
 
 import { StringEnum } from "@earendil-works/pi-ai";
-import type { ExtensionAPI, ExtensionContext, Theme, ToolExecutionMode } from "@earendil-works/pi-coding-agent";
+import {
+	type ExtensionAPI,
+	type ExtensionContext,
+	getRuntimeBranch,
+	type Theme,
+	type ToolExecutionMode,
+} from "@earendil-works/pi-coding-agent";
 import { type Component, matchesKey, Text, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 
@@ -628,7 +634,7 @@ function reconstructState(ctx: ExtensionContext): void {
 	gameState = createInitialState();
 	gameActive = false;
 
-	for (const entry of ctx.sessionManager.getBranch()) {
+	for (const entry of getRuntimeBranch(ctx.getSessionSnapshot())) {
 		if (entry.type !== "message") continue;
 		const msg = entry.message;
 		if (msg.role !== "toolResult") continue;

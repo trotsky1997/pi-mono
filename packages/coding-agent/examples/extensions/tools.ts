@@ -10,7 +10,7 @@
  */
 
 import type { ExtensionAPI, ExtensionContext, ToolInfo } from "@earendil-works/pi-coding-agent";
-import { getSettingsListTheme } from "@earendil-works/pi-coding-agent";
+import { getRuntimeBranch, getSettingsListTheme } from "@earendil-works/pi-coding-agent";
 import { Container, type SettingItem, SettingsList } from "@earendil-works/pi-tui";
 
 // State persisted to session
@@ -40,7 +40,7 @@ export default function toolsExtension(pi: ExtensionAPI) {
 		allTools = pi.getAllTools();
 
 		// Get entries in current branch only
-		const branchEntries = ctx.sessionManager.getBranch();
+		const branchEntries = getRuntimeBranch(ctx.getSessionSnapshot());
 		let savedTools: string[] | undefined;
 
 		for (const entry of branchEntries) {

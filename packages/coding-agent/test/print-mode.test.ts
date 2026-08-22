@@ -23,11 +23,19 @@ type FakeSession = {
 
 type FakeRuntimeHost = {
 	session: FakeSession;
+	runtime: {
+		dispatch: ReturnType<typeof vi.fn>;
+		snapshot: ReturnType<typeof vi.fn>;
+		subscribe: ReturnType<typeof vi.fn>;
+	};
 	newSession: ReturnType<typeof vi.fn>;
 	fork: ReturnType<typeof vi.fn>;
 	switchSession: ReturnType<typeof vi.fn>;
 	dispose: ReturnType<typeof vi.fn>;
 	setRebindSession: ReturnType<typeof vi.fn>;
+	bindExtensions: ReturnType<typeof vi.fn>;
+	waitForIdle: ReturnType<typeof vi.fn>;
+	reload: ReturnType<typeof vi.fn>;
 };
 
 function createAssistantMessage(options?: {
@@ -73,9 +81,30 @@ function createRuntimeHost(assistantMessage: AssistantMessage): FakeRuntimeHost 
 		prompt: vi.fn(async () => {}),
 		reload: vi.fn(async () => {}),
 	};
+	const snapshot = {
+		revision: 1,
+		state: {},
+		entries: [
+			{
+				type: "message",
+				id: "assistant-1",
+				parentId: null,
+				seq: 1,
+				timestamp: assistantMessage.timestamp,
+				message: assistantMessage,
+			},
+		],
+		leafId: "assistant-1",
+		receipts: [],
+	};
 
 	return {
 		session,
+		runtime: {
+			dispatch: vi.fn(async () => ({ snapshot })),
+			snapshot: vi.fn(async () => snapshot),
+			subscribe: vi.fn(() => () => {}),
+		},
 		newSession: vi.fn(async () => undefined),
 		fork: vi.fn(async () => ({ selectedText: "" })),
 		switchSession: vi.fn(async () => undefined),
@@ -83,6 +112,9 @@ function createRuntimeHost(assistantMessage: AssistantMessage): FakeRuntimeHost 
 			await session.extensionRunner.emit({ type: "session_shutdown", reason: "quit" });
 		}),
 		setRebindSession: vi.fn(),
+		bindExtensions: vi.fn(async () => {}),
+		waitForIdle: vi.fn(async () => {}),
+		reload: vi.fn(async () => {}),
 	};
 }
 
@@ -103,7 +135,15 @@ describe("runPrintMode", () => {
 		});
 
 		expect(exitCode).toBe(0);
-		expect(session.prompt).toHaveBeenCalledWith("Say done", { images });
+		expect(runtimeHost.runtime.dispatch).toHaveBeenCalledWith({
+			type: "prompt",
+			messages: [
+				expect.objectContaining({
+					role: "user",
+					content: [{ type: "text", text: "Say done" }, ...images],
+				}),
+			],
+		});
 		expect(session.extensionRunner.emit).toHaveBeenCalledTimes(1);
 		expect(session.extensionRunner.emit).toHaveBeenCalledWith({
 			type: "session_shutdown",
@@ -121,7 +161,13 @@ describe("runPrintMode", () => {
 		});
 
 		expect(exitCode).toBe(0);
-		expect(session.prompt).toHaveBeenCalledWith("hello");
+		expect(runtimeHost.runtime.dispatch).toHaveBeenCalledWith({
+			type: "prompt",
+			messages: [expect.objectContaining({ role: "user", content: "hello" })],
+		});
+		expect(runtimeHost.runtime.subscribe).toHaveBeenCalledTimes(1);
+		expect(session.subscribe).not.toHaveBeenCalled();
+		expect(session.agent.subscribe).not.toHaveBeenCalled();
 		expect(session.extensionRunner.emit).toHaveBeenCalledTimes(1);
 		expect(session.extensionRunner.emit).toHaveBeenCalledWith({
 			type: "session_shutdown",

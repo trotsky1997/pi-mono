@@ -2,7 +2,6 @@ import { PiClient } from "@earendil-works/pi-client";
 import { createAssistantMessageEventStream, Type } from "@earendil-works/pi-ai";
 import { complete, getModel, getProviders, streamSimple } from "@earendil-works/pi-ai/compat";
 import {
-	Agent,
 	bashExecutionToText,
 	convertToLlm,
 	createCustomMessage,
@@ -24,8 +23,6 @@ const model = getModel("google", "gemini-2.5-flash");
 const schema = Type.Object({ prompt: Type.String() });
 const stream = createAssistantMessageEventStream();
 
-const agent = new Agent({ initialState: { model }, streamFn: streamSimple });
-agent.steer({ role: "user", content: [{ type: "text", text: "queued" }], timestamp: 0 });
 const repo = new InMemorySessionRepo();
 const result = getOrThrow(ok({ value: 1 }));
 const customMessage = createCustomMessage("note", "hello", true, undefined, "2026-01-01T00:00:00.000Z");
@@ -41,9 +38,9 @@ console.log(
 	model.id,
 	getProviders().length,
 	typeof complete,
+	typeof streamSimple,
 	schema.type,
 	typeof stream.push,
-	agent.hasQueuedMessages(),
 	typeof repo.create,
 	result.value,
 	llmMessages.length,

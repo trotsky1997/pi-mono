@@ -51,8 +51,11 @@ describe("model selector filter resets selection to top", () => {
 		const selector = new ModelSelectorComponent(
 			createFakeTui(),
 			current,
-			harness.settingsManager,
-			harness.session.modelRuntime,
+			{
+				getAvailableModels: () => harness.session.modelRuntime.getAvailableSnapshot(),
+				getError: () => harness.session.modelRuntime.getError(),
+				refresh: (signal) => harness.session.modelRuntime.refresh({ signal }),
+			},
 			[],
 			() => {},
 			() => {},
@@ -102,8 +105,11 @@ describe("model selector filter resets selection to top", () => {
 		const selector = new ModelSelectorComponent(
 			createFakeTui(),
 			alpha1,
-			harness.settingsManager,
-			harness.session.modelRuntime,
+			{
+				getAvailableModels: () => harness.session.modelRuntime.getAvailableSnapshot(),
+				getError: () => harness.session.modelRuntime.getError(),
+				refresh: (signal) => harness.session.modelRuntime.refresh({ signal }),
+			},
 			[{ model: alpha2 }, { model: alpha3 }, { model: alpha1 }],
 			() => {},
 			() => {},

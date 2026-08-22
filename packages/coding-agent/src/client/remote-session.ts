@@ -181,7 +181,19 @@ export class RemoteSession {
 			throw new Error(`Session cannot accept input during ${this.phase ?? "unknown"} phase`);
 		}
 		await this.#runOperation("submit", () =>
-			(this.phase === "idle" ? handle.prompt(normalized) : handle.steer(normalized)).then(() => undefined),
+			handle
+				.dispatch(
+					this.phase === "idle"
+						? {
+								type: "prompt",
+								messages: [{ role: "user", content: normalized, timestamp: Date.now() }],
+							}
+						: {
+								type: "steer",
+								message: { role: "user", content: normalized, timestamp: Date.now() },
+							},
+				)
+				.then(() => undefined),
 		);
 	}
 
@@ -191,13 +203,17 @@ export class RemoteSession {
 		else this.#assertAvailable();
 		const handle = this.#requireHandle();
 		if (this.phase === "idle" && !preemptingSubmit) return;
-		await this.#runOperation("abort", () => handle.abort().then(() => undefined), preemptingSubmit);
+		await this.#runOperation(
+			"abort",
+			() => handle.dispatch({ type: "abort" }).then(() => undefined),
+			preemptingSubmit,
+		);
 	}
 
 	async setModel(model: ModelRef): Promise<void> {
 		await this.#runIdleOperation("setModel", "change model", () =>
 			this.#requireHandle()
-				.setModel(model)
+				.dispatch({ type: "set_model", provider: model.provider, modelId: model.id })
 				.then(() => undefined),
 		);
 	}
@@ -205,7 +221,7 @@ export class RemoteSession {
 	async setThinking(thinkingLevel: ThinkingLevel): Promise<void> {
 		await this.#runIdleOperation("setThinking", "change thinking level", () =>
 			this.#requireHandle()
-				.setThinking(thinkingLevel)
+				.dispatch({ type: "set_thinking", level: thinkingLevel })
 				.then(() => undefined),
 		);
 	}
@@ -267,7 +283,7 @@ export class RemoteSession {
 		const previous = this.#handle;
 		const next = await prepare();
 		await this.#assertNotDisposedAfterAwait(next);
-		const snapshot = next.snapshot;
+		const snapshot = next.view;
 		if (!snapshot) {
 			await this.#detach(next);
 			throw new Error(`Session ${next.id} did not provide a snapshot`);
@@ -336,12 +352,12 @@ export class RemoteSession {
 	}
 
 	#bind(handle: SessionLease, knownSnapshot?: SessionSnapshot): void {
-		const snapshot = knownSnapshot ?? handle.snapshot;
+		const snapshot = knownSnapshot ?? handle.view;
 		if (!snapshot) throw new Error(`Session ${handle.id} did not provide a snapshot`);
 		this.#clearSubscriptions();
 		this.#handle = handle;
 		this.#transcript = createTranscriptState(snapshot);
-		this.#unsubscribeSnapshot = handle.subscribe((next) => {
+		this.#unsubscribeSnapshot = handle.subscribeView((next) => {
 			if (!this.#transcript) return;
 			this.#transcript = applyTranscriptSnapshot(this.#transcript, next);
 			this.#notify();

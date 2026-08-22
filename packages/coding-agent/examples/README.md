@@ -6,7 +6,7 @@ Example code for pi-coding-agent SDK and extensions.
 
 ### [sdk/](sdk/)
 
-Programmatic usage via `createAgentSession()`. Shows how to customize models, prompts, tools, extensions, and session management.
+Programmatic usage through the canonical `RuntimePort`.
 
 ### [extensions/](extensions/)
 

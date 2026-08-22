@@ -1,26 +1,25 @@
-/**
- * Minimal SDK Usage
- *
- * Uses all defaults: discovers skills, extensions, tools, and system prompts
- * from cwd and ~/.pi/agent. Model chosen from settings or first available.
- */
+import { createRuntime } from "@earendil-works/pi-coding-agent";
 
-import { createAgentSession } from "@earendil-works/pi-coding-agent";
-
-const { session } = await createAgentSession();
+const runtime = await createRuntime();
+const unsubscribe = runtime.subscribe((update) => {
+	if (update.type === "progress" && update.progress.type === "model_delta" && update.progress.kind === "text") {
+		process.stdout.write(update.progress.delta);
+	}
+});
 
 try {
-	session.subscribe((event) => {
-		if (event.type === "message_update" && event.assistantMessageEvent.type === "text_delta") {
-			process.stdout.write(event.assistantMessageEvent.delta);
-		}
-	});
-
-	await session.prompt("What files are in the current directory?");
-	session.state.messages.forEach((msg) => {
-		console.log(msg);
+	await runtime.dispatch({
+		type: "prompt",
+		messages: [
+			{
+				role: "user",
+				content: [{ type: "text", text: "What files are in the current directory?" }],
+				timestamp: Date.now(),
+			},
+		],
 	});
 	console.log();
 } finally {
-	session.dispose();
+	unsubscribe();
+	await runtime.close();
 }

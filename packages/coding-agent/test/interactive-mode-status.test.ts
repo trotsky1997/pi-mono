@@ -343,15 +343,15 @@ describe("InteractiveMode.createBaseAutocompleteProvider", () => {
 	test("matches model command arguments across provider/model order", async () => {
 		type TestModel = { id: string; provider: string; name: string };
 		type FakeInteractiveMode = {
-			session: {
-				scopedModels: Array<{ model: TestModel }>;
-				modelRuntime: { getAvailableSnapshot: () => TestModel[] };
-				extensionRunner: { getRegisteredCommands: () => [] };
-				resourceLoader: { getSkills: () => { skills: [] } };
+			runtimeHost: {
+				getScopedModels: () => Array<{ model: TestModel }>;
+				getAvailableModels: () => TestModel[];
+				getRegisteredCommands: () => [];
+				getSkills: () => [];
+				cwd: string;
 			};
-			settingsManager: { getEnableSkillCommands: () => boolean };
+			settingsView: { enableSkillCommands: boolean };
 			skillCommands: Map<string, string>;
-			sessionManager: { getCwd: () => string };
 			fdPath: null;
 		};
 
@@ -367,15 +367,15 @@ describe("InteractiveMode.createBaseAutocompleteProvider", () => {
 			{ id: "gpt-5.5", provider: "openai-codex", name: "GPT-5.5" },
 		];
 		const fakeThis: FakeInteractiveMode = {
-			session: {
-				scopedModels: [],
-				modelRuntime: { getAvailableSnapshot: () => models },
-				extensionRunner: { getRegisteredCommands: () => [] },
-				resourceLoader: { getSkills: () => ({ skills: [] }) },
+			runtimeHost: {
+				getScopedModels: () => [],
+				getAvailableModels: () => models,
+				getRegisteredCommands: () => [],
+				getSkills: () => [],
+				cwd: "/tmp",
 			},
-			settingsManager: { getEnableSkillCommands: () => false },
+			settingsView: { enableSkillCommands: false },
 			skillCommands: new Map(),
-			sessionManager: { getCwd: () => "/tmp" },
 			fdPath: null,
 		};
 
@@ -393,15 +393,15 @@ describe("InteractiveMode.createBaseAutocompleteProvider", () => {
 
 	test("matches login command arguments by provider id and name", async () => {
 		type FakeInteractiveMode = {
-			session: {
-				scopedModels: [];
-				modelRuntime: { getAvailableSnapshot: () => [] };
-				extensionRunner: { getRegisteredCommands: () => [] };
-				resourceLoader: { getSkills: () => { skills: [] } };
+			runtimeHost: {
+				getScopedModels: () => [];
+				getAvailableModels: () => [];
+				getRegisteredCommands: () => [];
+				getSkills: () => [];
+				cwd: string;
 			};
-			settingsManager: { getEnableSkillCommands: () => boolean };
+			settingsView: { enableSkillCommands: boolean };
 			skillCommands: Map<string, string>;
-			sessionManager: { getCwd: () => string };
 			fdPath: null;
 			getLoginProviderOptions: () => AuthSelectorProvider[];
 		};
@@ -414,15 +414,15 @@ describe("InteractiveMode.createBaseAutocompleteProvider", () => {
 			}
 		).prototype.createBaseAutocompleteProvider;
 		const fakeThis: FakeInteractiveMode = {
-			session: {
-				scopedModels: [],
-				modelRuntime: { getAvailableSnapshot: () => [] },
-				extensionRunner: { getRegisteredCommands: () => [] },
-				resourceLoader: { getSkills: () => ({ skills: [] }) },
+			runtimeHost: {
+				getScopedModels: () => [],
+				getAvailableModels: () => [],
+				getRegisteredCommands: () => [],
+				getSkills: () => [],
+				cwd: "/tmp",
 			},
-			settingsManager: { getEnableSkillCommands: () => false },
+			settingsView: { enableSkillCommands: false },
 			skillCommands: new Map(),
-			sessionManager: { getCwd: () => "/tmp" },
 			fdPath: null,
 			getLoginProviderOptions: () => [
 				{ id: "anthropic", name: "Anthropic", authType: "oauth" },
@@ -468,27 +468,22 @@ describe("InteractiveMode.showLoadedResources", () => {
 			toolOutputExpanded: options.toolOutputExpanded ?? false,
 			loadedResourcesContainer: new Container(),
 			chatContainer: new Container(),
-			settingsManager: {
-				getQuietStartup: () => options.quietStartup,
-			},
-			sessionManager: {
-				getCwd: () => options.cwd ?? "/tmp/project",
-			},
-			session: {
+			settingsView: { quietStartup: options.quietStartup },
+			runtimeHost: {
+				cwd: options.cwd ?? "/tmp/project",
 				extensionRunner: {
 					getCommandDiagnostics: () => [],
 					getShortcutDiagnostics: () => [],
 				},
-				resourceLoader: {
-					getPathMetadata: () => new Map(),
-					getSystemPromptSource: () => options.systemPromptSource,
-					getAppendSystemPromptSources: () => options.appendSystemPromptSources ?? [],
-					getSkills: () => ({
+				getResourceView: () => ({
+					systemPromptSource: options.systemPromptSource,
+					appendSystemPromptSources: options.appendSystemPromptSources ?? [],
+					skills: {
 						skills: options.skills ?? [],
 						diagnostics: options.skillDiagnostics ?? [],
-					}),
-					getExtensions: () => ({ extensions: options.extensions ?? [], errors: [], runtime: {} }),
-				},
+					},
+					extensions: { extensions: options.extensions ?? [], errors: [], runtime: {} },
+				}),
 			},
 			formatDisplayPath: (p: string) => (InteractiveMode as any).prototype.formatDisplayPath.call(fakeThis, p),
 			formatExtensionDisplayPath: (p: string) =>

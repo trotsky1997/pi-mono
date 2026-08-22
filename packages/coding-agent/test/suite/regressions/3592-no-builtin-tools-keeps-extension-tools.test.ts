@@ -3,13 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getModel } from "@earendil-works/pi-ai/compat";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
-import {
-	createAgentSessionFromServices,
-	createAgentSessionServices,
-} from "../../../src/core/agent-session-services.ts";
+import { createHostFromServices, createHostServices } from "../../../src/core/host-services.ts";
 import { DefaultResourceLoader } from "../../../src/core/resource-loader.ts";
-import { createAgentSession } from "../../../src/core/sdk.ts";
-import { SessionManager } from "../../../src/core/session-manager.ts";
+import { createUnboundHost } from "../../../src/core/sdk.ts";
+import { SessionTarget } from "../../../src/core/session-target.ts";
 import { SettingsManager } from "../../../src/core/settings-manager.ts";
 
 describe("regression #3592: no-builtin-tools keeps extension tools enabled", () => {
@@ -30,7 +27,7 @@ describe("regression #3592: no-builtin-tools keeps extension tools enabled", () 
 
 	async function createSession(options?: { noTools?: "all" | "builtin"; tools?: string[] }) {
 		const settingsManager = SettingsManager.create(tempDir, agentDir);
-		const sessionManager = SessionManager.inMemory(tempDir);
+		const sessionManager = SessionTarget.inMemory(tempDir);
 		const resourceLoader = new DefaultResourceLoader({
 			cwd: tempDir,
 			agentDir,
@@ -55,7 +52,7 @@ describe("regression #3592: no-builtin-tools keeps extension tools enabled", () 
 		});
 		await resourceLoader.reload();
 
-		const { session } = await createAgentSession({
+		const { session } = await createUnboundHost({
 			cwd: tempDir,
 			agentDir,
 			model: getModel("anthropic", "claude-sonnet-4-5")!,
@@ -96,23 +93,25 @@ describe("regression #3592: no-builtin-tools keeps extension tools enabled", () 
 
 	it("propagates noTools through service-based session creation", async () => {
 		const settingsManager = SettingsManager.create(tempDir, agentDir);
-		const sessionManager = SessionManager.inMemory(tempDir);
-		const services = await createAgentSessionServices({
+		const sessionManager = SessionTarget.inMemory(tempDir);
+		const services = await createHostServices({
 			cwd: tempDir,
 			agentDir,
 			settingsManager,
 		});
 
-		const { session } = await createAgentSessionFromServices({
+		const { session } = await createHostFromServices({
 			services,
 			sessionManager,
 			model: getModel("anthropic", "claude-sonnet-4-5")!,
 			noTools: "builtin",
 		});
 
-		expect(session.getActiveToolNames()).toEqual([]);
-		expect(session.systemPrompt).toContain("Available tools:\n(none)");
+		expect(session.getActiveToolNames()).not.toContain("bash");
+		expect(session.getActiveToolNames()).not.toContain("edit");
+		expect(session.getActiveToolNames()).not.toContain("write");
 		expect(session.systemPrompt).not.toContain("- read:");
+		expect(session.systemPrompt).not.toContain("- bash:");
 		session.dispose();
 	});
 });

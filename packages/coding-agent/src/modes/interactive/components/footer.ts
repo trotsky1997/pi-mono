@@ -1,8 +1,9 @@
 import { isAbsolute, relative, resolve, sep } from "node:path";
+import type { RuntimeSnapshot } from "@earendil-works/pi-agent-core";
 import { type Component, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
-import type { AgentSession } from "../../../core/agent-session.ts";
 import { areExperimentalFeaturesEnabled } from "../../../core/experimental.ts";
 import type { ReadonlyFooterDataProvider } from "../../../core/footer-data-provider.ts";
+import { getRuntimeSessionName, getRuntimeSessionStats } from "../../../core/runtime-session-view.ts";
 import { addUsageToTotals, createUsageTotals } from "../../../core/usage-totals.ts";
 import { theme } from "../theme/theme.ts";
 
@@ -43,22 +44,25 @@ export function formatCwdForFooter(cwd: string, home: string | undefined): strin
 	return relativeToHome === "" ? "~" : `~${sep}${relativeToHome}`;
 }
 
+export interface FooterRuntimeView {
+	snapshot: RuntimeSnapshot;
+	cwd: string;
+	model?: { id: string; provider: string; contextWindow: number; reasoning: boolean };
+	usingSubscription: boolean;
+}
+
 /**
  * Footer component that shows pwd, token stats, and context usage.
  * Computes token/context stats from session, gets git branch and extension statuses from provider.
  */
 export class FooterComponent implements Component {
 	private autoCompactEnabled = true;
-	private session: AgentSession;
+	private getRuntimeView: () => FooterRuntimeView | undefined;
 	private footerData: ReadonlyFooterDataProvider;
 
-	constructor(session: AgentSession, footerData: ReadonlyFooterDataProvider) {
-		this.session = session;
+	constructor(getRuntimeView: () => FooterRuntimeView | undefined, footerData: ReadonlyFooterDataProvider) {
+		this.getRuntimeView = getRuntimeView;
 		this.footerData = footerData;
-	}
-
-	setSession(session: AgentSession): void {
-		this.session = session;
 	}
 
 	setAutoCompactEnabled(enabled: boolean): void {
@@ -82,13 +86,15 @@ export class FooterComponent implements Component {
 	}
 
 	render(width: number): string[] {
-		const state = this.session.state;
+		const view = this.getRuntimeView();
+		if (!view) return ["", ""];
+		const { snapshot, model } = view;
 
 		// Calculate cumulative usage from ALL session entries (not just post-compaction messages)
 		const usageTotals = createUsageTotals();
 		let latestCacheHitRate: number | undefined;
 
-		for (const entry of this.session.sessionManager.getEntries()) {
+		for (const entry of snapshot.entries) {
 			if (entry.type === "message" && entry.message.role === "assistant") {
 				addUsageToTotals(usageTotals, entry.message.usage);
 
@@ -105,13 +111,13 @@ export class FooterComponent implements Component {
 
 		// Calculate context usage from session (handles compaction correctly).
 		// After compaction, tokens are unknown until the next LLM response.
-		const contextUsage = this.session.getContextUsage();
-		const contextWindow = contextUsage?.contextWindow ?? state.model?.contextWindow ?? 0;
+		const contextUsage = getRuntimeSessionStats(snapshot, model?.contextWindow).contextUsage;
+		const contextWindow = contextUsage?.contextWindow ?? model?.contextWindow ?? 0;
 		const contextPercentValue = contextUsage?.percent ?? 0;
 		const contextPercent = contextUsage?.percent !== null ? contextPercentValue.toFixed(1) : "?";
 
 		// Replace home directory with ~
-		let pwd = formatCwdForFooter(this.session.sessionManager.getCwd(), process.env.HOME || process.env.USERPROFILE);
+		let pwd = formatCwdForFooter(view.cwd, process.env.HOME || process.env.USERPROFILE);
 
 		// Add git branch if available
 		const branch = this.footerData.getGitBranch();
@@ -120,7 +126,7 @@ export class FooterComponent implements Component {
 		}
 
 		// Add session name if set
-		const sessionName = this.session.sessionManager.getSessionName();
+		const sessionName = getRuntimeSessionName(snapshot);
 		if (sessionName) {
 			pwd = `${pwd} • ${sessionName}`;
 		}
@@ -136,9 +142,7 @@ export class FooterComponent implements Component {
 		}
 
 		// Kimi Coding is subscription-backed despite using API-key authentication.
-		const usingSubscription = state.model
-			? state.model.provider === "kimi-coding" || this.session.modelRuntime.isUsingSubscription(state.model.provider)
-			: false;
+		const usingSubscription = view.usingSubscription;
 		if (usageTotals.cost || usingSubscription) {
 			const costStr = `$${usageTotals.cost.toFixed(3)}${usingSubscription ? " (sub)" : ""}`;
 			statsParts.push(costStr);
@@ -166,7 +170,7 @@ export class FooterComponent implements Component {
 		let statsLeft = statsParts.join(" ");
 
 		// Add model name on the right side, plus thinking level if model supports it
-		const modelName = state.model?.id || "no-model";
+		const modelName = model?.id || snapshot.state.model.modelId || "no-model";
 
 		let statsLeftWidth = visibleWidth(statsLeft);
 
@@ -181,16 +185,16 @@ export class FooterComponent implements Component {
 
 		// Add thinking level indicator if model supports reasoning
 		let rightSideWithoutProvider = modelName;
-		if (state.model?.reasoning) {
-			const thinkingLevel = state.thinkingLevel || "off";
+		if (model?.reasoning) {
+			const thinkingLevel = snapshot.state.thinkingLevel || "off";
 			rightSideWithoutProvider =
 				thinkingLevel === "off" ? `${modelName} • thinking off` : `${modelName} • ${thinkingLevel}`;
 		}
 
 		// Prepend the provider in parentheses if there are multiple providers and there's enough room
 		let rightSide = rightSideWithoutProvider;
-		if (this.footerData.getAvailableProviderCount() > 1 && state.model) {
-			rightSide = `(${state.model!.provider}) ${rightSideWithoutProvider}`;
+		if (this.footerData.getAvailableProviderCount() > 1 && snapshot.state.model.provider) {
+			rightSide = `(${snapshot.state.model.provider}) ${rightSideWithoutProvider}`;
 			if (statsLeftWidth + minPadding + visibleWidth(rightSide) > width) {
 				// Too wide, fall back
 				rightSide = rightSideWithoutProvider;

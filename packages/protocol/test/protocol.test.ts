@@ -52,10 +52,10 @@ function itemMessage(item: unknown, type: "item_updated" | "item_finished" = "it
 }
 
 describe("protocol validation", () => {
-	test("uses protocol version 1", () => {
-		expect(PROTOCOL_VERSION).toBe(1);
-		expect(isSupportedProtocolVersion(1)).toBe(true);
-		expect(isSupportedProtocolVersion(2)).toBe(false);
+	test("uses protocol version 2", () => {
+		expect(PROTOCOL_VERSION).toBe(2);
+		expect(isSupportedProtocolVersion(1)).toBe(false);
+		expect(isSupportedProtocolVersion(2)).toBe(true);
 		expect(isSupportedProtocolVersion(2.5)).toBe(false);
 	});
 
@@ -81,19 +81,29 @@ describe("protocol validation", () => {
 		expect(() => parseServerMessage(JSON.stringify(serverHello))).toThrow(ProtocolValidationError);
 	});
 
-	test("rejects image input while the MVP remains text-only", () => {
-		expect(() =>
-			parseClientMessage({
-				type: "request",
-				id: "request-1",
-				request: {
-					command: "prompt",
-					sessionId: "session-1",
-					text: "inspect",
-					images: [{ type: "image", data: "abc", mimeType: "image/png" }],
+	test("carries runtime commands and updates as JSON DTOs", () => {
+		const command = {
+			type: "request",
+			id: "request-1",
+			request: {
+				command: "runtime_dispatch",
+				sessionId: "session-1",
+				runtime: {
+					type: "prompt",
+					messages: [{ role: "user", content: "inspect", timestamp: 1 }],
 				},
-			}),
-		).toThrow(ProtocolValidationError);
+			},
+		} as const;
+		const update = {
+			type: "event",
+			event: {
+				type: "runtime_update",
+				sessionId: "session-1",
+				update: { type: "progress", progress: { type: "model_delta", delta: "hi" } },
+			},
+		} as const;
+		expect(parseClientMessage(command)).toEqual(command);
+		expect(parseServerMessage(update)).toEqual(update);
 	});
 
 	test("parses a server handshake snapshot", () => {

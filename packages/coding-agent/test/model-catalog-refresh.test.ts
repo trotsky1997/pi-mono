@@ -1,4 +1,4 @@
-import type { ModelsRefreshOptions, ModelsRefreshResult } from "@earendil-works/pi-ai";
+import type { ModelsRefreshResult } from "@earendil-works/pi-ai";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { refreshModelCatalogs } from "../src/modes/interactive/model-catalog-refresh.ts";
 
@@ -22,7 +22,7 @@ function successfulRefresh(): ModelsRefreshResult {
 describe("interactive model catalog refresh", () => {
 	it("shares one runtime refresh between concurrent callers", async () => {
 		const deferred = createDeferred<ModelsRefreshResult>();
-		const runtime = { refresh: vi.fn((_options?: ModelsRefreshOptions) => deferred.promise) };
+		const runtime = { refresh: vi.fn((_signal: AbortSignal) => deferred.promise) };
 		const firstController = new AbortController();
 		const secondController = new AbortController();
 
@@ -39,8 +39,8 @@ describe("interactive model catalog refresh", () => {
 		const deferred = createDeferred<ModelsRefreshResult>();
 		let refreshSignal: AbortSignal | undefined;
 		const runtime = {
-			refresh: vi.fn((options?: ModelsRefreshOptions) => {
-				refreshSignal = options?.signal;
+			refresh: vi.fn((signal: AbortSignal) => {
+				refreshSignal = signal;
 				return deferred.promise;
 			}),
 		};
@@ -60,8 +60,8 @@ describe("interactive model catalog refresh", () => {
 	it("aborts an abandoned refresh and allows a later refresh to start", async () => {
 		const refreshSignals: AbortSignal[] = [];
 		const runtime = {
-			refresh: vi.fn((options?: ModelsRefreshOptions) => {
-				if (options?.signal) refreshSignals.push(options.signal);
+			refresh: vi.fn((signal: AbortSignal) => {
+				refreshSignals.push(signal);
 				return new Promise<ModelsRefreshResult>(() => {});
 			}),
 		};

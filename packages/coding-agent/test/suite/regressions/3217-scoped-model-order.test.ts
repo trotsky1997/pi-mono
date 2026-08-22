@@ -78,8 +78,11 @@ describe("issue #3217 scoped model ordering", () => {
 		const selector = new ModelSelectorComponent(
 			createFakeTui(),
 			modelOne,
-			harness.settingsManager,
-			harness.session.modelRuntime,
+			{
+				getAvailableModels: () => harness.session.modelRuntime.getAvailableSnapshot(),
+				getError: () => harness.session.modelRuntime.getError(),
+				refresh: (signal) => harness.session.modelRuntime.refresh({ signal }),
+			},
 			[{ model: modelTwo }, { model: modelOne }, { model: modelThree }],
 			() => {},
 			() => {},

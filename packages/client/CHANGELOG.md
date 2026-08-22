@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Breaking Changes
+
+- Changed acquired session leases to implement `RuntimePort`; use `dispatch()`, `snapshot()`, and runtime updates instead of separate prompt, steering, abort, model, and thinking methods. Protocol presentation state is now exposed as `view` and `subscribeView()`.
+
 ## [0.84.2] - 2026-08-14
 
 ## [0.84.1] - 2026-08-07

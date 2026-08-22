@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 import { AtomicTransaction, executeAtomic } from "../src/core/transaction.ts";
 import { type WorkspaceHead, WorkspaceCheckpointStore } from "../src/core/workspace-checkpoints.ts";
-import { createHarness } from "./suite/harness.ts";
+import { createHarness, getRuntimeMessages } from "./suite/harness.ts";
 import { assistantMsg, userMsg } from "./utilities.ts";
 
 async function initialize(
@@ -275,21 +275,27 @@ describe("WorkspaceCheckpointStore", () => {
 		}
 	});
 
-	it("switches workspace and context through AgentSession tree navigation", async () => {
+	it("switches workspace and context through Runtime navigation", async () => {
 		const harness = await createHarness({ workspaceCheckpoints: true });
 		const file = join(harness.tempDir, "branch.txt");
 		try {
 			await writeFile(file, "branch state");
-			const userId = harness.sessionManager.appendMessage(userMsg("branch"));
-			const assistantId = harness.sessionManager.appendMessage(assistantMsg("reply"));
+			const user = await harness.runtime.dispatch({ type: "append_message", message: userMsg("branch") });
+			const userEntry = user.snapshot.entries.at(-1)!;
+			const assistant = await harness.runtime.dispatch({
+				type: "append_message",
+				message: assistantMsg("reply"),
+			});
+			const assistantId = assistant.snapshot.entries.at(-1)!.id;
+			await harness.session.captureRuntimeWorkspaceHead(harness.runtime, assistantId);
 
-			await harness.session.navigateTree(userId);
+			await harness.session.navigateRuntimeWorkspace(harness.runtime, { targetId: userEntry.parentId });
 			expect(existsSync(file)).toBe(false);
-			expect(harness.session.messages).toEqual([]);
+			expect(await getRuntimeMessages(harness.runtime)).toEqual([]);
 
-			await harness.session.navigateTree(assistantId);
+			await harness.session.navigateRuntimeWorkspace(harness.runtime, { targetId: assistantId });
 			expect(await readFile(file, "utf8")).toBe("branch state");
-			expect(harness.session.messages).toHaveLength(2);
+			expect(await getRuntimeMessages(harness.runtime)).toHaveLength(2);
 		} finally {
 			harness.cleanup();
 		}

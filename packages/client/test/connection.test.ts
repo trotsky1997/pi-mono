@@ -289,7 +289,12 @@ describe("PiClient", () => {
 		await client.connect();
 		const handle = await attachSession(client, server, sessionSnapshot("session-1"));
 		const sentBefore = server.sentByClient.length;
-		await expect(handle.prompt("x".repeat(1_000))).rejects.toBeInstanceOf(ProtocolValidationError);
+		await expect(
+			handle.dispatch({
+				type: "prompt",
+				messages: [{ role: "user", content: "x".repeat(1_000), timestamp: 1 }],
+			}),
+		).rejects.toBeInstanceOf(ProtocolValidationError);
 		expect(server.sentByClient).toHaveLength(sentBefore);
 
 		server.sendRaw(new Uint8Array([0, 0, 2, 1]));
@@ -300,6 +305,20 @@ describe("PiClient", () => {
 		const server = new MemoryByteServer();
 		const client = await connectClient(server);
 		server.sendRaw(encodeFrame(encodeCbor({ type: "event", event: { type: "session_removed", sessionId: 1 } })));
+		expect(client.connectionState).toBe("disconnected");
+	});
+
+	test("disconnects on an invalid runtime DTO", async () => {
+		const server = new MemoryByteServer();
+		const client = await connectClient(server);
+		server.send({
+			type: "event",
+			event: {
+				type: "runtime_update",
+				sessionId: "session-1",
+				update: { type: "snapshot", snapshot: {} },
+			},
+		});
 		expect(client.connectionState).toBe("disconnected");
 	});
 

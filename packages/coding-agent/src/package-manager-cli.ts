@@ -665,7 +665,20 @@ export async function handleConfigCommand(
 
 	await selectConfig({
 		resolvedPaths: { global: globalResolvedPaths, project: projectResolvedPaths },
-		settingsManager,
+		settings: {
+			global: settingsManager.getGlobalSettings(),
+			project: settingsManager.getProjectSettings(),
+			onChange: ({ scope, key, value }) => {
+				if (key === "packages") {
+					if (scope === "project") settingsManager.setProjectPackages(value);
+					else settingsManager.setPackages(value);
+				} else if (key === "extensions") {
+					if (scope === "project") settingsManager.setProjectExtensionPaths(value);
+					else settingsManager.setExtensionPaths(value);
+				} else if (scope === "project") settingsManager.setProjectSkillPaths(value);
+				else settingsManager.setSkillPaths(value);
+			},
+		},
 		cwd,
 		agentDir,
 		writeScope: local ? "project" : "global",

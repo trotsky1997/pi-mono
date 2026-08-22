@@ -5,11 +5,11 @@
  * - getGitBranch(): current git branch
  * - getExtensionStatuses(): texts from ctx.ui.setStatus()
  *
- * Token stats come from ctx.sessionManager/ctx.model (already accessible).
+ * Token stats come from the Runtime snapshot and ctx.model.
  */
 
 import type { AssistantMessage } from "@earendil-works/pi-ai";
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { type ExtensionAPI, getRuntimeBranch } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 
 export default function (pi: ExtensionAPI) {
@@ -32,7 +32,7 @@ export default function (pi: ExtensionAPI) {
 							let input = 0,
 								output = 0,
 								cost = 0;
-							for (const e of ctx.sessionManager.getBranch()) {
+							for (const e of getRuntimeBranch(ctx.getSessionSnapshot())) {
 								if (e.type === "message" && e.message.role === "assistant") {
 									const m = e.message as AssistantMessage;
 									input += m.usage.input;

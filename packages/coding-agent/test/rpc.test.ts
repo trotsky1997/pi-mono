@@ -2,11 +2,31 @@ import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { AgentEvent } from "@earendil-works/pi-agent-core";
+import type { RuntimeSnapshot, RuntimeUpdate } from "@earendil-works/pi-agent-core";
 import { afterEach, beforeEach, describe, expect, test } from "vite-plus/test";
 import { RpcClient } from "../src/modes/rpc/rpc-client.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+
+function finalSnapshot(updates: RuntimeUpdate[]): RuntimeSnapshot {
+	const update = [...updates].reverse().find((candidate) => candidate.type === "snapshot");
+	if (update?.type !== "snapshot") throw new Error("Runtime did not emit a snapshot");
+	return update.snapshot;
+}
+
+function readRuntimeSnapshot(directory: string): RuntimeSnapshot {
+	const file = readdirSync(directory).find((candidate) => {
+		if (!candidate.endsWith(".jsonl")) return false;
+		const header = JSON.parse(readFileSync(join(directory, candidate), "utf8").split("\n", 1)[0]!) as {
+			kind?: string;
+		};
+		return header.kind === "runtime";
+	});
+	if (!file) throw new Error("Runtime store not found");
+	const line = readFileSync(join(directory, file), "utf8").trim().split("\n").at(-1);
+	if (!line) throw new Error("Runtime snapshot not found");
+	return JSON.parse(line) as RuntimeSnapshot;
+}
 
 /**
  * RPC mode tests.
@@ -50,9 +70,8 @@ describe.skipIf(!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_OAUTH_T
 		// Send prompt and wait for completion
 		const events = await client.promptAndWait("Reply with just the word 'hello'");
 
-		// Should have message events
-		const messageEndEvents = events.filter((e) => e.type === "message_end");
-		expect(messageEndEvents.length).toBeGreaterThanOrEqual(2); // user + assistant
+		const snapshot = finalSnapshot(events);
+		expect(snapshot.entries.filter((entry) => entry.type === "message")).toHaveLength(2);
 
 		// Wait for file writes
 		await new Promise((resolve) => setTimeout(resolve, 200));
@@ -65,23 +84,10 @@ describe.skipIf(!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_OAUTH_T
 		expect(sessionDirs.length).toBeGreaterThan(0);
 
 		const cwdSessionDir = join(sessionsPath, sessionDirs[0]);
-		const sessionFiles = readdirSync(cwdSessionDir).filter((f) => f.endsWith(".jsonl"));
-		expect(sessionFiles.length).toBe(1);
-
-		const sessionContent = readFileSync(join(cwdSessionDir, sessionFiles[0]), "utf8");
-		const entries = sessionContent
-			.trim()
-			.split("\n")
-			.map((line) => JSON.parse(line));
-
-		// First entry should be session header
-		expect(entries[0].type).toBe("session");
-
-		// Should have user and assistant messages
-		const messages = entries.filter((e: { type: string }) => e.type === "message");
+		const messages = readRuntimeSnapshot(cwdSessionDir).entries.filter((entry) => entry.type === "message");
 		expect(messages.length).toBeGreaterThanOrEqual(2);
 
-		const roles = messages.map((m: { message: { role: string } }) => m.message.role);
+		const roles = messages.map((entry) => entry.message.role);
 		expect(roles).toContain("user");
 		expect(roles).toContain("assistant");
 	}, 90000);
@@ -94,8 +100,9 @@ describe.skipIf(!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_OAUTH_T
 
 		// Compact
 		const result = await client.compact();
-		expect(result.summary).toBeDefined();
-		expect(result.tokensBefore).toBeGreaterThan(0);
+		const compaction = result.snapshot.entries.find((entry) => entry.type === "compaction");
+		expect(compaction?.type === "compaction" ? compaction.summary : undefined).toBeDefined();
+		expect(compaction?.type === "compaction" ? compaction.tokensBefore : 0).toBeGreaterThan(0);
 
 		// Wait for file writes
 		await new Promise((resolve) => setTimeout(resolve, 200));
@@ -104,14 +111,9 @@ describe.skipIf(!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_OAUTH_T
 		const sessionsPath = join(sessionDir, "sessions");
 		const sessionDirs = readdirSync(sessionsPath);
 		const cwdSessionDir = join(sessionsPath, sessionDirs[0]);
-		const sessionFiles = readdirSync(cwdSessionDir).filter((f) => f.endsWith(".jsonl"));
-		const sessionContent = readFileSync(join(cwdSessionDir, sessionFiles[0]), "utf8");
-		const entries = sessionContent
-			.trim()
-			.split("\n")
-			.map((line) => JSON.parse(line));
-
-		const compactionEntries = entries.filter((e: { type: string }) => e.type === "compaction");
+		const compactionEntries = readRuntimeSnapshot(cwdSessionDir).entries.filter(
+			(entry) => entry.type === "compaction",
+		);
 		expect(compactionEntries.length).toBe(1);
 		expect(compactionEntries[0].summary).toBeDefined();
 	}, 120000);
@@ -142,19 +144,15 @@ describe.skipIf(!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_OAUTH_T
 		const sessionsPath = join(sessionDir, "sessions");
 		const sessionDirs = readdirSync(sessionsPath);
 		const cwdSessionDir = join(sessionsPath, sessionDirs[0]);
-		const sessionFiles = readdirSync(cwdSessionDir).filter((f) => f.endsWith(".jsonl"));
-		const sessionContent = readFileSync(join(cwdSessionDir, sessionFiles[0]), "utf8");
-		const entries = sessionContent
-			.trim()
-			.split("\n")
-			.map((line) => JSON.parse(line));
-
-		const bashMessages = entries.filter(
-			(e: { type: string; message?: { role: string } }) =>
-				e.type === "message" && e.message?.role === "bashExecution",
+		const bashMessages = readRuntimeSnapshot(cwdSessionDir).entries.filter(
+			(entry) => entry.type === "message" && entry.message.role === "bashExecution",
 		);
 		expect(bashMessages.length).toBe(1);
-		expect(bashMessages[0].message.output).toContain(uniqueValue);
+		expect(
+			bashMessages[0]?.type === "message" && bashMessages[0].message.role === "bashExecution"
+				? bashMessages[0].message.output
+				: "",
+		).toContain(uniqueValue);
 	}, 90000);
 
 	test("should include bash output in LLM context", async () => {
@@ -169,15 +167,14 @@ describe.skipIf(!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_OAUTH_T
 			"What was the exact output of the echo command I just ran? Reply with just the value, nothing else.",
 		);
 
-		// Find assistant's response
-		const messageEndEvents = events.filter((e) => e.type === "message_end") as AgentEvent[];
-		const assistantMessage = messageEndEvents.find(
-			(e) => e.type === "message_end" && e.message?.role === "assistant",
-		) as any;
-
-		expect(assistantMessage).toBeDefined();
-
-		const textContent = assistantMessage.message.content.find((c: any) => c.type === "text");
+		const assistantEntry = [...finalSnapshot(events).entries]
+			.reverse()
+			.find((entry) => entry.type === "message" && entry.message.role === "assistant");
+		expect(assistantEntry).toBeDefined();
+		const textContent =
+			assistantEntry?.type === "message" && assistantEntry.message.role === "assistant"
+				? assistantEntry.message.content.find((content) => content.type === "text")
+				: undefined;
 		expect(textContent?.text).toContain(uniqueValue);
 	}, 90000);
 
@@ -385,15 +382,10 @@ describe.skipIf(!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_OAUTH_T
 		const sessionsPath = join(sessionDir, "sessions");
 		const sessionDirs = readdirSync(sessionsPath);
 		const cwdSessionDir = join(sessionsPath, sessionDirs[0]);
-		const sessionFiles = readdirSync(cwdSessionDir).filter((f) => f.endsWith(".jsonl"));
-		const sessionContent = readFileSync(join(cwdSessionDir, sessionFiles[0]), "utf8");
-		const entries = sessionContent
-			.trim()
-			.split("\n")
-			.map((line) => JSON.parse(line));
-
-		const sessionInfoEntries = entries.filter((e: { type: string }) => e.type === "session_info");
+		const sessionInfoEntries = readRuntimeSnapshot(cwdSessionDir).entries.filter(
+			(entry) => entry.type === "custom" && entry.customType === "runtime.session_name",
+		);
 		expect(sessionInfoEntries.length).toBe(1);
-		expect(sessionInfoEntries[0].name).toBe("my-test-session");
+		expect(sessionInfoEntries[0]).toMatchObject({ data: { name: "my-test-session" } });
 	}, 60000);
 });

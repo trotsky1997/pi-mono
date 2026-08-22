@@ -3,13 +3,16 @@
  */
 
 import { ProcessTerminal, type TUI, TuiMainScreen } from "@earendil-works/pi-tui";
-import type { SettingsManager } from "../core/settings-manager.ts";
-import { ConfigSelectorComponent, type ScopedResolvedPaths } from "../modes/interactive/components/config-selector.ts";
+import {
+	ConfigSelectorComponent,
+	type ConfigSelectorSettings,
+	type ScopedResolvedPaths,
+} from "../modes/interactive/components/config-selector.ts";
 import { initTheme } from "../modes/interactive/theme/theme.ts";
 
 export interface ConfigSelectorOptions {
 	resolvedPaths: ScopedResolvedPaths;
-	settingsManager: SettingsManager;
+	settings: ConfigSelectorSettings;
 	cwd: string;
 	agentDir: string;
 	writeScope: "global" | "project";
@@ -26,7 +29,7 @@ export async function selectConfig(options: ConfigSelectorOptions): Promise<void
 
 		const selector = new ConfigSelectorComponent(
 			options.resolvedPaths,
-			options.settingsManager,
+			options.settings,
 			options.cwd,
 			options.agentDir,
 			() => {

@@ -2,9 +2,9 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { type CreateAgentSessionRuntimeFactory, createAgentSessionRuntime } from "../src/core/agent-session-runtime.ts";
+import { type CreateRuntimeHostFactory, createRuntimeHost } from "../src/core/runtime-host.ts";
 import { getMissingSessionCwdIssue, MissingSessionCwdError } from "../src/core/session-cwd.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
+import { SessionTarget } from "../src/core/session-target.ts";
 
 function createTempDir(name: string): string {
 	const dir = join(tmpdir(), `${name}-${Date.now()}-${Math.random().toString(36).slice(2)}`);
@@ -42,7 +42,7 @@ describe("session cwd handling", () => {
 		cleanupPaths.push(fallbackCwd, sessionDir);
 		writeSessionFile(sessionFile, missingCwd);
 
-		const sessionManager = SessionManager.open(sessionFile);
+		const sessionManager = SessionTarget.open(sessionFile);
 		const issue = getMissingSessionCwdIssue(sessionManager, fallbackCwd);
 		expect(issue).toEqual({
 			sessionFile: sessionManager.getSessionFile(),
@@ -59,7 +59,7 @@ describe("session cwd handling", () => {
 		cleanupPaths.push(fallbackCwd, sessionDir);
 		writeSessionFile(sessionFile, missingCwd);
 
-		const sessionManager = SessionManager.open(sessionFile, undefined, fallbackCwd);
+		const sessionManager = SessionTarget.open(sessionFile, undefined, fallbackCwd);
 		expect(sessionManager.getCwd()).toBe(fallbackCwd);
 		expect(getMissingSessionCwdIssue(sessionManager, fallbackCwd)).toBeUndefined();
 	});
@@ -72,15 +72,15 @@ describe("session cwd handling", () => {
 		cleanupPaths.push(fallbackCwd, sessionDir);
 		writeSessionFile(sessionFile, missingCwd);
 
-		const sessionManager = SessionManager.open(sessionFile);
+		const sessionManager = SessionTarget.open(sessionFile);
 		let createRuntimeCalled = false;
-		const createRuntime: CreateAgentSessionRuntimeFactory = async () => {
+		const createRuntime: CreateRuntimeHostFactory = async () => {
 			createRuntimeCalled = true;
 			throw new Error("should not be called");
 		};
 
 		await expect(
-			createAgentSessionRuntime(createRuntime, {
+			createRuntimeHost(createRuntime, {
 				cwd: fallbackCwd,
 				agentDir: fallbackCwd,
 				sessionManager,

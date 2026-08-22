@@ -6,8 +6,12 @@ import { createInMemoryModelRegistry, createModelRegistry, getModelRuntime } fro
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AgentMessage, AgentTool } from "@earendil-works/pi-agent-core";
-import { Agent } from "@earendil-works/pi-agent-core";
+import {
+	buildSessionContext,
+	type AgentMessage,
+	type AgentTool,
+	type RuntimePort,
+} from "@earendil-works/pi-agent-core";
 import type {
 	FauxModelDefinition,
 	FauxProviderRegistration,
@@ -15,14 +19,16 @@ import type {
 	Model,
 } from "@earendil-works/pi-ai/compat";
 import { registerFauxProvider, streamSimple } from "@earendil-works/pi-ai/compat";
-import { AgentSession, type AgentSessionEvent } from "../../src/core/agent-session.ts";
+import { CodingAgentHost } from "../../src/core/coding-agent-host.ts";
+import { bindRuntimeHost } from "../../src/core/runtime-host.ts";
 import { AuthStorage } from "../../src/core/auth-storage.ts";
+import { createRuntimeEnvironment } from "../../src/core/runtime-environment.ts";
+import { getRuntimeBranch } from "../../src/core/runtime-session-view.ts";
 import type { ExtensionRunner } from "../../src/core/extensions/index.ts";
 import { convertToLlm } from "../../src/core/messages.ts";
-import { SessionManager } from "../../src/core/session-manager.ts";
+import { SessionTarget } from "../../src/core/session-target.ts";
 import type { Settings } from "../../src/core/settings-manager.ts";
 import { SettingsManager } from "../../src/core/settings-manager.ts";
-import { AtomicTransaction, executeAtomic } from "../../src/core/transaction.ts";
 import { WorkspaceCheckpointStore } from "../../src/core/workspace-checkpoints.ts";
 import type { InlineExtension, ResourceLoader } from "../../src/index.ts";
 import {
@@ -50,16 +56,8 @@ export function getMessageText(message: unknown): string {
 		.join("\n");
 }
 
-export function getUserTexts(harness: Harness): string[] {
-	return harness.session.messages
-		.filter((message) => message.role === "user")
-		.map((message) => getMessageText(message));
-}
-
-export function getAssistantTexts(harness: Harness): string[] {
-	return harness.session.messages
-		.filter((message) => message.role === "assistant")
-		.map((message) => getMessageText(message));
+export async function getRuntimeMessages(runtime: RuntimePort): Promise<AgentMessage[]> {
+	return buildSessionContext(getRuntimeBranch(await runtime.snapshot())).messages;
 }
 
 export interface HarnessOptions {
@@ -78,8 +76,9 @@ export interface HarnessOptions {
 }
 
 export interface Harness {
-	session: AgentSession;
-	sessionManager: SessionManager;
+	session: CodingAgentHost;
+	runtime: RuntimePort;
+	sessionManager: SessionTarget;
 	settingsManager: SettingsManager;
 	authStorage: AuthStorage;
 	faux: FauxProviderRegistration;
@@ -89,8 +88,8 @@ export interface Harness {
 	setResponses: (responses: FauxResponseStep[]) => void;
 	appendResponses: (responses: FauxResponseStep[]) => void;
 	getPendingResponseCount: () => number;
-	events: AgentSessionEvent[];
-	eventsOfType<T extends AgentSessionEvent["type"]>(type: T): Extract<AgentSessionEvent, { type: T }>[];
+	prompt(text: string): Promise<void>;
+	abort(): Promise<void>;
 	tempDir: string;
 	cleanup: () => void;
 }
@@ -112,7 +111,7 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 	const withConfiguredAuth = options.withConfiguredAuth ?? true;
 	const extensionRunnerRef: { current?: ExtensionRunner } = {};
 
-	const sessionManager = SessionManager.inMemory();
+	const sessionManager = SessionTarget.inMemory();
 	const settingsManager = SettingsManager.inMemory(options.settings);
 
 	const authStorage = AuthStorage.inMemory();
@@ -143,7 +142,7 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 		});
 	}
 
-	const agent = new Agent({
+	const agent = createRuntimeEnvironment({
 		getApiKey: () => (withConfiguredAuth ? "faux-key" : undefined),
 		streamFn: streamSimple,
 		initialState: {
@@ -185,24 +184,11 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 	const workspaceCheckpoints = options.workspaceCheckpoints
 		? new WorkspaceCheckpointStore(tempDir, join(tempDir, ".checkpoints"))
 		: undefined;
-	if (workspaceCheckpoints) {
-		await workspaceCheckpoints.initialize(
-			[{ contextEntryId: sessionManager.getLeafId(), workspaceCheckpointId: null }],
-			() => {},
-		);
-		const capture = await workspaceCheckpoints.prepareCaptureCurrent(sessionManager.getLeafId());
-		const transaction = new AtomicTransaction();
-		transaction.stageOperation(capture.operation);
-		transaction.stageOperation(
-			sessionManager.prepareMutation(() => {
-				sessionManager.setHead(sessionManager.getLeafId(), capture.checkpointId);
-			}),
-		);
-		await executeAtomic(transaction);
-	}
-	const session = new AgentSession({
+	const session = new CodingAgentHost({
 		agent,
-		sessionManager,
+		sessionId: sessionManager.getSessionId(),
+		sessionFile: sessionManager.getSessionFile(),
+		sessionName: sessionManager.getSessionName(),
 		settingsManager,
 		cwd: tempDir,
 		modelRuntime: getModelRuntime(modelRegistry),
@@ -215,13 +201,16 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 		workspaceCheckpoints,
 	});
 
-	const events: AgentSessionEvent[] = [];
-	session.subscribe((event) => {
-		events.push(event);
+	const runtime = await bindRuntimeHost(session, sessionManager);
+	const message = (text: string): AgentMessage => ({
+		role: "user",
+		content: [{ type: "text", text }],
+		timestamp: Date.now(),
 	});
 
 	return {
 		session,
+		runtime,
 		sessionManager,
 		settingsManager,
 		authStorage,
@@ -231,9 +220,11 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 		setResponses: fauxProvider.setResponses,
 		appendResponses: fauxProvider.appendResponses,
 		getPendingResponseCount: fauxProvider.getPendingResponseCount,
-		events,
-		eventsOfType<T extends AgentSessionEvent["type"]>(type: T) {
-			return events.filter((event): event is Extract<AgentSessionEvent, { type: T }> => event.type === type);
+		async prompt(text) {
+			await runtime.dispatch({ type: "prompt", messages: [message(text)] });
+		},
+		async abort() {
+			await runtime.dispatch({ type: "abort" });
 		},
 		tempDir,
 		cleanup() {

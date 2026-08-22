@@ -9,7 +9,7 @@ Project trust controls whether pi loads project-local settings, resources, packa
 Pi considers a project to have resources that require trust when it finds any of these from the current working directory:
 
 - `.pi/settings.json`
-- `.pi/extensions`, `.pi/skills`, or `.pi/prompts`
+- `.pi/extensions` or `.pi/skills`
 - `.pi/SYSTEM.md` or `.pi/APPEND_SYSTEM.md`
 - project `.agents/skills` in the current directory or an ancestor directory
 

@@ -4,11 +4,14 @@
 
 ### Breaking Changes
 
+- Removed the public `AgentSession`, `AgentSessionRuntime`, `SessionManager`, and `createAgentSession*` compatibility APIs. Use `createRuntime()` and `RuntimePort`.
+- Replaced extension `ctx.sessionManager` with `ctx.getSessionSnapshot()`, `ctx.getSessionFile()`, and `ctx.getSessionId()`, and removed the unused `newSession({ setup })` hook.
 - Custom `ResourceLoader` implementations must provide atomic `prepareExtensionsReload()`, `prepareProjectTrustReload()`, `prepareResourceReload()`, and `prepareSkillReplace()` operations; session reloads no longer fall back to rebuilding the full resource graph.
 - Removed theme selection, custom theme loading, theme package resources, theme CLI/settings fields, and extension theme-management APIs. The TUI now uses one fixed internal styling palette.
 - Removed prompt-template discovery, expansion, package resources, CLI/settings fields, Reflect resources, extension discovery paths, and SDK APIs. Use skills or extension commands instead.
 - Removed the built-in `read` tool, its SDK factories and types, specialized extension events and rendering, and default registration. Use `bash` or a custom tool for file reads.
 - Removed automatic `AGENTS.md`, `AGENTS.override.md`, and `CLAUDE.md` discovery, system-prompt injection, hot reload, Reflect resources, CLI flags, and SDK APIs. Use explicit system prompt files, skills, or extensions instead.
+- Removed `legacyRuntimePort()` and `LegacyRuntimeAdapter`; `DurableRuntime` is now the authoritative runtime.
 
 ### Added
 
@@ -29,12 +32,14 @@
 
 ### Changed
 
+- Routed print mode, eval prompts, TUI prompt/model commands, supported RPC and Reflect mutations, and remote sessions through `RuntimePort`; remote transport now carries the shared Runtime DTOs directly.
+- New sessions now persist Runtime snapshots directly in their `.jsonl` file; legacy JSONL is imported once into an authoritative Runtime sidecar and is never rewritten.
 - Changed resource watching to hot-switch skills, models, auth, trust, settings, keybindings, and TUI mode without rebuilding the session; mixed changes now commit as one transaction, extension graph changes rebuild only the extension runtime, and load/reload/unload compose through one atomic operation lifecycle.
 - Centralized base, effective, source, build-input, managed instruction, temporary-override, and rollback state under one system-prompt manager; Reflect inspection now reads that authoritative state. The manager adds a Bash read hint only while `AGENTS.md` or `CLAUDE.md` exists in the working directory or an ancestor, without reading or injecting file contents.
 
 ### Fixed
 
-- Fixed isolated extensions losing read-only session manager methods, context actions, interactive UI calls, and non-interactive UI no-op methods across the process boundary.
+- Fixed isolated extensions losing Runtime snapshot access, context actions, interactive UI calls, and non-interactive UI no-op methods across the process boundary.
 - Fixed path-backed built-in extensions leaking isolated hosts across project-trust startup and made session disposal wait for extension host termination.
 - Fixed the subagent example repeatedly prompting before running project-local agents in trusted repositories ([#8261](https://github.com/earendil-works/pi/issues/8261)).
 - Added `session_compact_failed` extension events so compaction failures and aborts expose their reason, retry state, source, and error message to handlers ([#8175](https://github.com/earendil-works/pi/issues/8175)).

@@ -7,71 +7,14 @@ import {
 	type SettingsListTheme,
 } from "@earendil-works/pi-tui";
 import chalk from "chalk";
+import { type ColorMode, type ThemeBg, type ThemeColor, type UiTheme } from "../../../ui-theme.ts";
 import { highlight, supportsLanguage } from "../../../utils/syntax-highlight.ts";
 
-export type ThemeColor =
-	| "accent"
-	| "border"
-	| "borderAccent"
-	| "borderMuted"
-	| "success"
-	| "error"
-	| "warning"
-	| "muted"
-	| "dim"
-	| "text"
-	| "thinkingText"
-	| "searchMatchText"
-	| "userMessageText"
-	| "customMessageText"
-	| "customMessageLabel"
-	| "toolTitle"
-	| "toolOutput"
-	| "mdHeading"
-	| "mdLink"
-	| "mdLinkUrl"
-	| "mdCode"
-	| "mdCodeBlock"
-	| "mdCodeBlockBorder"
-	| "mdQuote"
-	| "mdQuoteBorder"
-	| "mdHr"
-	| "mdListBullet"
-	| "toolDiffAdded"
-	| "toolDiffRemoved"
-	| "toolDiffContext"
-	| "syntaxComment"
-	| "syntaxKeyword"
-	| "syntaxFunction"
-	| "syntaxVariable"
-	| "syntaxString"
-	| "syntaxNumber"
-	| "syntaxType"
-	| "syntaxOperator"
-	| "syntaxPunctuation"
-	| "thinkingOff"
-	| "thinkingMinimal"
-	| "thinkingLow"
-	| "thinkingMedium"
-	| "thinkingHigh"
-	| "thinkingXhigh"
-	| "thinkingMax"
-	| "bashMode";
-
-export type ThemeBg =
-	| "selectedBg"
-	| "scrollbarThumb"
-	| "searchMatchBg"
-	| "userMessageBg"
-	| "customMessageBg"
-	| "toolPendingBg"
-	| "toolSuccessBg"
-	| "toolErrorBg";
+export type { ThemeBg, ThemeColor } from "../../../ui-theme.ts";
 
 type OptionalThemeColor = "thinkingMax" | "searchMatchText";
 type OptionalThemeBg = "scrollbarThumb" | "searchMatchBg";
 
-type ColorMode = "truecolor" | "256color";
 type ColorValue = string | number;
 
 const BUILTIN_COLORS = {
@@ -268,7 +211,7 @@ function bgAnsi(color: string | number, mode: ColorMode): string {
 // Theme Class
 // ============================================================================
 
-export class Theme {
+export class Theme implements UiTheme {
 	private fgColors: Map<ThemeColor, string>;
 	private bgColors: Map<ThemeBg, string>;
 	private mode: ColorMode;

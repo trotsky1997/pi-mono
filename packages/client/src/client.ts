@@ -1,3 +1,4 @@
+import { decodeRuntimeResult, decodeRuntimeSnapshot, decodeRuntimeUpdate } from "@earendil-works/pi-agent-core";
 import {
 	type Command,
 	type CommandResult,
@@ -293,6 +294,14 @@ export class PiClient {
 
 	#handleMessage(message: ResponseEnvelope | EventEnvelope): void {
 		if (message.type === "event") {
+			if (message.event.type === "runtime_update") {
+				try {
+					decodeRuntimeUpdate(message.event.update);
+				} catch (error) {
+					this.#connection.fail(new ProtocolValidationError(toError(error).message));
+					return;
+				}
+			}
 			if (message.event.type === "session_removed") this.#invalidateSessionLeases(message.event.sessionId);
 			this.#state.applyEvent(message.event);
 			return;
@@ -312,6 +321,15 @@ export class PiClient {
 			);
 			pending.reject(error);
 			this.#connection.fail(error);
+			return;
+		}
+		try {
+			if (message.result.command === "runtime_dispatch") decodeRuntimeResult(message.result.runtime);
+			if (message.result.command === "runtime_snapshot") decodeRuntimeSnapshot(message.result.runtime);
+		} catch (error) {
+			const validationError = new ProtocolValidationError(toError(error).message);
+			pending.reject(validationError);
+			this.#connection.fail(validationError);
 			return;
 		}
 		this.#state.applyResult(message.result);

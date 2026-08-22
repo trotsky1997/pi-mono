@@ -20,7 +20,7 @@ import type {
 	MermaidRenderingMode,
 	TuiMode,
 	WarningSettings,
-} from "../../../core/settings-manager.ts";
+} from "../../../core/runtime-host.ts";
 import { getSelectListTheme, getSettingsListTheme, theme } from "../theme/theme.ts";
 import { DynamicBorder } from "./dynamic-border.ts";
 import { keyDisplayText } from "./keybinding-hints.ts";

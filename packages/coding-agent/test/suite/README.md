@@ -1,6 +1,6 @@
 # Coding agent suite tests
 
-Use `test/suite/` for the new harness-based test suite around `AgentSession` and `AgentSessionRuntime`.
+Use `test/suite/` for the harness-based Runtime and coding Host tests.
 
 Rules:
 

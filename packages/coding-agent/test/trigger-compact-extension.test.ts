@@ -8,7 +8,11 @@ function createContext(tokens: number | null, compact = vi.fn()): ExtensionConte
 		hasUI: false,
 		ui: {} as ExtensionContext["ui"],
 		cwd: process.cwd(),
-		sessionManager: {} as ExtensionContext["sessionManager"],
+		getSessionSnapshot: () => {
+			throw new Error("Unused in this test");
+		},
+		getSessionFile: () => undefined,
+		getSessionId: () => "test-session",
 		modelRegistry: {} as ExtensionContext["modelRegistry"],
 		model: undefined,
 		scopedModels: [],

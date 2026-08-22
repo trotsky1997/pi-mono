@@ -1,4 +1,5 @@
 import { type ByteTransport, type ByteTransportHandlers, PiClient } from "@earendil-works/pi-client";
+import type { RuntimeSnapshot } from "@earendil-works/pi-agent-core";
 import {
 	type ClientMessage,
 	ClientMessageDecoder,
@@ -69,6 +70,33 @@ export function sessionSnapshot(id: string, overrides: Partial<SessionSnapshot> 
 		transcript: [],
 		queuedSteer: [],
 		queuedSteerCount: 0,
+		...overrides,
+	};
+}
+
+export function runtimeSnapshot(overrides: Partial<RuntimeSnapshot> = {}): RuntimeSnapshot {
+	return {
+		revision: 0,
+		state: {
+			status: "idle",
+			model: { provider: "faux", modelId: "model" },
+			thinkingLevel: "off",
+			systemPrompt: "test",
+			steering: [],
+			followUps: [],
+			steeringMode: "one-at-a-time",
+			followUpMode: "one-at-a-time",
+			retry: { enabled: false, maxRetries: 0, baseDelayMs: 0 },
+			retryAttempt: 0,
+			excludedModelEntryIds: [],
+			compaction: { enabled: false, reserveTokens: 16_384, keepRecentTokens: 20_000 },
+			overflowRecoveryAttempted: false,
+			toolExecution: "sequential",
+			activeTools: [],
+		},
+		entries: [],
+		leafId: null,
+		receipts: [],
 		...overrides,
 	};
 }

@@ -426,7 +426,20 @@ describe("package commands", () => {
 		const resolvedPaths = extensionPaths(join(tempDir, "pkg"), "npm:pi-tools", "user", ["bar.ts"]);
 		const selector = new ConfigSelectorComponent(
 			{ global: resolvedPaths, project: resolvedPaths },
-			settingsManager,
+			{
+				global: settingsManager.getGlobalSettings(),
+				project: settingsManager.getProjectSettings(),
+				onChange: ({ scope, key, value }) => {
+					if (key === "packages") {
+						if (scope === "project") settingsManager.setProjectPackages(value);
+						else settingsManager.setPackages(value);
+					} else if (key === "extensions") {
+						if (scope === "project") settingsManager.setProjectExtensionPaths(value);
+						else settingsManager.setExtensionPaths(value);
+					} else if (scope === "project") settingsManager.setProjectSkillPaths(value);
+					else settingsManager.setSkillPaths(value);
+				},
+			},
 			projectDir,
 			agentDir,
 			() => {},

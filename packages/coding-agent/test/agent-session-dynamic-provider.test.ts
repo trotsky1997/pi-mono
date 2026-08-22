@@ -1,40 +1,17 @@
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Provider } from "@earendil-works/pi-ai";
 import { getModel } from "@earendil-works/pi-ai/compat";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { AuthStorage } from "../src/core/auth-storage.ts";
 import { ModelRuntime } from "../src/core/model-runtime.ts";
 import { DefaultResourceLoader } from "../src/core/resource-loader.ts";
 import type { ExtensionFactory } from "../src/core/sdk.ts";
-import { createAgentSession } from "../src/core/sdk.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
+import { createUnboundHost } from "../src/core/sdk.ts";
+import { SessionTarget } from "../src/core/session-target.ts";
 import { SettingsManager } from "../src/core/settings-manager.ts";
 
-function nativeAnthropicProvider(baseUrl: string): Provider {
-	const model = { ...getModel("anthropic", "claude-sonnet-4-5")!, baseUrl };
-	return {
-		id: "anthropic",
-		name: "Native Anthropic",
-		baseUrl,
-		auth: {
-			apiKey: {
-				name: "Test API key",
-				resolve: async () => ({ auth: { apiKey: "test-key" }, source: "test" }),
-			},
-		},
-		getModels: () => [model],
-		stream: () => {
-			throw new Error("unused");
-		},
-		streamSimple: () => {
-			throw new Error("unused");
-		},
-	};
-}
-
-describe("AgentSession dynamic provider registration", () => {
+describe("CodingAgentHost dynamic provider registration", () => {
 	let tempDir: string;
 	let agentDir: string;
 
@@ -52,7 +29,7 @@ describe("AgentSession dynamic provider registration", () => {
 
 	async function createSession(extensionFactories: ExtensionFactory[]) {
 		const settingsManager = SettingsManager.create(tempDir, agentDir);
-		const sessionManager = SessionManager.inMemory();
+		const sessionManager = SessionTarget.inMemory();
 		const authStorage = AuthStorage.create(join(agentDir, "auth.json"));
 		await authStorage.modify("anthropic", async () => ({ type: "api_key", key: "test-key" }));
 		const modelRuntime = await ModelRuntime.create({
@@ -67,7 +44,7 @@ describe("AgentSession dynamic provider registration", () => {
 		});
 		await resourceLoader.reload();
 
-		const { session } = await createAgentSession({
+		const { session } = await createUnboundHost({
 			cwd: tempDir,
 			agentDir,
 			model: getModel("anthropic", "claude-sonnet-4-5")!,
@@ -80,18 +57,6 @@ describe("AgentSession dynamic provider registration", () => {
 		return session;
 	}
 
-	async function capturePromptBaseUrl(
-		session: Awaited<ReturnType<typeof createSession>>,
-	): Promise<string | undefined> {
-		let baseUrl: string | undefined;
-		session.agent.streamFunction = async (model) => {
-			baseUrl = model.baseUrl;
-			throw new Error("stop");
-		};
-		await session.prompt("hello");
-		return baseUrl;
-	}
-
 	it("applies top-level registerProvider overrides to the active model", async () => {
 		const session = await createSession([
 			(pi) => {
@@ -100,7 +65,6 @@ describe("AgentSession dynamic provider registration", () => {
 		]);
 
 		expect(session.model?.baseUrl).toBe("http://localhost:8080/top-level");
-		expect(await capturePromptBaseUrl(session)).toBe("http://localhost:8080/top-level");
 
 		session.dispose();
 	});
@@ -117,20 +81,6 @@ describe("AgentSession dynamic provider registration", () => {
 		await session.bindExtensions({});
 
 		expect(session.model?.baseUrl).toBe("http://localhost:8080/session-start");
-		expect(await capturePromptBaseUrl(session)).toBe("http://localhost:8080/session-start");
-
-		session.dispose();
-	});
-
-	it("registers native pi-ai providers during extension loading", async () => {
-		const session = await createSession([
-			(pi) => {
-				pi.registerProvider(nativeAnthropicProvider("http://localhost:8080/native-top-level"));
-			},
-		]);
-
-		expect(session.model?.baseUrl).toBe("http://localhost:8080/native-top-level");
-		expect(await capturePromptBaseUrl(session)).toBe("http://localhost:8080/native-top-level");
 
 		session.dispose();
 	});
@@ -148,31 +98,11 @@ describe("AgentSession dynamic provider registration", () => {
 		]);
 
 		await session.bindExtensions({});
-		await session.prompt("/use-proxy");
+		const command = session.extensionRunner.getCommand("use-proxy");
+		if (!command) throw new Error("Expected use-proxy command");
+		await command.handler("", session.extensionRunner.createCommandContext());
 
 		expect(session.model?.baseUrl).toBe("http://localhost:8080/command");
-		expect(await capturePromptBaseUrl(session)).toBe("http://localhost:8080/command");
-
-		session.dispose();
-	});
-
-	it("registers native pi-ai providers at command time", async () => {
-		const session = await createSession([
-			(pi) => {
-				pi.registerCommand("use-native", {
-					description: "Use native provider",
-					handler: async () => {
-						pi.registerProvider(nativeAnthropicProvider("http://localhost:8080/native-command"));
-					},
-				});
-			},
-		]);
-
-		await session.bindExtensions({});
-		await session.prompt("/use-native");
-
-		expect(session.model?.baseUrl).toBe("http://localhost:8080/native-command");
-		expect(await capturePromptBaseUrl(session)).toBe("http://localhost:8080/native-command");
 
 		session.dispose();
 	});

@@ -368,7 +368,7 @@ The default export can also be `async`. pi waits for async extension factories b
 - Status lines, headers, footers
 - Git checkpointing and auto-commit
 - SSH and sandbox execution
-- MCP server integration
+- Reflected MCP, LSP, debugger, browser, and computer services
 - Make pi look like Claude Code
 - Games while waiting (yes, Doom runs)
 - ...anything you can dream up
@@ -377,7 +377,7 @@ Place in `~/.pi/agent/extensions/`, `.pi/extensions/`, or a [pi package](#pi-pac
 
 ### Pi Packages
 
-Bundle and share extensions, skills, and prompts via npm or git. Find packages on [npmjs.com](https://www.npmjs.com/search?q=keywords%3Api-package) or [Discord](https://discord.com/channels/1456806362351669492/1457744485428629628).
+Bundle and share extensions and skills via npm or git. Find packages on [npmjs.com](https://www.npmjs.com/search?q=keywords%3Api-package) or [Discord](https://discord.com/channels/1456806362351669492/1457744485428629628).
 
 > **Security:** Pi packages run with full system access. Extensions execute arbitrary code, and skills can instruct the model to perform any action including running executables. Review source code before installing third-party packages.
 
@@ -402,7 +402,7 @@ pi update --models                      # refresh model catalogs only
 pi update --self                        # update pi only
 pi update --self --force                # reinstall pi even if current
 pi update npm:@foo/pi-tools             # update one package
-pi config                               # enable/disable extensions, skills, prompts
+pi config                               # enable/disable extensions and skills
 ```
 
 Packages install to `~/.pi/agent/git/` (git) or `~/.pi/agent/npm/` (npm). Use `-l` for project-local installs (`.pi/git/`, `.pi/npm/`). Git `@ref` values are pinned tags or commits; pinned packages are skipped by `pi update --extensions` and `pi update --all`, so use `pi install git:host/user/repo@new-ref` to move an existing package to a new ref. Git packages install dependencies with `npm install --omit=dev` by default, so runtime deps must be listed under `dependencies`; when `npmCommand` is configured, git packages use plain `install` for compatibility with wrappers. If you use a Node version manager and want package installs to reuse a stable npm context, set `npmCommand` in `settings.json`, for example `["mise", "exec", "node@20", "--", "npm"]`.
@@ -424,6 +424,10 @@ Without a `pi` manifest, pi auto-discovers from conventional directories (`exten
 
 See [docs/packages.md](docs/packages.md).
 
+### Harness and Reflect
+
+`pi reflect` lets the model and shell scripts inspect and invoke the current live session through `pi://` resources. It also provides atomic resource transactions, hot switching, an isolated JavaScript REPL, MCP, LSP, debugger, browser/computer automation, hooks, skills, and OKF Markdown memory. See [docs/harness.md](docs/harness.md).
+
 ---
 
 ## Programmatic Usage
@@ -431,18 +435,24 @@ See [docs/packages.md](docs/packages.md).
 ### SDK
 
 ```typescript
-import { createAgentSession, ModelRuntime, SessionManager } from "@earendil-works/pi-coding-agent";
+import { createRuntime } from "@earendil-works/pi-coding-agent";
 
-const modelRuntime = await ModelRuntime.create();
-const { session } = await createAgentSession({
-	sessionManager: SessionManager.inMemory(),
-	modelRuntime,
-});
-
-await session.prompt("What files are in the current directory?");
+const runtime = await createRuntime({ persist: false });
+try {
+	await runtime.dispatch({
+		type: "prompt",
+		messages: [
+			{
+				role: "user",
+				content: [{ type: "text", text: "What files are in the current directory?" }],
+				timestamp: Date.now(),
+			},
+		],
+	});
+} finally {
+	await runtime.close();
+}
 ```
-
-For advanced multi-session runtime replacement, use `createAgentSessionRuntime()` and `AgentSessionRuntime`.
 
 See [docs/sdk.md](docs/sdk.md) and [examples/sdk/](examples/sdk/).
 
@@ -464,7 +474,7 @@ See [docs/rpc.md](docs/rpc.md) for the protocol.
 
 Pi is aggressively extensible so it doesn't have to dictate your workflow. Features that other tools bake in can be built with [extensions](#extensions), [skills](#skills), or installed from third-party [pi packages](#pi-packages). This keeps the core minimal while letting you shape pi to fit how you work.
 
-**No MCP.** Build CLI tools with READMEs (see [Skills](#skills)), or build an extension that adds MCP support. [Why?](https://mariozechner.at/posts/2025-11-02-what-if-you-dont-need-mcp/)
+**MCP without tool-list inflation.** `pi mcp` manages servers and Reflect exposes their tools through the live harness. See [Harness and Reflect](docs/harness.md).
 
 **No sub-agents.** There's many ways to do this. Spawn pi instances via tmux, or build your own with [extensions](#extensions), or install a package that does it your way.
 

@@ -58,7 +58,7 @@ describe("--session invalid file handling", () => {
 
 		expect(result.code).toBe(1);
 		expect(result.stderr).toContain(`Error: Session file is not a valid pi session: ${sessionFile}`);
-		expect(result.stderr).not.toContain("SessionManager.open");
+		expect(result.stderr).not.toContain("SessionTarget.open");
 		expect(result.stderr).not.toContain("at ");
 		expect(readFileSync(sessionFile, "utf8")).toBe(originalContent);
 	});

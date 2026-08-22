@@ -44,6 +44,7 @@
 		"prepublishOnly": "pnpm run clean && pnpm run build"
 	},
 	"dependencies": {
+		"@earendil-works/pi-agent-core": "workspace:^",
 		"@earendil-works/pi-ai": "workspace:^",
 		"@earendil-works/pi-protocol": "workspace:^"
 	},

@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Breaking Changes
+
+- Changed `PiSessionRuntime` to expose the shared `RuntimePort` plus protocol snapshot/progress presenters instead of a second prompt, steering, model, and lifecycle API.
+- Replaced duplicate remote execution commands with protocol v2 `runtime_dispatch`, `runtime_snapshot`, and `runtime_update` messages carrying the shared Runtime DTOs.
+
 ## [0.84.2] - 2026-08-14
 
 ## [0.84.1] - 2026-08-07

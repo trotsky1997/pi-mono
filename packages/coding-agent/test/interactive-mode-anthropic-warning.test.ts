@@ -1,26 +1,36 @@
 import { describe, expect, test, vi } from "vite-plus/test";
+import { RuntimeHost } from "../src/core/runtime-host.ts";
 import { InteractiveMode } from "../src/modes/interactive/interactive-mode.ts";
 
-function createSettingsManager(warnings: { anthropicExtraUsage?: boolean } = {}) {
+function createRuntimeHost(type: "oauth" | undefined, apiKey?: string) {
 	return {
-		getWarnings: vi.fn().mockReturnValue(warnings),
+		getModelProviderAuth: vi.fn().mockResolvedValue({ type, apiKey }),
 	};
 }
 
-function createModelRuntime(credential: { type: "oauth" } | undefined, apiKey?: string) {
-	return {
-		checkAuth: vi.fn().mockResolvedValue(credential),
-		getAuth: vi.fn().mockResolvedValue(apiKey ? { auth: { apiKey } } : undefined),
-	};
-}
+test("runtime auth view does not resolve an OAuth token for warning checks", async () => {
+	const getAuth = vi.fn();
+	const getModelProviderAuth = Reflect.get(RuntimeHost.prototype, "getModelProviderAuth") as (
+		this: { services: { modelRuntime: { checkAuth(): Promise<{ type: "oauth" }>; getAuth: typeof getAuth } } },
+		providerId: string,
+	) => Promise<{ type: "oauth"; apiKey: undefined }>;
+
+	await expect(
+		getModelProviderAuth.call(
+			{ services: { modelRuntime: { checkAuth: async () => ({ type: "oauth" }), getAuth } } },
+			"anthropic",
+		),
+	).resolves.toEqual({ type: "oauth", apiKey: undefined });
+	expect(getAuth).not.toHaveBeenCalled();
+});
 
 describe("InteractiveMode.maybeWarnAboutAnthropicSubscriptionAuth", () => {
 	test("warns once when Anthropic subscription auth is detected", async () => {
-		const modelRuntime = createModelRuntime(undefined, "sk-ant-oat01-test");
+		const runtimeHost = createRuntimeHost(undefined, "sk-ant-oat01-test");
 		const fakeThis: any = {
 			anthropicSubscriptionWarningShown: false,
-			settingsManager: createSettingsManager(),
-			session: { modelRuntime },
+			settingsView: { warnings: {} },
+			runtimeHost,
 			showWarning: vi.fn(),
 		};
 
@@ -32,15 +42,15 @@ describe("InteractiveMode.maybeWarnAboutAnthropicSubscriptionAuth", () => {
 		});
 
 		expect(fakeThis.showWarning).toHaveBeenCalledTimes(1);
-		expect(modelRuntime.getAuth).toHaveBeenCalledTimes(1);
+		expect(runtimeHost.getModelProviderAuth).toHaveBeenCalledTimes(1);
 	});
 
-	test("warns when Anthropic OAuth is stored even if token refresh lookup would fail", async () => {
-		const modelRuntime = createModelRuntime({ type: "oauth" });
+	test("warns when the runtime reports Anthropic OAuth", async () => {
+		const runtimeHost = createRuntimeHost("oauth");
 		const fakeThis: any = {
 			anthropicSubscriptionWarningShown: false,
-			settingsManager: createSettingsManager(),
-			session: { modelRuntime },
+			settingsView: { warnings: {} },
+			runtimeHost,
 			showWarning: vi.fn(),
 		};
 
@@ -49,15 +59,15 @@ describe("InteractiveMode.maybeWarnAboutAnthropicSubscriptionAuth", () => {
 		});
 
 		expect(fakeThis.showWarning).toHaveBeenCalledTimes(1);
-		expect(modelRuntime.getAuth).not.toHaveBeenCalled();
+		expect(runtimeHost.getModelProviderAuth).toHaveBeenCalledTimes(1);
 	});
 
 	test("does not warn for non-Anthropic models", async () => {
-		const modelRuntime = createModelRuntime(undefined);
+		const runtimeHost = createRuntimeHost(undefined);
 		const fakeThis: any = {
 			anthropicSubscriptionWarningShown: false,
-			settingsManager: createSettingsManager(),
-			session: { modelRuntime },
+			settingsView: { warnings: {} },
+			runtimeHost,
 			showWarning: vi.fn(),
 		};
 
@@ -66,15 +76,15 @@ describe("InteractiveMode.maybeWarnAboutAnthropicSubscriptionAuth", () => {
 		});
 
 		expect(fakeThis.showWarning).not.toHaveBeenCalled();
-		expect(modelRuntime.getAuth).not.toHaveBeenCalled();
+		expect(runtimeHost.getModelProviderAuth).not.toHaveBeenCalled();
 	});
 
 	test("does not warn when Anthropic extra usage warning is disabled", async () => {
-		const modelRuntime = createModelRuntime(undefined);
+		const runtimeHost = createRuntimeHost(undefined);
 		const fakeThis: any = {
 			anthropicSubscriptionWarningShown: false,
-			settingsManager: createSettingsManager({ anthropicExtraUsage: false }),
-			session: { modelRuntime },
+			settingsView: { warnings: { anthropicExtraUsage: false } },
+			runtimeHost,
 			showWarning: vi.fn(),
 		};
 
@@ -83,7 +93,6 @@ describe("InteractiveMode.maybeWarnAboutAnthropicSubscriptionAuth", () => {
 		});
 
 		expect(fakeThis.showWarning).not.toHaveBeenCalled();
-		expect(modelRuntime.checkAuth).not.toHaveBeenCalled();
-		expect(modelRuntime.getAuth).not.toHaveBeenCalled();
+		expect(runtimeHost.getModelProviderAuth).not.toHaveBeenCalled();
 	});
 });

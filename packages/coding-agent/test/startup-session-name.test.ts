@@ -2,10 +2,13 @@ import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { JsonlRuntimeStore } from "@earendil-works/pi-agent-core";
+import { NodeExecutionEnv } from "@earendil-works/pi-agent-core/node";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { ENV_AGENT_DIR } from "../src/config.ts";
 
 const cliPath = resolve(__dirname, "../src/cli.ts");
+const tsxPath = resolve(__dirname, "../../../node_modules/.bin/tsx");
 const tempDirs: string[] = [];
 
 afterEach(() => {
@@ -63,9 +66,24 @@ function readSessionInfoNames(sessionFile: string): string[] {
 		.map((entry) => entry.name ?? "");
 }
 
+async function readRuntimeSessionName(sessionFile: string, cwd: string): Promise<string | undefined> {
+	const store = await JsonlRuntimeStore.open(new NodeExecutionEnv({ cwd }), `${sessionFile}.runtime`);
+	try {
+		const snapshot = await store.load();
+		const entry = [...snapshot.entries]
+			.reverse()
+			.find((candidate) => candidate.type === "custom" && candidate.customType === "runtime.session_name");
+		return entry?.type === "custom" && typeof entry.data === "object" && entry.data !== null && "name" in entry.data
+			? String(entry.data.name)
+			: undefined;
+	} finally {
+		await store.close();
+	}
+}
+
 async function runCli(args: string[], dirs: CliDirs): Promise<CliResult> {
 	let stderr = "";
-	const child = spawn(process.execPath, [cliPath, ...args], {
+	const child = spawn(tsxPath, [cliPath, ...args], {
 		cwd: dirs.projectDir,
 		env: {
 			...process.env,
@@ -117,6 +135,7 @@ describe("startup session name", () => {
 
 		expect(result.code).toBe(1);
 		expect(result.signal).toBeNull();
-		expect(readSessionInfoNames(dirs.sessionFile)).toEqual(["CLI Named Session"]);
+		expect(await readRuntimeSessionName(dirs.sessionFile, dirs.projectDir)).toBe("CLI Named Session");
+		expect(readSessionInfoNames(dirs.sessionFile)).toEqual([]);
 	});
 });

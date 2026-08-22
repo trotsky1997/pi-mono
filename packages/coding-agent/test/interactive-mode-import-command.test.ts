@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { SessionImportFileNotFoundError } from "../src/core/agent-session-runtime.ts";
+import { SessionImportFileNotFoundError } from "../src/core/runtime-host.ts";
 import { InteractiveMode } from "../src/modes/interactive/interactive-mode.ts";
 
 type PathCommand = "/export" | "/import";

@@ -26,7 +26,7 @@ import {
 	type SessionEntry,
 	type SessionMessageEntry,
 	type ThinkingLevelChangeEntry,
-} from "../src/core/session-manager.ts";
+} from "../src/core/session-target.ts";
 
 // ============================================================================
 // Test fixtures

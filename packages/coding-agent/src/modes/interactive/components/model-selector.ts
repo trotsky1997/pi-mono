@@ -1,4 +1,4 @@
-import { type Model, modelsAreEqual } from "@earendil-works/pi-ai";
+import { type Model, modelsAreEqual, type ModelsRefreshResult } from "@earendil-works/pi-ai";
 import {
 	Container,
 	type Focusable,
@@ -9,9 +9,6 @@ import {
 	Text,
 	type TUI,
 } from "@earendil-works/pi-tui";
-import type { ModelRuntime } from "../../../core/model-runtime.ts";
-import type { SettingsManager } from "../../../core/settings-manager.ts";
-import { refreshModelCatalogs } from "../model-catalog-refresh.ts";
 import { getModelSelectorSearchText } from "../model-search.ts";
 import { theme } from "../theme/theme.ts";
 import { DynamicBorder } from "./dynamic-border.ts";
@@ -29,6 +26,12 @@ interface ScopedModelItem {
 }
 
 type ModelScope = "all" | "scoped";
+
+interface ModelSelectorCatalog {
+	getAvailableModels(): readonly Model<any>[];
+	getError(): string | undefined;
+	refresh(signal: AbortSignal): Promise<ModelsRefreshResult>;
+}
 
 /**
  * Component that renders a model selector with search
@@ -52,8 +55,7 @@ export class ModelSelectorComponent extends Container implements Focusable {
 	private filteredModels: ModelItem[] = [];
 	private selectedIndex: number = 0;
 	private currentModel?: Model<any>;
-	private settingsManager: SettingsManager;
-	private modelRuntime: ModelRuntime;
+	private modelCatalog: ModelSelectorCatalog;
 	private onSelectCallback: (model: Model<any>) => void;
 	private onCancelCallback: () => void;
 	private errorMessage?: string;
@@ -71,8 +73,7 @@ export class ModelSelectorComponent extends Container implements Focusable {
 	constructor(
 		tui: TUI,
 		currentModel: Model<any> | undefined,
-		settingsManager: SettingsManager,
-		modelRuntime: ModelRuntime,
+		modelCatalog: ModelSelectorCatalog,
 		scopedModels: ReadonlyArray<ScopedModelItem>,
 		onSelect: (model: Model<any>) => void,
 		onCancel: () => void,
@@ -82,8 +83,7 @@ export class ModelSelectorComponent extends Container implements Focusable {
 
 		this.tui = tui;
 		this.currentModel = currentModel;
-		this.settingsManager = settingsManager;
-		this.modelRuntime = modelRuntime;
+		this.modelCatalog = modelCatalog;
 		this.scopedModels = scopedModels;
 		this.scope = scopedModels.length > 0 ? "scoped" : "all";
 		this.onSelectCallback = onSelect;
@@ -138,14 +138,17 @@ export class ModelSelectorComponent extends Container implements Focusable {
 	}
 
 	private loadModelsFromSnapshot(): void {
-		const models = this.modelRuntime.getAvailableSnapshot().map((model: Model<any>) => ({
+		const availableModels = this.modelCatalog.getAvailableModels();
+		const models = availableModels.map((model) => ({
 			provider: model.provider,
 			id: model.id,
 			model,
 		}));
 		this.allModels = this.sortModels(models);
 		this.scopedModels = this.scopedModels.map((scoped) => {
-			const refreshed = this.modelRuntime.getModel(scoped.model.provider, scoped.model.id);
+			const refreshed = availableModels.find(
+				(model) => model.provider === scoped.model.provider && model.id === scoped.model.id,
+			);
 			return refreshed ? { ...scoped, model: refreshed } : scoped;
 		});
 		this.scopedModelItems = this.scopedModels.map((scoped) => ({
@@ -168,7 +171,7 @@ export class ModelSelectorComponent extends Container implements Focusable {
 			this.refreshAbortController.abort();
 		}, timeoutMs);
 		try {
-			const result = await refreshModelCatalogs(this.modelRuntime, this.refreshAbortController.signal);
+			const result = await this.modelCatalog.refresh(this.refreshAbortController.signal);
 			if (this.closed) return;
 			this.refreshStatusMessage = "";
 			if (result.aborted && timedOut) {
@@ -178,7 +181,7 @@ export class ModelSelectorComponent extends Container implements Focusable {
 			} else if (result.errors.size > 1) {
 				this.errorMessage = `Could not refresh ${result.errors.size} model catalogs (${[...result.errors.keys()].join(", ")}); showing cached models.`;
 			} else {
-				this.errorMessage = this.modelRuntime.getError();
+				this.errorMessage = this.modelCatalog.getError();
 				if (!this.errorMessage) {
 					this.refreshStatusMessage = "Model catalogs refreshed.";
 					this.refreshStatusSuccess = true;
@@ -363,8 +366,6 @@ export class ModelSelectorComponent extends Container implements Focusable {
 
 	private handleSelect(model: Model<any>): void {
 		this.dispose();
-		// Save as new default
-		this.settingsManager.setDefaultModelAndProvider(model.provider, model.id);
 		this.onSelectCallback(model);
 	}
 

@@ -23,7 +23,7 @@ describe("ExtensionHost", () => {
 		await expect(host.request("ping", "after-unload", 1_000)).rejects.toThrow("unloaded");
 	});
 
-	it("preserves read-only session methods and non-interactive UI across the process boundary", async () => {
+	it("preserves Runtime snapshots and non-interactive UI across the process boundary", async () => {
 		const file = path.join(os.tmpdir(), `pi-extension-host-context-${Date.now()}.mjs`);
 		fs.writeFileSync(
 			file,
@@ -31,11 +31,12 @@ describe("ExtensionHost", () => {
 	if (ctx.hasUI) return { selected: await ctx.ui.select("pick", ["one"]) };
 	ctx.ui.setWidget("test", () => ({ render: () => [] }));
 	const aborted = await ctx.abort();
+	const snapshot = ctx.getSessionSnapshot();
 	return {
-		cwd: ctx.sessionManager.getCwd(),
-		branch: ctx.sessionManager.getBranch().map(({ id }) => id),
-		entry: ctx.sessionManager.getEntry("two").id,
-		roots: ctx.sessionManager.getTree().map(({ entry }) => entry.id),
+		cwd: ctx.cwd,
+		branch: snapshot.entries.map(({ id }) => id),
+		entry: snapshot.entries.find(({ id }) => id === "two").id,
+		roots: snapshot.entries.filter(({ parentId }) => parentId === null).map(({ id }) => id),
 		aborted,
 		tokens: ctx.getContextUsage().tokens,
 	};
@@ -54,18 +55,7 @@ describe("ExtensionHost", () => {
 			{ id: "one", parentId: null, type: "custom", timestamp: "1" },
 			{ id: "two", parentId: "one", type: "custom", timestamp: "2" },
 		];
-		const sessionManager = {
-			getCwd: () => "/repo",
-			getSessionDir: () => "/sessions",
-			getSessionId: () => "session",
-			getSessionFile: () => undefined,
-			getLeafId: () => "two",
-			getHeader: () => null,
-			getSessionName: () => undefined,
-			getEntries: () => entries,
-			getLabel: () => undefined,
-			buildContextEntries: () => entries,
-		};
+		const snapshot = { entries, leafId: "two" };
 		await expect(
 			host.request(
 				"invoke",
@@ -74,9 +64,10 @@ describe("ExtensionHost", () => {
 					args: [
 						"",
 						{
+							cwd: "/repo",
 							hasUI: false,
 							ui: { setWidget: () => undefined },
-							sessionManager,
+							getSessionSnapshot: () => snapshot,
 							abort: () => "yes",
 							getContextUsage: () => ({ tokens: 12 }),
 						},
@@ -97,7 +88,7 @@ describe("ExtensionHost", () => {
 				"invoke",
 				{
 					id: callbackId,
-					args: ["", { hasUI: true, ui: { select: async () => "one" }, sessionManager }],
+					args: ["", { hasUI: true, ui: { select: async () => "one" } }],
 				},
 				1_000,
 			),

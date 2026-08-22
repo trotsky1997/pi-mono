@@ -1,7 +1,7 @@
 {
 	"name": "@earendil-works/pi-agent-core",
 	"version": "0.84.2",
-	"description": "General-purpose agent with transport abstraction, state management, and attachment support",
+	"description": "Durable agent runtime with recoverable model and tool effects",
 	"keywords": [
 		"agent",
 		"ai",

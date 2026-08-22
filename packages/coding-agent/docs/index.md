@@ -48,6 +48,7 @@ For the full first-run flow, see [Quickstart](quickstart.md).
 - [Keybindings](keybindings.md) - default shortcuts and custom keybindings.
 - [Sessions](sessions.md) - session management, branching, and tree navigation.
 - [Compaction](compaction.md) - context compaction and branch summarization.
+- [Harness and Reflect](harness.md) - inspect and invoke live resources, transactions, MCP, LSP, debugging, browser, and computer services.
 
 ## Customization
 
@@ -67,7 +68,7 @@ For the full first-run flow, see [Quickstart](quickstart.md).
 ## Reference
 
 - [Environment variables](environment-variables.md) - Pi process configuration and session metadata available to bash tools.
-- [Session format](session-format.md) - JSONL session file format, entry types, and SessionManager API.
+- [Session format](session-format.md) - Durable JSONL snapshots, entries, receipts, and recovery.
 
 ## Platform setup
 

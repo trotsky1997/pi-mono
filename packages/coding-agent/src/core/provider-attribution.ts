@@ -37,7 +37,7 @@ function getDefaultAttributionHeaders(
 	model: Model<Api>,
 	settingsManager: SettingsManager,
 ): Record<string, string> | undefined {
-	if (!isInstallTelemetryEnabled(settingsManager)) {
+	if (!isInstallTelemetryEnabled(settingsManager.getEnableInstallTelemetry())) {
 		return undefined;
 	}
 

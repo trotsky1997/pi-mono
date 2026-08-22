@@ -11,8 +11,8 @@ import {
 } from "@earendil-works/pi-ai";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { AuthStorage } from "../src/core/auth-storage.ts";
-import { createAgentSession } from "../src/core/sdk.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
+import { createUnboundHost } from "../src/core/sdk.ts";
+import { SessionTarget } from "../src/core/session-target.ts";
 import { SettingsManager } from "../src/core/settings-manager.ts";
 
 import { createInMemoryModelRegistry, getModelRuntime } from "./model-runtime-test-utils.ts";
@@ -112,12 +112,12 @@ describe("createAgentSession provider attribution headers", () => {
 		});
 
 		const modelRuntime = getModelRuntime(modelRegistry);
-		const sessionManager = SessionManager.inMemory(cwd);
+		const sessionManager = SessionTarget.inMemory(cwd);
 		if (options.sessionId) {
 			sessionManager.newSession({ id: options.sessionId });
 		}
 
-		const { session } = await createAgentSession({
+		const { session } = await createUnboundHost({
 			cwd,
 			agentDir,
 			model,

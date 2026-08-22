@@ -143,6 +143,9 @@ importers:
 
   packages/client:
     dependencies:
+      '@earendil-works/pi-agent-core':
+        specifier: workspace:^
+        version: link:../agent
       '@earendil-works/pi-protocol':
         specifier: workspace:^
         version: link:../protocol
@@ -354,6 +357,9 @@ importers:
 
   packages/server:
     dependencies:
+      '@earendil-works/pi-agent-core':
+        specifier: workspace:^
+        version: link:../agent
       '@earendil-works/pi-ai':
         specifier: workspace:^
         version: link:../ai

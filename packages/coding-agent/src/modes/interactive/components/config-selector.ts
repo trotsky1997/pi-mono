@@ -16,8 +16,8 @@ import {
 	visibleWidth,
 } from "@earendil-works/pi-tui";
 import { CONFIG_DIR_NAME } from "../../../config.ts";
+import type { PackageSource, Settings } from "../../../core/runtime-host.ts";
 import type { PathMetadata, ResolvedPaths, ResolvedResource } from "../../../core/package-manager.ts";
-import type { PackageSource, SettingsManager } from "../../../core/settings-manager.ts";
 import { canonicalizePath, isLocalPath, resolvePath } from "../../../utils/paths.ts";
 import { theme } from "../theme/theme.ts";
 import { DynamicBorder } from "./dynamic-border.ts";
@@ -28,6 +28,16 @@ type ConfigWriteScope = "global" | "project";
 type SettingsScope = "user" | "project";
 type ProjectOverrideState = "inherit" | "load" | "unload";
 export type ScopedResolvedPaths = Record<ConfigWriteScope, ResolvedPaths>;
+
+export type ConfigSelectorSettingsUpdate =
+	| { scope: ConfigWriteScope; key: "extensions" | "skills"; value: string[] }
+	| { scope: ConfigWriteScope; key: "packages"; value: PackageSource[] };
+
+export interface ConfigSelectorSettings {
+	global: Settings;
+	project: Settings;
+	onChange(update: ConfigSelectorSettingsUpdate): void;
+}
 
 const RESOURCE_TYPES = ["extensions", "skills"] as const satisfies readonly ResourceType[];
 
@@ -222,7 +232,7 @@ class ResourceList implements Component, Focusable {
 	private selectedIndex = 0;
 	private searchInput: Input;
 	private maxVisible: number;
-	private settingsManager: SettingsManager;
+	private settings: ConfigSelectorSettings;
 	private cwd: string;
 	private agentDir: string;
 	private writeScope: ConfigWriteScope;
@@ -244,14 +254,14 @@ class ResourceList implements Component, Focusable {
 
 	constructor(
 		groupsByScope: Record<ConfigWriteScope, ResourceGroup[]>,
-		settingsManager: SettingsManager,
+		settings: ConfigSelectorSettings,
 		cwd: string,
 		agentDir: string,
 		terminalHeight?: number,
 		writeScope: ConfigWriteScope = "global",
 	) {
 		this.groupsByScope = groupsByScope;
-		this.settingsManager = settingsManager;
+		this.settings = settings;
 		this.cwd = cwd;
 		this.agentDir = agentDir;
 		this.writeScope = writeScope;
@@ -527,8 +537,7 @@ class ResourceList implements Component, Focusable {
 
 	private toggleTopLevelResource(item: ResourceItem, enabled: boolean): void {
 		const scope = item.metadata.scope as "user" | "project";
-		const settings =
-			scope === "project" ? this.settingsManager.getProjectSettings() : this.settingsManager.getGlobalSettings();
+		const settings = this.settings[scope === "project" ? "project" : "global"];
 
 		const arrayKey = item.resourceType;
 		const current = (settings[arrayKey] ?? []) as string[];
@@ -550,25 +559,13 @@ class ResourceList implements Component, Focusable {
 			updated.push(disablePattern);
 		}
 
-		if (scope === "project") {
-			if (arrayKey === "extensions") {
-				this.settingsManager.setProjectExtensionPaths(updated);
-			} else if (arrayKey === "skills") {
-				this.settingsManager.setProjectSkillPaths(updated);
-			}
-		} else {
-			if (arrayKey === "extensions") {
-				this.settingsManager.setExtensionPaths(updated);
-			} else if (arrayKey === "skills") {
-				this.settingsManager.setSkillPaths(updated);
-			}
-		}
+		this.setTopLevelPaths(scope === "project" ? "project" : "global", arrayKey, updated);
 	}
 
 	private togglePackageResource(item: ResourceItem, enabled: boolean): void {
 		const scope = item.metadata.scope as "user" | "project";
-		const settings =
-			scope === "project" ? this.settingsManager.getProjectSettings() : this.settingsManager.getGlobalSettings();
+		const settingsScope = scope === "project" ? "project" : "global";
+		const settings = this.settings[settingsScope];
 
 		const packages = [...(settings.packages ?? [])] as PackageSource[];
 		const pkgIndex = packages.findIndex((pkg) => {
@@ -615,11 +612,7 @@ class ResourceList implements Component, Focusable {
 			packages[pkgIndex] = (pkg as { source: string }).source;
 		}
 
-		if (scope === "project") {
-			this.settingsManager.setProjectPackages(packages);
-		} else {
-			this.settingsManager.setPackages(packages);
-		}
+		this.setPackages(settingsScope, packages);
 	}
 
 	private renderCheckbox(item: ResourceItem): string {
@@ -655,7 +648,7 @@ class ResourceList implements Component, Focusable {
 	}
 
 	private setProjectTopLevelOverride(item: ResourceItem, state: ProjectOverrideState): boolean {
-		const current = (this.settingsManager.getProjectSettings()[item.resourceType] ?? []) as string[];
+		const current = (this.settings.project[item.resourceType] ?? []) as string[];
 		const pattern = this.isInheritedGlobalItem(item) ? item.path : this.getResourcePatternForScope(item, "project");
 		const patterns = this.getTopLevelOverridePatterns(item, "project");
 		const updated = current.filter((entry) => {
@@ -673,12 +666,11 @@ class ResourceList implements Component, Focusable {
 	}
 
 	private setProjectTopLevelPaths(key: ResourceType, paths: string[]): void {
-		if (key === "extensions") this.settingsManager.setProjectExtensionPaths(paths);
-		else this.settingsManager.setProjectSkillPaths(paths);
+		this.setTopLevelPaths("project", key, paths);
 	}
 
 	private setProjectPackageOverride(item: ResourceItem, state: ProjectOverrideState): boolean {
-		const packages = [...(this.settingsManager.getProjectSettings().packages ?? [])] as PackageSource[];
+		const packages = [...(this.settings.project.packages ?? [])] as PackageSource[];
 		let pkgIndex = packages.findIndex((pkg) =>
 			this.packageSourceStringMatches(
 				item.metadata.source,
@@ -708,7 +700,7 @@ class ResourceList implements Component, Focusable {
 			if (pkg.autoload === false) packages.splice(pkgIndex, 1);
 			else packages[pkgIndex] = pkg.source;
 		}
-		this.settingsManager.setProjectPackages(packages);
+		this.setPackages("project", packages);
 		return true;
 	}
 
@@ -724,7 +716,7 @@ class ResourceList implements Component, Focusable {
 		if (this.writeScope !== "project") return "inherit";
 		if (item.metadata.origin === "top-level") {
 			return this.getOverrideStateFromEntries(
-				(this.settingsManager.getProjectSettings()[item.resourceType] ?? []) as string[],
+				(this.settings.project[item.resourceType] ?? []) as string[],
 				this.getTopLevelOverridePatterns(item, "project"),
 				false,
 			);
@@ -805,10 +797,7 @@ class ResourceList implements Component, Focusable {
 	}
 
 	private findMatchingPackageSource(item: ResourceItem, targetScope: SettingsScope): PackageSource | undefined {
-		const settings =
-			targetScope === "project"
-				? this.settingsManager.getProjectSettings()
-				: this.settingsManager.getGlobalSettings();
+		const settings = this.settings[targetScope === "project" ? "project" : "global"];
 		return (settings.packages ?? []).find((pkg) =>
 			this.packageSourceStringMatches(
 				item.metadata.source,
@@ -845,6 +834,16 @@ class ResourceList implements Component, Focusable {
 		const baseDir = item.metadata.baseDir ?? dirname(item.path);
 		return relative(baseDir, item.path);
 	}
+
+	private setTopLevelPaths(scope: ConfigWriteScope, key: ResourceType, paths: string[]): void {
+		this.settings[scope] = { ...this.settings[scope], [key]: paths };
+		this.settings.onChange({ scope, key, value: paths });
+	}
+
+	private setPackages(scope: ConfigWriteScope, packages: PackageSource[]): void {
+		this.settings[scope] = { ...this.settings[scope], packages };
+		this.settings.onChange({ scope, key: "packages", value: packages });
+	}
 }
 
 export class ConfigSelectorComponent extends Container implements Focusable {
@@ -863,7 +862,7 @@ export class ConfigSelectorComponent extends Container implements Focusable {
 
 	constructor(
 		resolvedPaths: ScopedResolvedPaths,
-		settingsManager: SettingsManager,
+		settings: ConfigSelectorSettings,
 		cwd: string,
 		agentDir: string,
 		onClose: () => void,
@@ -890,14 +889,7 @@ export class ConfigSelectorComponent extends Container implements Focusable {
 		this.addChild(new Spacer(1));
 
 		// Resource list
-		this.resourceList = new ResourceList(
-			groupsByScope,
-			settingsManager,
-			cwd,
-			agentDir,
-			terminalHeight,
-			this.writeScope,
-		);
+		this.resourceList = new ResourceList(groupsByScope, settings, cwd, agentDir, terminalHeight, this.writeScope);
 		this.resourceList.onCancel = onClose;
 		this.resourceList.onExit = onExit;
 		this.resourceList.onToggle = () => requestRender();

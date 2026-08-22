@@ -1,8 +1,12 @@
+import type { RuntimeSnapshot } from "@earendil-works/pi-agent-core";
 import { visibleWidth } from "@earendil-works/pi-tui";
 import { beforeAll, describe, expect, it } from "vite-plus/test";
-import type { AgentSession } from "../src/core/agent-session.ts";
 import type { ReadonlyFooterDataProvider } from "../src/core/footer-data-provider.ts";
-import { FooterComponent, formatCwdForFooter } from "../src/modes/interactive/components/footer.ts";
+import {
+	FooterComponent,
+	type FooterRuntimeView,
+	formatCwdForFooter,
+} from "../src/modes/interactive/components/footer.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
 import { stripAnsi } from "../src/utils/ansi.ts";
 
@@ -25,15 +29,21 @@ function createSession(options: {
 	compactionUsage?: AssistantUsage;
 	toolUsage?: AssistantUsage;
 	usingSubscription?: boolean;
-}): AgentSession {
+}): () => FooterRuntimeView {
 	const usage = options.usage;
 	const entries: Array<Record<string, unknown>> = [];
+	entries.push({
+		type: "custom",
+		customType: "runtime.session_name",
+		data: { name: options.sessionName },
+	});
 
 	if (usage !== undefined) {
 		entries.push({
 			type: "message",
 			message: {
 				role: "assistant",
+				content: [],
 				usage,
 			},
 		});
@@ -63,28 +73,25 @@ function createSession(options: {
 		});
 	}
 
-	const session = {
-		state: {
-			model: {
-				id: options.modelId ?? "test-model",
-				provider: options.provider ?? "test",
-				contextWindow: 200_000,
-				reasoning: options.reasoning ?? false,
-			},
-			thinkingLevel: options.thinkingLevel ?? "off",
+	const provider = options.provider ?? "test";
+	const modelId = options.modelId ?? "test-model";
+	return () => ({
+		snapshot: {
+			revision: 0,
+			state: { model: { provider, modelId }, thinkingLevel: options.thinkingLevel ?? "off" },
+			entries,
+			leafId: null,
+			receipts: [],
+		} as unknown as RuntimeSnapshot,
+		cwd: "/tmp/project",
+		model: {
+			id: modelId,
+			provider,
+			contextWindow: 200_000,
+			reasoning: options.reasoning ?? false,
 		},
-		sessionManager: {
-			getEntries: () => entries,
-			getSessionName: () => options.sessionName,
-			getCwd: () => "/tmp/project",
-		},
-		getContextUsage: () => ({ contextWindow: 200_000, percent: 12.3 }),
-		modelRuntime: {
-			isUsingSubscription: () => options.usingSubscription ?? false,
-		},
-	};
-
-	return session as unknown as AgentSession;
+		usingSubscription: options.usingSubscription ?? provider === "kimi-coding",
+	});
 }
 
 function createFooterData(providerCount: number): ReadonlyFooterDataProvider {

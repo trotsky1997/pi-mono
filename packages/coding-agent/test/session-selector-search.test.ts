@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { SessionInfo } from "../src/core/session-manager.ts";
+import type { SessionInfo } from "../src/core/session-target.ts";
 import { filterAndSortSessions } from "../src/modes/interactive/components/session-selector-search.ts";
 
 function makeSession(

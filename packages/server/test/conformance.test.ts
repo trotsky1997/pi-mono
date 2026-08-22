@@ -1,6 +1,7 @@
 import { lstat, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { RuntimeCommand } from "@earendil-works/pi-agent-core";
 import { encodeClientMessage, encodeFrame, PROTOCOL_VERSION } from "@earendil-works/pi-protocol";
 import { afterEach, describe, expect, test } from "vite-plus/test";
 import { InternalServerError, NotImplementedError, type PiServer, PiServerError } from "../src/index.ts";
@@ -30,6 +31,10 @@ async function connect(server: PiServer): Promise<ProtocolTestClient> {
 	const client = await connectUnixTestClient(server.addresses[0]!);
 	clients.add(client);
 	return client;
+}
+
+function dispatch(client: ProtocolTestClient, sessionId: string, runtime: RuntimeCommand) {
+	return client.request({ command: "runtime_dispatch", sessionId, runtime });
 }
 
 afterEach(async () => {
@@ -227,9 +232,10 @@ describe("Unix transport conformance", () => {
 			result: { command: "detach", sessionId: "first" },
 		});
 		expect(service.latestRuntime("first").disposeCount).toBe(1);
-		expect(
-			await client.request({ command: "set_thinking", sessionId: "second", thinkingLevel: "high" }),
-		).toMatchObject({ ok: true, result: { session: { id: "second", thinkingLevel: "high" } } });
+		expect(await dispatch(client, "second", { type: "set_thinking", level: "high" })).toMatchObject({
+			ok: true,
+			result: { session: { id: "second", thinkingLevel: "high" } },
+		});
 
 		const secondRuntime = service.latestRuntime("second");
 		await client.close();

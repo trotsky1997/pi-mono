@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { InteractiveMode } from "../src/modes/interactive/interactive-mode.ts";
 
 type CloneCommandContext = {
-	sessionManager: { getLeafId: () => string | null };
+	runtime: { snapshot: () => Promise<{ leafId: string | null }> };
 	runtimeHost: {
 		fork: (entryId: string, options?: { position?: "before" | "at" }) => Promise<{ cancelled: boolean }>;
 	};
@@ -29,7 +29,7 @@ describe("InteractiveMode /clone", () => {
 		const requestRender = vi.fn();
 
 		const context: CloneCommandContext = {
-			sessionManager: { getLeafId: () => "leaf-123" },
+			runtime: { snapshot: async () => ({ leafId: "leaf-123" }) },
 			runtimeHost: { fork },
 			renderCurrentSessionState,
 			editor: { setText },
@@ -54,7 +54,7 @@ describe("InteractiveMode /clone", () => {
 		const showError = vi.fn();
 
 		const context: CloneCommandContext = {
-			sessionManager: { getLeafId: () => null },
+			runtime: { snapshot: async () => ({ leafId: null }) },
 			runtimeHost: { fork },
 			renderCurrentSessionState: vi.fn(),
 			editor: { setText: vi.fn() },

@@ -140,6 +140,7 @@ Use `--mode json` for JSON event output or `--mode rpc` for process integration.
 - [Providers](providers.md) - authentication and model setup.
 - [Settings](settings.md) - global and project configuration.
 - [Keybindings](keybindings.md) - shortcuts and customization.
-- [Pi Packages](packages.md) - install shared extensions, skills, and prompts.
+- [Pi Packages](packages.md) - install shared extensions and skills.
+- [Harness and Reflect](harness.md) - inspect live resources and use MCP, LSP, debugging, browser, and computer services.
 
 Platform notes: [Windows](windows.md), [Termux](termux.md), [tmux](tmux.md), [Terminal setup](terminal-setup.md), [Shell aliases](shell-aliases.md).

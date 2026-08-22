@@ -1,9 +1,9 @@
 import type { Component } from "@earendil-works/pi-tui";
 import { readFileSync } from "fs";
 import { describe, expect, it } from "vite-plus/test";
-import { ansiLinesToHtml } from "../src/core/export-html/ansi-to-html.ts";
-import { createToolHtmlRenderer } from "../src/core/export-html/tool-renderer.ts";
 import type { ToolDefinition } from "../src/core/extensions/types.ts";
+import { ansiLinesToHtml } from "../src/export-html/ansi-to-html.ts";
+import { createToolHtmlRenderer } from "../src/export-html/tool-renderer.ts";
 import type { Theme } from "../src/modes/interactive/theme/theme.ts";
 
 describe("export HTML tool output whitespace", () => {

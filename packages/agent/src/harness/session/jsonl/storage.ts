@@ -30,7 +30,7 @@ import type { JsonlSessionMetadata, JsonlSessionRepoFileSystem, JsonlV4Header } 
  * best-effort and the original error is preserved. Callers must serialize publications to
  * the same destination because they share its deterministic `.tmp` path.
  */
-async function publishFileAtomically(
+export async function publishFileAtomically(
 	fs: JsonlSessionRepoFileSystem,
 	destinationPath: string,
 	populate: (tempPath: string) => Promise<void>,

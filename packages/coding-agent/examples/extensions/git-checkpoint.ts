@@ -13,7 +13,8 @@ export default function (pi: ExtensionAPI) {
 
 	// Track the current entry ID when user messages are saved
 	pi.on("tool_result", async (_event, ctx) => {
-		const leaf = ctx.sessionManager.getLeafEntry();
+		const snapshot = ctx.getSessionSnapshot();
+		const leaf = snapshot.entries.find((entry) => entry.id === snapshot.leafId);
 		if (leaf) currentEntryId = leaf.id;
 	});
 

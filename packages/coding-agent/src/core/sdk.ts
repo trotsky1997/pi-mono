@@ -1,9 +1,9 @@
 import { join } from "node:path";
-import { Agent, type AgentMessage, setDefaultStreamFn, type ThinkingLevel } from "@earendil-works/pi-agent-core";
-import { clampThinkingLevel, type Message, type Model, streamSimple } from "@earendil-works/pi-ai/compat";
+import { type AgentMessage, type ThinkingLevel } from "@earendil-works/pi-agent-core";
+import { clampThinkingLevel, type Message, type Model } from "@earendil-works/pi-ai/compat";
 import { getAgentDir } from "../config.ts";
 import { resolvePath } from "../utils/paths.ts";
-import { AgentSession } from "./agent-session.ts";
+import { CodingAgentHost } from "./coding-agent-host.ts";
 import { formatNoModelsAvailableMessage } from "./auth-guidance.ts";
 import type { CodeIntelligenceService } from "./code-intelligence.ts";
 import type { HookService } from "./hook-service.ts";
@@ -15,10 +15,10 @@ import { ModelRuntime } from "./model-runtime.ts";
 import { mergeProviderAttributionHeaders } from "./provider-attribution.ts";
 import type { ResourceLoader } from "./resource-loader.ts";
 import { DefaultResourceLoader } from "./resource-loader.ts";
-import { getDefaultSessionDir, SessionManager } from "./session-manager.ts";
+import { createRuntimeEnvironment } from "./runtime-environment.ts";
+import { getDefaultSessionDir, SessionTarget } from "./session-target.ts";
 import { SettingsManager } from "./settings-manager.ts";
 import { time } from "./timings.ts";
-import { executeAtomic } from "./transaction.ts";
 import { WorkspaceCheckpointStore } from "./workspace-checkpoints.ts";
 import {
 	createBashTool,
@@ -29,12 +29,7 @@ import {
 	withFileMutationQueue,
 } from "./tools/index.ts";
 
-// Preserve the pre-0.81 fallback for extensions that construct Agent instances
-// or invoke low-level agent loops without supplying streamFn. Agent core remains
-// provider-agnostic and does not import pi-ai/compat itself.
-setDefaultStreamFn(streamSimple);
-
-export interface CreateAgentSessionOptions {
+export interface CreateHostOptions {
 	/** Working directory for project-local discovery. Default: process.cwd() */
 	cwd?: string;
 	/** Global config directory. Default: ~/.pi/agent */
@@ -76,8 +71,8 @@ export interface CreateAgentSessionOptions {
 	/** Resource loader. When omitted, DefaultResourceLoader is used. */
 	resourceLoader?: ResourceLoader;
 
-	/** Session manager. Default: SessionManager.create(cwd) */
-	sessionManager?: SessionManager;
+	/** Session manager. Default: SessionTarget.create(cwd) */
+	sessionManager?: SessionTarget;
 
 	/** Settings manager. Default: SettingsManager.create(cwd, agentDir) */
 	settingsManager?: SettingsManager;
@@ -89,10 +84,11 @@ export interface CreateAgentSessionOptions {
 	sessionStartEvent?: SessionStartEvent;
 }
 
-/** Result from createAgentSession */
-export interface CreateAgentSessionResult {
+export interface CreateUnboundHostResult {
 	/** The created session */
-	session: AgentSession;
+	session: CodingAgentHost;
+	/** Storage target used to open or import the durable runtime. */
+	sessionManager: SessionTarget;
 	/** Extensions result (for UI context setup in interactive mode) */
 	extensionsResult: LoadExtensionsResult;
 	/** Warning if session was restored with a different model than saved */
@@ -101,7 +97,6 @@ export interface CreateAgentSessionResult {
 
 // Re-exports
 
-export * from "./agent-session-runtime.ts";
 export type {
 	ExtensionAPI,
 	ExtensionCommandContext,
@@ -130,42 +125,8 @@ function getDefaultAgentDir(): string {
 	return getAgentDir();
 }
 
-/**
- * Create an AgentSession with the specified options.
- *
- * @example
- * ```typescript
- * // Minimal - uses defaults
- * const { session } = await createAgentSession();
- *
- * // With explicit model
- * import { getModel } from '@earendil-works/pi-ai';
- * const { session } = await createAgentSession({
- *   model: getModel('anthropic', 'claude-opus-4-5'),
- *   thinkingLevel: 'high',
- * });
- *
- * // Continue previous session
- * const { session, modelFallbackMessage } = await createAgentSession({
- *   continueSession: true,
- * });
- *
- * // Full control
- * const loader = new DefaultResourceLoader({
- *   cwd: process.cwd(),
- *   agentDir: getAgentDir(),
- *   settingsManager: SettingsManager.create(),
- * });
- * await loader.reload();
- * const { session } = await createAgentSession({
- *   model: myModel,
- *   tools: ["bash"],
- *   resourceLoader: loader,
- *   sessionManager: SessionManager.inMemory(),
- * });
- * ```
- */
-export async function createAgentSession(options: CreateAgentSessionOptions = {}): Promise<CreateAgentSessionResult> {
+/** Internal host construction used by product runtime factories. */
+export async function createUnboundHost(options: CreateHostOptions = {}): Promise<CreateUnboundHostResult> {
 	const cwd = resolvePath(options.cwd ?? options.sessionManager?.getCwd() ?? process.cwd());
 	const agentDir = options.agentDir ? resolvePath(options.agentDir) : getDefaultAgentDir();
 	let resourceLoader = options.resourceLoader;
@@ -175,23 +136,12 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 	const modelRuntime = options.modelRuntime ?? (await ModelRuntime.create({ authPath, modelsPath }));
 
 	const settingsManager = options.settingsManager ?? SettingsManager.create(cwd, agentDir);
-	const sessionManager = options.sessionManager ?? SessionManager.create(cwd, getDefaultSessionDir(cwd, agentDir));
+	const sessionManager = options.sessionManager ?? SessionTarget.create(cwd, getDefaultSessionDir(cwd, agentDir));
 	const workspaceCheckpoints = new WorkspaceCheckpointStore(
 		cwd,
 		join(agentDir, "workspace-checkpoints", sessionManager.getSessionId()),
-		[agentDir],
+		[agentDir, sessionManager.getSessionDir()],
 	);
-	await workspaceCheckpoints.initialize(sessionManager.getWorkspaceHeads(), async (head) => {
-		if (head.contextEntryId !== null && !sessionManager.getEntry(head.contextEntryId)) {
-			throw new Error(`Workspace checkpoint context entry is missing from session: ${head.contextEntryId}`);
-		}
-		await executeAtomic(
-			sessionManager.prepareMutation(() => {
-				sessionManager.setHead(head.contextEntryId, head.workspaceCheckpointId);
-			}),
-		);
-	});
-
 	if (!resourceLoader) {
 		resourceLoader = new DefaultResourceLoader({ cwd, agentDir, settingsManager });
 		await resourceLoader.reload();
@@ -265,8 +215,6 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		options.tools ?? (options.noTools ? [] : (configuredDefaultToolNames ?? defaultActiveToolNames))
 	).filter((name) => !excludedToolNameSet?.has(name));
 
-	let agent: Agent;
-
 	// Create convertToLlm wrapper that filters images if blockImages is enabled (defense-in-depth)
 	const convertToLlmWithBlockImages = (messages: AgentMessage[]): Message[] => {
 		const converted = convertToLlm(messages);
@@ -306,7 +254,7 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 
 	const extensionRunnerRef: { current?: ExtensionRunner } = {};
 
-	agent = new Agent({
+	const agent = createRuntimeEnvironment({
 		initialState: {
 			systemPrompt: "",
 			model,
@@ -377,20 +325,13 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 	// Restore messages if session has existing data
 	if (hasExistingSession) {
 		agent.state.messages = existingSession.messages;
-		if (!hasThinkingEntry) {
-			sessionManager.appendThinkingLevelChange(thinkingLevel);
-		}
-	} else {
-		// Save initial model and thinking level for new sessions so they can be restored on resume
-		if (model) {
-			sessionManager.appendModelChange(model.provider, model.id);
-		}
-		sessionManager.appendThinkingLevelChange(thinkingLevel);
 	}
 
-	const session = new AgentSession({
+	const session = new CodingAgentHost({
 		agent,
-		sessionManager,
+		sessionId: sessionManager.getSessionId(),
+		sessionFile: sessionManager.getSessionFile(),
+		sessionName: sessionManager.getSessionName(),
 		settingsManager,
 		cwd,
 		scopedModels: options.scopedModels,
@@ -410,6 +351,7 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 
 	return {
 		session,
+		sessionManager,
 		extensionsResult,
 		modelFallbackMessage,
 	};

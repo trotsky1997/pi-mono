@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
-import type { AgentSessionRuntime } from "../../../src/core/agent-session-runtime.ts";
+import { RuntimeHost, type HostServices } from "../../../src/core/runtime-host.ts";
+import { createDurableSessionRuntime } from "../../../src/core/durable-session-runtime.ts";
 import { runRpcMode } from "../../../src/modes/rpc/rpc-mode.ts";
 import { createHarness, type Harness } from "../harness.ts";
 
@@ -69,15 +70,16 @@ function parseOutputLines(): Array<Record<string, unknown>> {
 		.map((line) => JSON.parse(line) as Record<string, unknown>);
 }
 
-function createRuntimeHost(harness: Harness): AgentSessionRuntime {
-	return {
-		session: harness.session,
-		newSession: vi.fn(async () => ({ cancelled: true })),
-		switchSession: vi.fn(async () => ({ cancelled: true })),
-		fork: vi.fn(async () => ({ cancelled: true, selectedText: "" })),
-		dispose: vi.fn(async () => {}),
-		setRebindSession: vi.fn(),
-	} as unknown as AgentSessionRuntime;
+async function createRuntimeHost(harness: Harness): Promise<RuntimeHost> {
+	return new RuntimeHost(
+		harness.session,
+		harness.sessionManager,
+		{ cwd: harness.tempDir, dispose: async () => {} } as unknown as HostServices,
+		async () => {
+			throw new Error("Session replacement is not used by this test");
+		},
+		await createDurableSessionRuntime(harness.session, harness.sessionManager),
+	);
 }
 
 describe("RPC unknown command responses (#5868)", () => {
@@ -89,9 +91,10 @@ describe("RPC unknown command responses (#5868)", () => {
 	test("preserves the request id on unknown command errors", async () => {
 		const listenerSnapshot = takeListenerSnapshot();
 		const harness = await createHarness();
+		const runtimeHost = await createRuntimeHost(harness);
 
 		try {
-			void runRpcMode(createRuntimeHost(harness));
+			void runRpcMode(runtimeHost);
 			await vi.waitFor(() => expect(rpcIo.lineHandler).toBeDefined());
 
 			rpcIo.lineHandler?.(JSON.stringify({ id: "test", type: "foobar" }));
@@ -106,6 +109,7 @@ describe("RPC unknown command responses (#5868)", () => {
 				});
 			});
 		} finally {
+			await runtimeHost.runtime.close();
 			harness.cleanup();
 			restoreListeners(listenerSnapshot);
 		}

@@ -16,7 +16,7 @@ export default function (pi: ExtensionAPI) {
 			const label = args.trim() || `bookmark-${Date.now()}`;
 
 			// Find the last assistant message entry
-			const entries = ctx.sessionManager.getEntries();
+			const entries = ctx.getSessionSnapshot().entries;
 			for (let i = entries.length - 1; i >= 0; i--) {
 				const entry = entries[i];
 				if (entry.type === "message" && entry.message.role === "assistant") {
@@ -34,10 +34,28 @@ export default function (pi: ExtensionAPI) {
 	pi.registerCommand("unbookmark", {
 		description: "Remove bookmark from last labeled entry",
 		handler: async (_args, ctx) => {
-			const entries = ctx.sessionManager.getEntries();
+			const entries = ctx.getSessionSnapshot().entries;
 			for (let i = entries.length - 1; i >= 0; i--) {
 				const entry = entries[i];
-				const label = ctx.sessionManager.getLabel(entry.id);
+				const labelEntry = [...entries]
+					.reverse()
+					.find(
+						(candidate) =>
+							candidate.type === "custom" &&
+							(candidate.customType === "runtime.label" || candidate.customType === "legacy.label") &&
+							typeof candidate.data === "object" &&
+							candidate.data !== null &&
+							"targetId" in candidate.data &&
+							candidate.data.targetId === entry.id,
+					);
+				const label =
+					labelEntry?.type === "custom" &&
+					typeof labelEntry.data === "object" &&
+					labelEntry.data !== null &&
+					"label" in labelEntry.data &&
+					typeof labelEntry.data.label === "string"
+						? labelEntry.data.label
+						: undefined;
 				if (label) {
 					pi.setLabel(entry.id, undefined);
 					ctx.ui.notify(`Removed bookmark: ${label}`, "info");

@@ -34,8 +34,11 @@ describe("model selector", () => {
 		const selector = new ModelSelectorComponent(
 			createFakeTui(),
 			harness.getModel(),
-			harness.settingsManager,
-			harness.session.modelRuntime,
+			{
+				getAvailableModels: () => harness!.session.modelRuntime.getAvailableSnapshot(),
+				getError: () => harness!.session.modelRuntime.getError(),
+				refresh: (signal) => harness!.session.modelRuntime.refresh({ signal }),
+			},
 			[],
 			() => {},
 			() => {},

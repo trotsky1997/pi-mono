@@ -4,6 +4,7 @@ import { RpcClient } from "../src/modes/rpc/rpc-client.ts";
 type RpcClientPrivate = {
 	send: (command: { type: string }) => Promise<unknown>;
 	getData: <T>(response: unknown) => T;
+	handleLine: (line: string) => void;
 };
 
 describe("RpcClient clone", () => {
@@ -25,5 +26,43 @@ describe("RpcClient clone", () => {
 
 		expect(send).toHaveBeenCalledWith({ type: "clone" });
 		expect(result).toEqual({ cancelled: false });
+	});
+
+	it("routes RuntimePort updates to both client listener APIs", () => {
+		const client = new RpcClient();
+		const runtimeListener = vi.fn();
+		const eventListener = vi.fn();
+		client.onRuntimeUpdate(runtimeListener);
+		client.onEvent(eventListener);
+		const update = {
+			type: "progress",
+			progress: {
+				type: "model_delta",
+				operationId: "operation-1",
+				messageId: "message-1",
+				contentIndex: 0,
+				kind: "text",
+				delta: "ok",
+			},
+		};
+
+		(client as unknown as RpcClientPrivate).handleLine(JSON.stringify({ type: "runtime_update", update }));
+
+		expect(runtimeListener).toHaveBeenCalledWith(update);
+		expect(eventListener).toHaveBeenCalledWith(update);
+	});
+
+	it("waits for an idle runtime snapshot", async () => {
+		const client = new RpcClient();
+		const waiting = client.waitForIdle(1000);
+
+		(client as unknown as RpcClientPrivate).handleLine(
+			JSON.stringify({
+				type: "runtime_update",
+				update: { type: "snapshot", snapshot: { state: { status: "idle" } } },
+			}),
+		);
+
+		await expect(waiting).resolves.toBeUndefined();
 	});
 });

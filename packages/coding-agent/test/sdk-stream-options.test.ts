@@ -10,8 +10,8 @@ import {
 } from "@earendil-works/pi-ai";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { AuthStorage } from "../src/core/auth-storage.ts";
-import { createAgentSession } from "../src/core/sdk.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
+import { createUnboundHost } from "../src/core/sdk.ts";
+import { SessionTarget } from "../src/core/session-target.ts";
 import { type Settings, SettingsManager } from "../src/core/settings-manager.ts";
 
 import { createModelRegistry, getModelRuntime } from "./model-runtime-test-utils.ts";
@@ -106,8 +106,8 @@ describe("createAgentSession stream options", () => {
 		});
 
 		const modelRuntime = getModelRuntime(modelRegistry);
-		const sessionManager = SessionManager.inMemory(cwd);
-		const { session } = await createAgentSession({
+		const sessionManager = SessionTarget.inMemory(cwd);
+		const { session } = await createUnboundHost({
 			cwd,
 			agentDir,
 			model,

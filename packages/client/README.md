@@ -18,8 +18,11 @@ const transportFactory: ByteTransportFactory = async (handlers) => {
 const client = new PiClient({ transportFactory });
 await client.connect();
 const session = await client.createSession({ cwd: "/workspace" });
-const unsubscribe = session.subscribe((snapshot) => render(snapshot));
-await session.prompt("Inspect this project");
+const unsubscribe = session.subscribe((update) => renderRuntime(update));
+await session.dispatch({
+	type: "prompt",
+	messages: [{ role: "user", content: "Inspect this project", timestamp: Date.now() }],
+});
 unsubscribe();
 ```
 
@@ -31,7 +34,7 @@ Call `handlers.onData(chunk)` for inbound bytes, `handlers.onClose()` for an ord
 
 Calling `dispose()` or `detach()` releases only that lease. A lease rejects commands as soon as release begins. The client sends the protocol detach request after the final lease is released. If explicit `detach()` fails, the lease becomes active again for retry. If cleanup-oriented `dispose()` fails, it reports the protocol error but relinquishes local ownership; `PiClient` reconciles the failed protocol cleanup before the next acquisition. A released lease becomes unavailable without affecting other shared leases. Server removal or disconnection invalidates every lease for the affected attachment, and disposing an invalidated lease is a no-op. Commands fail with `PiDisconnectedError` while the client is disconnected and `PiSessionDetachedError` when the client is connected but a lease is releasing, released, or invalidated. Leases implement `AsyncDisposable`.
 
-`subscribe()` observes authoritative snapshots. `onEvent()` observes protocol events. Both return an unsubscribe function. Structured errors returned by the server are exposed as `PiServerError`.
+Session leases implement the shared `RuntimePort`: `dispatch()` sends a runtime command, `snapshot()` reads the authoritative durable snapshot, and `subscribe()` observes runtime snapshot/progress updates. The protocol presentation is available through `view` and `subscribeView()` for clients that use the normalized transcript UI. `onEvent()` observes raw protocol events. All subscriptions return an unsubscribe function. Structured errors returned by the server are exposed as `PiServerError`.
 
 ## Limits and security
 
@@ -60,4 +63,4 @@ await client.connect();
 
 `maxPendingBytes` bounds queued outbound data. It defaults to four times the protocol frame limit. The transport preserves send order and waits for socket backpressure before resolving each send.
 
-The `@earendil-works/pi-client` root remains transport- and runtime-neutral. Importing the Node-compatible transport requires the explicit `@earendil-works/pi-client/unix` subpath.
+The `@earendil-works/pi-client` root remains free of Node-specific imports. Importing the Node-compatible transport requires the explicit `@earendil-works/pi-client/unix` subpath.

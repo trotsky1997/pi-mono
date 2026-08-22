@@ -11,7 +11,12 @@
  */
 
 import { StringEnum } from "@earendil-works/pi-ai";
-import type { ExtensionAPI, ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
+import {
+	type ExtensionAPI,
+	type ExtensionContext,
+	getRuntimeBranch,
+	type Theme,
+} from "@earendil-works/pi-coding-agent";
 import { matchesKey, Text, truncateToWidth } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 
@@ -115,7 +120,7 @@ export default function (pi: ExtensionAPI) {
 		todos = [];
 		nextId = 1;
 
-		for (const entry of ctx.sessionManager.getBranch()) {
+		for (const entry of getRuntimeBranch(ctx.getSessionSnapshot())) {
 			if (entry.type !== "message") continue;
 			const msg = entry.message;
 			if (msg.role !== "toolResult" || msg.toolName !== "todo") continue;

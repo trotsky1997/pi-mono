@@ -1,6 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { RuntimeCommand } from "@earendil-works/pi-agent-core";
 import type { ModelMetadata, SessionSnapshot, TranscriptProgress } from "@earendil-works/pi-protocol";
 import { afterEach, describe, expect, test } from "vite-plus/test";
 import type { CreateSessionOptions, PiServer, PiSessionRuntime } from "../src/index.ts";
@@ -65,6 +66,10 @@ async function attach(client: Client, sessionId: string): Promise<SessionSnapsho
 	const response = await client.request({ command: "attach", sessionId });
 	if (!response.ok || response.result.command !== "attach") throw new Error("Attach failed");
 	return response.result.session;
+}
+
+function dispatch(client: Client, sessionId: string, runtime: RuntimeCommand) {
+	return client.request({ command: "runtime_dispatch", sessionId, runtime });
 }
 
 afterEach(async () => {
@@ -201,11 +206,7 @@ describe("PiServer Unix integration", () => {
 		await client.request({ command: "detach", sessionId: "first" });
 		expect(service.latestRuntime("first").disposeCount).toBe(1);
 		expect(service.latestRuntime("second").disposeCount).toBe(0);
-		const response = await client.request({
-			command: "set_thinking",
-			sessionId: "second",
-			thinkingLevel: "medium",
-		});
+		const response = await dispatch(client, "second", { type: "set_thinking", level: "medium" });
 		expect(response).toMatchObject({
 			ok: true,
 			result: { session: { id: "second", thinkingLevel: "medium" } },
@@ -230,6 +231,17 @@ describe("PiServer Unix integration", () => {
 			delta: "hello",
 		};
 		runtime.emitProgress(progress);
+		const runtimeProgressMessage = await attachedClient.next(
+			(message) => message.type === "event" && message.event.type === "runtime_update",
+		);
+		expect(runtimeProgressMessage).toMatchObject({
+			type: "event",
+			event: {
+				type: "runtime_update",
+				sessionId: "session-1",
+				update: { type: "progress", progress: { type: "model_delta" } },
+			},
+		});
 		const progressMessage = await attachedClient.next(
 			(message) => message.type === "event" && message.event.type === "session_progress",
 		);
@@ -289,10 +301,10 @@ describe("PiServer Unix integration", () => {
 		await attach(second, "session-1");
 		expect(service.runtimes.get("session-1")?.length).toBe(1);
 
-		const modelResponse = await second.request({
-			command: "set_model",
-			sessionId: "session-1",
-			model: { provider: "test", id: "large" },
+		const modelResponse = await dispatch(second, "session-1", {
+			type: "set_model",
+			provider: "test",
+			modelId: "large",
 		});
 		expect(modelResponse).toMatchObject({
 			ok: true,
@@ -304,11 +316,7 @@ describe("PiServer Unix integration", () => {
 				message.event.type === "session_snapshot" &&
 				message.event.snapshot.model.id === "large",
 		);
-		const thinkingResponse = await first.request({
-			command: "set_thinking",
-			sessionId: "session-1",
-			thinkingLevel: "high",
-		});
+		const thinkingResponse = await dispatch(first, "session-1", { type: "set_thinking", level: "high" });
 		expect(thinkingResponse).toMatchObject({
 			ok: true,
 			result: { session: { thinkingLevel: "high" } },
@@ -323,32 +331,33 @@ describe("PiServer Unix integration", () => {
 		await client.hello();
 		await attach(client, "session-1");
 
-		const prompt = client.request({ command: "prompt", sessionId: "session-1", text: "first" });
+		const prompt = dispatch(client, "session-1", {
+			type: "prompt",
+			messages: [{ role: "user", content: "first", timestamp: 1 }],
+		});
 		await client.next(
 			(message) =>
 				message.type === "event" &&
 				message.event.type === "session_snapshot" &&
 				message.event.snapshot.phase === "turn",
 		);
-		const busy = await client.request({
-			command: "prompt",
-			sessionId: "session-1",
-			text: "second",
+		const busy = await dispatch(client, "session-1", {
+			type: "prompt",
+			messages: [{ role: "user", content: "second", timestamp: 2 }],
 		});
 		expect(busy).toMatchObject({ ok: false, error: { code: "busy" } });
 
-		const steer = await client.request({
-			command: "steer",
-			sessionId: "session-1",
-			text: "adjust",
+		const steer = await dispatch(client, "session-1", {
+			type: "steer",
+			message: { role: "user", content: "adjust", timestamp: 3 },
 		});
-		expect(steer).toMatchObject({ ok: true, result: { command: "steer" } });
+		expect(steer).toMatchObject({ ok: true, result: { command: "runtime_dispatch" } });
 		expect(service.latestRuntime("session-1").steers).toEqual([{ text: "adjust" }]);
-		const abort = await client.request({ command: "abort", sessionId: "session-1" });
-		expect(abort).toMatchObject({ ok: true, result: { command: "abort" } });
+		const abort = await dispatch(client, "session-1", { type: "abort" });
+		expect(abort).toMatchObject({ ok: true, result: { command: "runtime_dispatch" } });
 		expect(await prompt).toMatchObject({
 			ok: true,
-			result: { command: "prompt", session: { phase: "idle" } },
+			result: { command: "runtime_dispatch", session: { phase: "idle" } },
 		});
 	});
 
@@ -363,7 +372,10 @@ describe("PiServer Unix integration", () => {
 		await attach(first, "session-1");
 		await attach(second, "session-1");
 
-		const prompt = first.request({ command: "prompt", sessionId: "session-1", text: "hello" });
+		const prompt = dispatch(first, "session-1", {
+			type: "prompt",
+			messages: [{ role: "user", content: "hello", timestamp: 1 }],
+		});
 		await first.next(
 			(message) =>
 				message.type === "event" &&
@@ -375,7 +387,7 @@ describe("PiServer Unix integration", () => {
 
 		expect(await prompt).toMatchObject({
 			ok: true,
-			result: { command: "prompt", session: { id: "session-1", attached: false } },
+			result: { command: "runtime_dispatch", session: { id: "session-1", attached: false } },
 		});
 	});
 
@@ -386,7 +398,10 @@ describe("PiServer Unix integration", () => {
 		const client = await connect(server);
 		await client.hello();
 		await attach(client, "session-1");
-		const prompt = client.request({ command: "prompt", sessionId: "session-1", text: "survive" });
+		const prompt = dispatch(client, "session-1", {
+			type: "prompt",
+			messages: [{ role: "user", content: "survive", timestamp: 1 }],
+		});
 		await client.next(
 			(message) =>
 				message.type === "event" &&
@@ -418,11 +433,7 @@ describe("PiServer Unix integration", () => {
 		const firstClient = await connect(firstServer);
 		await firstClient.hello();
 		await attach(firstClient, "session-1");
-		await firstClient.request({
-			command: "set_thinking",
-			sessionId: "session-1",
-			thinkingLevel: "high",
-		});
+		await dispatch(firstClient, "session-1", { type: "set_thinking", level: "high" });
 		await firstClient.close();
 		await firstServer.close();
 
@@ -453,13 +464,21 @@ describe("PiServer Unix integration", () => {
 	test("maps service lock errors and rejects control from unattached clients", async () => {
 		const service = new MemoryService();
 		service.seed("locked");
+		service.seed("invalid-runtime");
 		service.locked.add("locked");
 		const { server } = await startServer(service);
 		const client = await connect(server);
 		await client.hello();
 		const locked = await client.request({ command: "attach", sessionId: "locked" });
 		expect(locked).toMatchObject({ ok: false, error: { code: "session_locked" } });
-		const unattached = await client.request({ command: "abort", sessionId: "locked" });
+		const unattached = await dispatch(client, "locked", { type: "abort" });
 		expect(unattached).toMatchObject({ ok: false, error: { code: "invalid_request" } });
+		await attach(client, "invalid-runtime");
+		const invalid = await client.request({
+			command: "runtime_dispatch",
+			sessionId: "invalid-runtime",
+			runtime: { type: "prompt", messages: [] },
+		});
+		expect(invalid).toMatchObject({ ok: false, error: { code: "invalid_request" } });
 	});
 });

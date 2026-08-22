@@ -8,7 +8,7 @@ import {
 } from "@earendil-works/pi-ai";
 import { describe, expect, it } from "vite-plus/test";
 import { generateBranchSummary } from "../src/core/compaction/index.ts";
-import type { SessionEntry } from "../src/core/session-manager.ts";
+import type { SessionEntry } from "../src/core/session-target.ts";
 
 const model: Model<"anthropic-messages"> = {
 	id: "test-model",

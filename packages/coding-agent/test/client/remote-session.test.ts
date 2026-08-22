@@ -1,5 +1,12 @@
 import { describe, expect, test } from "vite-plus/test";
-import { collectRequests, connectClient, MemoryServer, openRemoteSession, sessionSnapshot } from "./support.ts";
+import {
+	collectRequests,
+	connectClient,
+	MemoryServer,
+	openRemoteSession,
+	runtimeSnapshot,
+	sessionSnapshot,
+} from "./support.ts";
 
 describe("RemoteSession operations", () => {
 	test("projects progress for subscribers without changing the authoritative snapshot", async () => {
@@ -85,9 +92,12 @@ describe("RemoteSession operations", () => {
 		const prompting = remoteSession.submit("  first prompt  ");
 		const request = requests.at(-1);
 		expect(request?.request).toEqual({
-			command: "prompt",
+			command: "runtime_dispatch",
 			sessionId: "session-1",
-			text: "first prompt",
+			runtime: {
+				type: "prompt",
+				messages: [{ role: "user", content: "first prompt", timestamp: expect.any(Number) }],
+			},
 		});
 		expect(remoteSession.operation).toBe("submit");
 		if (!request) throw new Error("Missing prompt request");
@@ -96,7 +106,8 @@ describe("RemoteSession operations", () => {
 			id: request.id,
 			ok: true,
 			result: {
-				command: "prompt",
+				command: "runtime_dispatch",
+				runtime: { snapshot: runtimeSnapshot({ revision: 2 }) },
 				session: sessionSnapshot("session-1", { revision: 2, phase: "turn" }),
 			},
 		});
@@ -117,14 +128,22 @@ describe("RemoteSession operations", () => {
 
 		const steering = remoteSession.submit("adjust");
 		const request = requests.at(-1);
-		expect(request?.request).toEqual({ command: "steer", sessionId: "session-1", text: "adjust" });
+		expect(request?.request).toEqual({
+			command: "runtime_dispatch",
+			sessionId: "session-1",
+			runtime: {
+				type: "steer",
+				message: { role: "user", content: "adjust", timestamp: expect.any(Number) },
+			},
+		});
 		if (!request) throw new Error("Missing steer request");
 		server.send({
 			type: "response",
 			id: request.id,
 			ok: true,
 			result: {
-				command: "steer",
+				command: "runtime_dispatch",
+				runtime: { snapshot: runtimeSnapshot({ revision: 2 }) },
 				session: sessionSnapshot("session-1", { revision: 2, phase: "turn" }),
 			},
 		});
@@ -149,7 +168,11 @@ describe("RemoteSession operations", () => {
 
 		const aborting = remoteSession.abort();
 		const abortRequest = requests.at(-1);
-		expect(abortRequest?.request).toEqual({ command: "abort", sessionId: "session-1" });
+		expect(abortRequest?.request).toEqual({
+			command: "runtime_dispatch",
+			sessionId: "session-1",
+			runtime: { type: "abort" },
+		});
 		expect(remoteSession.operation).toBe("abort");
 		if (!abortRequest) throw new Error("Missing abort request");
 		server.send({
@@ -157,7 +180,8 @@ describe("RemoteSession operations", () => {
 			id: promptRequest.id,
 			ok: true,
 			result: {
-				command: "prompt",
+				command: "runtime_dispatch",
+				runtime: { snapshot: runtimeSnapshot({ revision: 3 }) },
 				session: sessionSnapshot("session-1", { revision: 3, phase: "turn" }),
 			},
 		});
@@ -167,7 +191,11 @@ describe("RemoteSession operations", () => {
 			type: "response",
 			id: abortRequest.id,
 			ok: true,
-			result: { command: "abort", session: sessionSnapshot("session-1", { revision: 4 }) },
+			result: {
+				command: "runtime_dispatch",
+				runtime: { snapshot: runtimeSnapshot({ revision: 4 }) },
+				session: sessionSnapshot("session-1", { revision: 4 }),
+			},
 		});
 		await aborting;
 		expect(remoteSession.state.lifecycle).toEqual({ status: "ready" });
@@ -188,7 +216,8 @@ describe("RemoteSession operations", () => {
 			id: request.id,
 			ok: true,
 			result: {
-				command: "prompt",
+				command: "runtime_dispatch",
+				runtime: { snapshot: runtimeSnapshot({ revision: 2 }) },
 				session: sessionSnapshot("session-1", { revision: 2, phase: "turn" }),
 			},
 		});

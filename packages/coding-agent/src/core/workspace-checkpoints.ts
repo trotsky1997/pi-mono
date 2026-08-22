@@ -198,11 +198,15 @@ export class WorkspaceCheckpointStore {
 	async initialize(
 		heads: readonly WorkspaceHead[],
 		recoverHead: (head: WorkspaceHead) => void | Promise<void>,
+		options: { prune?: boolean } = {},
 	): Promise<void> {
 		await mkdir(this.recordsDirectory, { recursive: true, mode: 0o700 });
 		await mkdir(this.blobsDirectory, { recursive: true, mode: 0o700 });
 		await this.acquireWorkspaceLock();
 		try {
+			this.byId.clear();
+			this.byTreeEntryId.clear();
+			this.current = undefined;
 			for (const name of await readdir(this.recordsDirectory)) {
 				if (!name.endsWith(".json")) continue;
 				try {
@@ -227,11 +231,13 @@ export class WorkspaceCheckpointStore {
 				}
 			}
 			let recordsPruned = false;
-			for (const [id] of this.byId) {
-				if (retainedCheckpointIds.has(id)) continue;
-				await unlink(join(this.recordsDirectory, `${encodeURIComponent(id)}.json`)).catch(() => undefined);
-				this.byId.delete(id);
-				recordsPruned = true;
+			if (options.prune !== false) {
+				for (const [id] of this.byId) {
+					if (retainedCheckpointIds.has(id)) continue;
+					await unlink(join(this.recordsDirectory, `${encodeURIComponent(id)}.json`)).catch(() => undefined);
+					this.byId.delete(id);
+					recordsPruned = true;
+				}
 			}
 			if (recordsPruned) await this.syncDirectory(this.recordsDirectory);
 			await this.collectGarbage();

@@ -12,7 +12,7 @@ import {
 	visibleWidth,
 	wrapTextWithAnsi,
 } from "@earendil-works/pi-tui";
-import type { SessionTreeNode } from "../../../core/session-manager.ts";
+import type { RuntimeTreeNode } from "../../../core/runtime-session-view.ts";
 import { theme } from "../theme/theme.ts";
 import { DynamicBorder } from "./dynamic-border.ts";
 import { formatKeyText, keyHint } from "./keybinding-hints.ts";
@@ -25,7 +25,7 @@ interface GutterInfo {
 
 /** Flattened tree node for navigation */
 interface FlatNode {
-	node: SessionTreeNode;
+	node: RuntimeTreeNode;
 	/** Indentation level (each level = 3 chars) */
 	indent: number;
 	/** Whether to show connector (├─ or └─) - true if parent has multiple children */
@@ -126,7 +126,7 @@ class TreeList implements Component {
 	public onLabelEdit?: (entryId: string, currentLabel: string | undefined) => void;
 
 	constructor(
-		tree: SessionTreeNode[],
+		tree: RuntimeTreeNode[],
 		currentLeafId: string | null,
 		maxVisibleLines: number,
 		initialSelectedId?: string,
@@ -197,7 +197,7 @@ class TreeList implements Component {
 		}
 	}
 
-	private flattenTree(roots: SessionTreeNode[]): FlatNode[] {
+	private flattenTree(roots: RuntimeTreeNode[]): FlatNode[] {
 		const result: FlatNode[] = [];
 		this.toolCallMap.clear();
 
@@ -207,17 +207,17 @@ class TreeList implements Component {
 		// - At indent 2+: stay flat for single-child chains, +1 only if parent branches
 
 		// Stack items: [node, indent, justBranched, showConnector, isLast, gutters, isVirtualRootChild]
-		type StackItem = [SessionTreeNode, number, boolean, boolean, boolean, GutterInfo[], boolean];
+		type StackItem = [RuntimeTreeNode, number, boolean, boolean, boolean, GutterInfo[], boolean];
 		const stack: StackItem[] = [];
 
 		// Determine which subtrees contain the active leaf (to sort current branch first)
 		// Use iterative post-order traversal to avoid stack overflow
-		const containsActive = new Map<SessionTreeNode, boolean>();
+		const containsActive = new Map<RuntimeTreeNode, boolean>();
 		const leafId = this.currentLeafId;
 		{
 			// Build list in pre-order, then process in reverse for post-order effect
-			const allNodes: SessionTreeNode[] = [];
-			const preOrderStack: SessionTreeNode[] = [...roots];
+			const allNodes: RuntimeTreeNode[] = [];
+			const preOrderStack: RuntimeTreeNode[] = [...roots];
 			while (preOrderStack.length > 0) {
 				const node = preOrderStack.pop()!;
 				allNodes.push(node);
@@ -272,8 +272,8 @@ class TreeList implements Component {
 
 			// Order children so the branch containing the active leaf comes first
 			const orderedChildren = (() => {
-				const prioritized: SessionTreeNode[] = [];
-				const rest: SessionTreeNode[] = [];
+				const prioritized: RuntimeTreeNode[] = [];
+				const rest: RuntimeTreeNode[] = [];
 				for (const child of children) {
 					if (containsActive.get(child)) {
 						prioritized.push(child);
@@ -356,11 +356,10 @@ class TreeList implements Component {
 			let passesFilter = true;
 			// Entry types hidden in default view (settings/bookkeeping)
 			const isSettingsEntry =
-				entry.type === "label" ||
 				entry.type === "custom" ||
 				entry.type === "model_change" ||
 				entry.type === "thinking_level_change" ||
-				entry.type === "session_info";
+				entry.type === "active_tools_change";
 
 			switch (this.filterMode) {
 				case "user-only":
@@ -557,7 +556,7 @@ class TreeList implements Component {
 	}
 
 	/** Get searchable text content from a node */
-	private getSearchableText(node: SessionTreeNode): string {
+	private getSearchableText(node: RuntimeTreeNode): string {
 		const entry = node.entry;
 		const parts: string[] = [];
 
@@ -578,24 +577,11 @@ class TreeList implements Component {
 				}
 				break;
 			}
-			case "custom_message": {
-				parts.push(entry.customType);
-				if (typeof entry.content === "string") {
-					parts.push(entry.content);
-				} else {
-					parts.push(this.extractContent(entry.content));
-				}
-				break;
-			}
 			case "compaction":
 				parts.push("compaction");
 				break;
 			case "branch_summary":
 				parts.push("branch summary", entry.summary);
-				break;
-			case "session_info":
-				parts.push("title");
-				if (entry.name) parts.push(entry.name);
 				break;
 			case "model_change":
 				parts.push("model", entry.modelId);
@@ -606,8 +592,8 @@ class TreeList implements Component {
 			case "custom":
 				parts.push("custom", entry.customType);
 				break;
-			case "label":
-				parts.push("label", entry.label ?? "");
+			case "active_tools_change":
+				parts.push("tools", ...entry.activeToolNames);
 				break;
 		}
 
@@ -620,7 +606,7 @@ class TreeList implements Component {
 		return this.searchQuery;
 	}
 
-	getSelectedNode(): SessionTreeNode | undefined {
+	getSelectedNode(): RuntimeTreeNode | undefined {
 		return this.filteredNodes[this.selectedIndex]?.node;
 	}
 
@@ -629,11 +615,11 @@ class TreeList implements Component {
 		this.onCopy?.(node ? this.getEntryCopyText(node) : undefined);
 	}
 
-	updateNodeLabel(entryId: string, label: string | undefined, labelTimestamp?: string): void {
+	updateNodeLabel(entryId: string, label: string | undefined, labelTimestamp?: number): void {
 		for (const flatNode of this.flatNodes) {
 			if (flatNode.node.entry.id === entryId) {
 				flatNode.node.label = label;
-				flatNode.node.labelTimestamp = label ? (labelTimestamp ?? new Date().toISOString()) : undefined;
+				flatNode.node.labelTimestamp = label ? (labelTimestamp ?? Date.now()) : undefined;
 				break;
 			}
 		}
@@ -765,7 +751,7 @@ class TreeList implements Component {
 		return lines;
 	}
 
-	private getEntryDisplayText(node: SessionTreeNode, isSelected: boolean): string {
+	private getEntryDisplayText(node: RuntimeTreeNode, isSelected: boolean): string {
 		const entry = node.entry;
 		let result: string;
 
@@ -808,17 +794,6 @@ class TreeList implements Component {
 				}
 				break;
 			}
-			case "custom_message": {
-				const content =
-					typeof entry.content === "string"
-						? entry.content
-						: entry.content
-								.filter((c): c is { type: "text"; text: string } => c.type === "text")
-								.map((c) => c.text)
-								.join("");
-				result = theme.fg("customMessageLabel", `[${entry.customType}]: `) + normalize(content);
-				break;
-			}
 			case "compaction": {
 				const tokens = Math.round(entry.tokensBefore / 1000);
 				result = theme.fg("borderAccent", `[compaction: ${tokens}k tokens]`);
@@ -836,13 +811,8 @@ class TreeList implements Component {
 			case "custom":
 				result = theme.fg("dim", `[custom: ${entry.customType}]`);
 				break;
-			case "label":
-				result = theme.fg("dim", `[label: ${entry.label ?? "(cleared)"}]`);
-				break;
-			case "session_info":
-				result = entry.name
-					? [theme.fg("dim", "[title: "), theme.fg("dim", entry.name), theme.fg("dim", "]")].join("")
-					: [theme.fg("dim", "[title: "), theme.italic(theme.fg("dim", "empty")), theme.fg("dim", "]")].join("");
+			case "active_tools_change":
+				result = theme.fg("dim", `[tools: ${entry.activeToolNames.join(", ")}]`);
 				break;
 			default:
 				result = "";
@@ -851,7 +821,7 @@ class TreeList implements Component {
 		return isSelected ? theme.bold(result) : result;
 	}
 
-	private formatLabelTimestamp(timestamp: string): string {
+	private formatLabelTimestamp(timestamp: number): string {
 		const date = new Date(timestamp);
 		const now = new Date();
 		const hours = date.getHours().toString().padStart(2, "0");
@@ -893,7 +863,7 @@ class TreeList implements Component {
 		return result;
 	}
 
-	private getEntryCopyText(node: SessionTreeNode): string | undefined {
+	private getEntryCopyText(node: RuntimeTreeNode): string | undefined {
 		const entry = node.entry;
 		let text: string | undefined;
 
@@ -907,9 +877,6 @@ class TreeList implements Component {
 						text = entry.message.errorMessage;
 					}
 				}
-				break;
-			case "custom_message":
-				text = this.extractFullContent(entry.content);
 				break;
 			case "compaction":
 				text = entry.summary;
@@ -1335,7 +1302,7 @@ export class TreeSelectorComponent extends Container implements Focusable {
 	}
 
 	constructor(
-		tree: SessionTreeNode[],
+		tree: RuntimeTreeNode[],
 		currentLeafId: string | null,
 		terminalHeight: number,
 		onSelect: (entryId: string) => void,

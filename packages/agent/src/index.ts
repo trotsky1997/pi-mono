@@ -1,5 +1,3 @@
-// Core Agent
-
 export { uuidv7 } from "@earendil-works/pi-ai";
 export type {
 	AttributeValue,
@@ -40,9 +38,6 @@ export {
 	InMemoryTelemetryContext,
 	NOOP_TELEMETRY_CONTEXT,
 } from "@earendil-works/pi-telemetry";
-export * from "./agent.ts";
-// Loop functions
-export * from "./agent-loop.ts";
 export * from "./harness/agent-harness.ts";
 export {
 	type BranchPreparation,
@@ -136,8 +131,9 @@ export * from "./harness/utils/shell-output.ts";
 export * from "./harness/utils/truncate.ts";
 // Proxy utilities
 export * from "./proxy.ts";
+export * from "./provider-context.ts";
+export * from "./runtime.ts";
+export * from "./runtime-jsonl.ts";
 export * from "./search/index.ts";
-// Stream defaults
-export { setDefaultStreamFn } from "./stream-fn.ts";
 // Types
 export * from "./types.ts";

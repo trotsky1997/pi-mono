@@ -1,6 +1,6 @@
 import Type, { type Static } from "typebox";
 
-export const PROTOCOL_VERSION = 1 as const;
+export const PROTOCOL_VERSION = 2 as const;
 
 const IdSchema = Type.String({ minLength: 1 });
 const TimestampSchema = Type.Integer({ minimum: 0 });
@@ -22,6 +22,7 @@ const JsonValueRecursiveSchema = Type.Cyclic(
 	"JsonValue",
 );
 export const JsonValueSchema = Type.Unsafe<JsonValue>(JsonValueRecursiveSchema);
+const RuntimePayloadSchema = Type.Unsafe<unknown>(JsonValueRecursiveSchema);
 
 export const ThinkingLevelSchema = Type.Union([
 	Type.Literal("off"),
@@ -283,11 +284,6 @@ export const ProtocolErrorSchema = StrictObject({
 export type ProtocolErrorCode = Static<typeof ProtocolErrorCodeSchema>;
 export type ProtocolError = Static<typeof ProtocolErrorSchema>;
 
-const PromptPayloadProperties = {
-	sessionId: IdSchema,
-	text: Type.String(),
-} as const;
-
 export const ListCommandSchema = StrictObject({ command: Type.Literal("list") });
 export const CreateCommandSchema = StrictObject({
 	command: Type.Literal("create"),
@@ -298,29 +294,22 @@ export const CreateCommandSchema = StrictObject({
 });
 export const AttachCommandSchema = StrictObject({ command: Type.Literal("attach"), sessionId: IdSchema });
 export const DetachCommandSchema = StrictObject({ command: Type.Literal("detach"), sessionId: IdSchema });
-export const PromptCommandSchema = StrictObject({ command: Type.Literal("prompt"), ...PromptPayloadProperties });
-export const SteerCommandSchema = StrictObject({ command: Type.Literal("steer"), ...PromptPayloadProperties });
-export const AbortCommandSchema = StrictObject({ command: Type.Literal("abort"), sessionId: IdSchema });
-export const SetModelCommandSchema = StrictObject({
-	command: Type.Literal("set_model"),
+export const RuntimeDispatchCommandSchema = StrictObject({
+	command: Type.Literal("runtime_dispatch"),
 	sessionId: IdSchema,
-	model: ModelRefSchema,
+	runtime: RuntimePayloadSchema,
 });
-export const SetThinkingCommandSchema = StrictObject({
-	command: Type.Literal("set_thinking"),
+export const RuntimeSnapshotCommandSchema = StrictObject({
+	command: Type.Literal("runtime_snapshot"),
 	sessionId: IdSchema,
-	thinkingLevel: ThinkingLevelSchema,
 });
 export const CommandSchema = Type.Union([
 	ListCommandSchema,
 	CreateCommandSchema,
 	AttachCommandSchema,
 	DetachCommandSchema,
-	PromptCommandSchema,
-	SteerCommandSchema,
-	AbortCommandSchema,
-	SetModelCommandSchema,
-	SetThinkingCommandSchema,
+	RuntimeDispatchCommandSchema,
+	RuntimeSnapshotCommandSchema,
 ]);
 export type Command = Static<typeof CommandSchema>;
 export type CommandName = Command["command"];
@@ -333,25 +322,14 @@ export const AttachResultSchema = StrictObject({
 	command: Type.Literal("attach"),
 	session: SessionSnapshotSchema,
 });
-export const PromptResultSchema = StrictObject({
-	command: Type.Literal("prompt"),
+export const RuntimeDispatchResultSchema = StrictObject({
+	command: Type.Literal("runtime_dispatch"),
+	runtime: RuntimePayloadSchema,
 	session: SessionSnapshotSchema,
 });
-export const SteerResultSchema = StrictObject({
-	command: Type.Literal("steer"),
-	session: SessionSnapshotSchema,
-});
-export const AbortResultSchema = StrictObject({
-	command: Type.Literal("abort"),
-	session: SessionSnapshotSchema,
-});
-export const SetModelResultSchema = StrictObject({
-	command: Type.Literal("set_model"),
-	session: SessionSnapshotSchema,
-});
-export const SetThinkingResultSchema = StrictObject({
-	command: Type.Literal("set_thinking"),
-	session: SessionSnapshotSchema,
+export const RuntimeSnapshotResultSchema = StrictObject({
+	command: Type.Literal("runtime_snapshot"),
+	runtime: RuntimePayloadSchema,
 });
 
 export const ListResultSchema = StrictObject({
@@ -367,11 +345,8 @@ export const CommandResultSchema = Type.Union([
 	CreateResultSchema,
 	AttachResultSchema,
 	DetachResultSchema,
-	PromptResultSchema,
-	SteerResultSchema,
-	AbortResultSchema,
-	SetModelResultSchema,
-	SetThinkingResultSchema,
+	RuntimeDispatchResultSchema,
+	RuntimeSnapshotResultSchema,
 ]);
 export type CommandResult = Static<typeof CommandResultSchema>;
 
@@ -404,6 +379,11 @@ export const ServerEventSchema = Type.Union([
 		type: Type.Literal("session_progress"),
 		sessionId: IdSchema,
 		progress: TranscriptProgressSchema,
+	}),
+	StrictObject({
+		type: Type.Literal("runtime_update"),
+		sessionId: IdSchema,
+		update: RuntimePayloadSchema,
 	}),
 	StrictObject({ type: Type.Literal("session_removed"), sessionId: IdSchema }),
 ]);

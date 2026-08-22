@@ -5,11 +5,11 @@ import { getModel } from "@earendil-works/pi-ai/compat";
 import { Type } from "typebox";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { DefaultResourceLoader } from "../src/core/resource-loader.ts";
-import { createAgentSession } from "../src/core/sdk.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
+import { createUnboundHost } from "../src/core/sdk.ts";
+import { SessionTarget } from "../src/core/session-target.ts";
 import { SettingsManager } from "../src/core/settings-manager.ts";
 
-describe("AgentSession dynamic tool registration", () => {
+describe("CodingAgentHost dynamic tool registration", () => {
 	let tempDir: string;
 	let agentDir: string;
 
@@ -27,7 +27,7 @@ describe("AgentSession dynamic tool registration", () => {
 
 	it("refreshes tool registry when tools are registered after initialization", async () => {
 		const settingsManager = SettingsManager.create(tempDir, agentDir);
-		const sessionManager = SessionManager.inMemory();
+		const sessionManager = SessionTarget.inMemory();
 
 		const resourceLoader = new DefaultResourceLoader({
 			cwd: tempDir,
@@ -54,7 +54,7 @@ describe("AgentSession dynamic tool registration", () => {
 		});
 		await resourceLoader.reload();
 
-		const { session } = await createAgentSession({
+		const { session } = await createUnboundHost({
 			cwd: tempDir,
 			agentDir,
 			model: getModel("anthropic", "claude-sonnet-4-5")!,
@@ -96,7 +96,7 @@ describe("AgentSession dynamic tool registration", () => {
 
 	it("hot swaps extensions without reloading other resources", async () => {
 		const settingsManager = SettingsManager.create(tempDir, agentDir);
-		const sessionManager = SessionManager.inMemory();
+		const sessionManager = SessionTarget.inMemory();
 		const resourceLoader = new DefaultResourceLoader({
 			cwd: tempDir,
 			agentDir,
@@ -113,7 +113,7 @@ describe("AgentSession dynamic tool registration", () => {
 		});
 		await resourceLoader.reload();
 
-		const { session } = await createAgentSession({
+		const { session } = await createUnboundHost({
 			cwd: tempDir,
 			agentDir,
 			model: getModel("anthropic", "claude-sonnet-4-5")!,
@@ -136,7 +136,7 @@ describe("AgentSession dynamic tool registration", () => {
 
 	it("returns source metadata for SDK custom tools", async () => {
 		const settingsManager = SettingsManager.create(tempDir, agentDir);
-		const sessionManager = SessionManager.inMemory();
+		const sessionManager = SessionTarget.inMemory();
 		const resourceLoader = new DefaultResourceLoader({
 			cwd: tempDir,
 			agentDir,
@@ -144,7 +144,7 @@ describe("AgentSession dynamic tool registration", () => {
 		});
 		await resourceLoader.reload();
 
-		const { session } = await createAgentSession({
+		const { session } = await createUnboundHost({
 			cwd: tempDir,
 			agentDir,
 			model: getModel("anthropic", "claude-sonnet-4-5")!,
@@ -179,7 +179,7 @@ describe("AgentSession dynamic tool registration", () => {
 
 	it("keeps custom tools active but omits them from available tools when promptSnippet is not provided", async () => {
 		const settingsManager = SettingsManager.create(tempDir, agentDir);
-		const sessionManager = SessionManager.inMemory();
+		const sessionManager = SessionTarget.inMemory();
 
 		const resourceLoader = new DefaultResourceLoader({
 			cwd: tempDir,
@@ -204,7 +204,7 @@ describe("AgentSession dynamic tool registration", () => {
 		});
 		await resourceLoader.reload();
 
-		const { session } = await createAgentSession({
+		const { session } = await createUnboundHost({
 			cwd: tempDir,
 			agentDir,
 			model: getModel("anthropic", "claude-sonnet-4-5")!,

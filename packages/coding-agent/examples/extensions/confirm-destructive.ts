@@ -5,7 +5,7 @@
  * Demonstrates how to cancel session events using the before_* events.
  */
 
-import type { ExtensionAPI, SessionBeforeSwitchEvent, SessionMessageEntry } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, SessionBeforeSwitchEvent } from "@earendil-works/pi-coding-agent";
 
 export default function (pi: ExtensionAPI) {
 	pi.on("session_before_switch", async (event: SessionBeforeSwitchEvent, ctx) => {
@@ -25,10 +25,8 @@ export default function (pi: ExtensionAPI) {
 		}
 
 		// reason === "resume" - check if there are unsaved changes (messages since last assistant response)
-		const entries = ctx.sessionManager.getEntries();
-		const hasUnsavedWork = entries.some(
-			(e): e is SessionMessageEntry => e.type === "message" && e.message.role === "user",
-		);
+		const entries = ctx.getSessionSnapshot().entries;
+		const hasUnsavedWork = entries.some((entry) => entry.type === "message" && entry.message.role === "user");
 
 		if (hasUnsavedWork) {
 			const confirmed = await ctx.ui.confirm(

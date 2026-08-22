@@ -5,14 +5,16 @@ import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { contentText } from "@earendil-works/pi-ai";
 import {
-	type AgentSession,
-	type CreateAgentSessionOptions,
-	createAgentSessionFromServices,
-	createAgentSessionServices,
-	ModelRuntime,
-	SessionManager,
-	SettingsManager,
-} from "@earendil-works/pi-coding-agent";
+	type RuntimeHost,
+	type CreateRuntimeHostFactory,
+	createRuntimeHost,
+} from "../../coding-agent/src/core/runtime-host.ts";
+import { createHostFromServices, createHostServices } from "../../coding-agent/src/core/host-services.ts";
+import { ModelRuntime } from "../../coding-agent/src/core/model-runtime.ts";
+import type { ResourceLoader } from "../../coding-agent/src/core/resource-loader.ts";
+import type { CreateHostOptions } from "../../coding-agent/src/core/sdk.ts";
+import { SessionTarget } from "../../coding-agent/src/core/session-target.ts";
+import { SettingsManager } from "../../coding-agent/src/core/settings-manager.ts";
 import {
 	createHarness,
 	type Harness,
@@ -32,15 +34,24 @@ type PiCodingAgentModelSelection = {
 	id: string;
 };
 
+type EvalRuntime = RuntimeHost["runtime"];
+type EvalSnapshot = Awaited<ReturnType<EvalRuntime["snapshot"]>>;
+type EvalExtensions = ReturnType<ResourceLoader["getExtensions"]>;
+
 type PiCodingAgentHarnessOptions = {
 	name?: string;
 	model?: PiCodingAgentModelSelection;
-	noTools?: CreateAgentSessionOptions["noTools"];
+	noTools?: CreateHostOptions["noTools"];
 	transformSystemPrompt?: (defaultPrompt: string) => string;
 };
 
 type PiCodingAgentHarnessWithOutput<TOutput extends JsonValue> = PiCodingAgentHarnessOptions & {
-	output: (args: { response: string; session: AgentSession }) => TOutput | Promise<TOutput>;
+	output: (args: {
+		response: string;
+		snapshot: EvalSnapshot;
+		cwd: string;
+		extensions: EvalExtensions;
+	}) => TOutput | Promise<TOutput>;
 };
 
 export function resolveModelSelection(
@@ -55,9 +66,11 @@ export function resolveModelSelection(
 	return { provider, id };
 }
 
-function toTranscriptEvents(messages: AgentSession["messages"]): TranscriptEvent[] {
+function toTranscriptEvents(snapshot: EvalSnapshot): TranscriptEvent[] {
 	const events: TranscriptEvent[] = [];
-	for (const message of messages) {
+	for (const entry of snapshot.entries) {
+		if (entry.type !== "message") continue;
+		const { message } = entry;
 		if (message.role === "user") {
 			events.push({ type: "message", role: "user", content: contentText(message.content) });
 		} else if (message.role === "assistant") {
@@ -87,21 +100,26 @@ function toTranscriptEvents(messages: AgentSession["messages"]): TranscriptEvent
 	return events;
 }
 
-async function promptAgent(session: AgentSession, input: string, signal: AbortSignal | undefined): Promise<string> {
+async function promptAgent(runtime: EvalRuntime, input: string, signal: AbortSignal | undefined): Promise<string> {
 	signal?.throwIfAborted();
-	const previousMessageCount = session.messages.length;
-	await session.prompt(input);
-	const assistant = session.messages
-		.slice(previousMessageCount)
+	const result = await runtime.dispatch({
+		type: "prompt",
+		messages: [{ role: "user", content: input, timestamp: Date.now() }],
+	});
+	const assistant = [...result.snapshot.entries]
 		.reverse()
-		.find((message) => message.role === "assistant");
+		.find((entry) => entry.type === "message" && entry.message.role === "assistant");
 	if (!assistant) throw new Error("Agent run completed without an assistant message.");
-	if (assistant.stopReason !== "stop") {
+	if (assistant.type !== "message" || assistant.message.role !== "assistant") {
+		throw new Error("Agent run completed without an assistant message.");
+	}
+	if (assistant.message.stopReason !== "stop") {
 		throw new Error(
-			assistant.errorMessage ?? `Agent run ended with unexpected stop reason: ${assistant.stopReason}.`,
+			assistant.message.errorMessage ??
+				`Agent run ended with unexpected stop reason: ${assistant.message.stopReason}.`,
 		);
 	}
-	const output = session.getLastAssistantText();
+	const output = contentText(assistant.message.content);
 	if (!output) throw new Error("Agent run produced no assistant text.");
 	return output;
 }
@@ -123,61 +141,85 @@ async function runPiCodingAgent<TOutput extends JsonValue>(
 	const cwd = join(root, "workspace");
 	const agentDir = join(root, "agent");
 	let transformedSystemPrompt: string | undefined;
-	let sessionManager: SessionManager | undefined;
-	let session: AgentSession | undefined;
+	let sessionManager: SessionTarget | undefined;
+	let runtimeHost: RuntimeHost | undefined;
 	let outcome: { success: true; result: SimpleHarnessResult<string | TOutput> } | { success: false; error: unknown };
 	try {
 		await Promise.all([mkdir(cwd), mkdir(agentDir)]);
-		const services = await createAgentSessionServices({
-			cwd,
-			agentDir,
-			modelRuntime,
-			settingsManager: SettingsManager.inMemory(),
-			...(options.transformSystemPrompt
-				? { resourceLoaderOptions: { systemPromptOverride: () => transformedSystemPrompt } }
-				: {}),
-		});
-		signal?.throwIfAborted();
-		sessionManager = SessionManager.create(cwd, join(root, "sessions"));
+		sessionManager = SessionTarget.create(cwd, join(root, "sessions"));
 		setArtifact("runId", sessionManager.getSessionId());
-		session = (
-			await createAgentSessionFromServices({
+		const createRuntime: CreateRuntimeHostFactory = async ({ cwd: runtimeCwd, sessionManager: target }) => {
+			const services = await createHostServices({
+				cwd: runtimeCwd,
+				agentDir,
+				modelRuntime,
+				settingsManager: SettingsManager.inMemory(),
+				...(options.transformSystemPrompt
+					? { resourceLoaderOptions: { systemPromptOverride: () => transformedSystemPrompt } }
+					: {}),
+			});
+			const created = await createHostFromServices({
 				services,
-				sessionManager,
+				sessionManager: target,
 				model,
 				thinkingLevel: "off",
 				noTools: options.noTools,
-			})
-		).session;
-
-		const evalSession = session;
-		if (options.transformSystemPrompt) {
-			transformedSystemPrompt = options.transformSystemPrompt(evalSession.systemPrompt);
-			if (!transformedSystemPrompt.trim()) throw new Error("Transformed eval system prompt must not be empty.");
-			await evalSession.reload();
-		}
+			});
+			if (options.transformSystemPrompt) {
+				transformedSystemPrompt = options.transformSystemPrompt(created.session.systemPrompt);
+				if (!transformedSystemPrompt.trim()) throw new Error("Transformed eval system prompt must not be empty.");
+				await created.session.reload();
+			}
+			return { ...created, services, diagnostics: services.diagnostics };
+		};
+		runtimeHost = await createRuntimeHost(createRuntime, { cwd, agentDir, sessionManager });
+		const evalRuntime = runtimeHost.runtime;
 		let abortPromise: Promise<void> | undefined;
 		const abort = () => {
-			abortPromise ??= evalSession.abort();
+			abortPromise ??= evalRuntime.dispatch({ type: "abort" }).then(() => {});
 		};
 		signal?.addEventListener("abort", abort, { once: true });
 		try {
 			signal?.throwIfAborted();
-			if (evalSession.extensionRunner.getExtensionPaths().length !== 0) {
+			if (runtimeHost.getResourceView().extensions.extensions.length !== 0) {
 				throw new Error("Expected an isolated eval session to start without extensions.");
 			}
 			const steps = typeof input === "string" ? [{ type: "prompt" as const, content: input }] : input;
 			let response: string | undefined;
 			for (const step of steps) {
 				if (step.type === "prompt") {
-					response = await promptAgent(evalSession, step.content, signal);
+					response = await promptAgent(evalRuntime, step.content, signal);
 				} else {
-					await evalSession.reload();
+					await runtimeHost.reload();
 				}
 			}
 			if (response === undefined) throw new Error("Pi eval input must include at least one prompt step.");
-			const output = "output" in options ? await options.output({ response, session: evalSession }) : response;
-			const stats = evalSession.getSessionStats();
+			const snapshot = await evalRuntime.snapshot();
+			const output =
+				"output" in options
+					? await options.output({ response, snapshot, cwd, extensions: runtimeHost.getResourceView().extensions })
+					: response;
+			const usage = snapshot.receipts.reduce(
+				(total, receipt) => {
+					if (receipt.kind !== "model" || !receipt.usage) return total;
+					return {
+						input: total.input + receipt.usage.input,
+						output: total.output + receipt.usage.output,
+						cacheRead: total.cacheRead + receipt.usage.cacheRead,
+						cacheWrite: total.cacheWrite + receipt.usage.cacheWrite,
+						totalTokens: total.totalTokens + receipt.usage.totalTokens,
+						cost: total.cost + receipt.usage.cost.total,
+					};
+				},
+				{ input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: 0 },
+			);
+			const toolCalls = snapshot.entries.reduce(
+				(count, entry) =>
+					entry.type === "message" && entry.message.role === "assistant"
+						? count + entry.message.content.filter((content) => content.type === "toolCall").length
+						: count,
+				0,
+			);
 			const hasPricing = [model.cost, ...(model.cost.tiers ?? [])].some(
 				({ input, output, cacheRead, cacheWrite }) => input > 0 || output > 0 || cacheRead > 0 || cacheWrite > 0,
 			);
@@ -185,18 +227,18 @@ async function runPiCodingAgent<TOutput extends JsonValue>(
 				success: true,
 				result: {
 					output,
-					events: toTranscriptEvents(evalSession.messages),
+					events: toTranscriptEvents(snapshot),
 					usage: {
 						provider: model.provider,
 						model: model.id,
-						inputTokens: stats.tokens.input,
-						outputTokens: stats.tokens.output,
-						totalTokens: stats.tokens.total,
-						toolCalls: stats.toolCalls,
+						inputTokens: usage.input,
+						outputTokens: usage.output,
+						totalTokens: usage.totalTokens,
+						toolCalls,
 						metadata: {
-							cacheReadTokens: stats.tokens.cacheRead,
-							cacheWriteTokens: stats.tokens.cacheWrite,
-							...(hasPricing ? { estimatedCostUsd: stats.cost } : {}),
+							cacheReadTokens: usage.cacheRead,
+							cacheWriteTokens: usage.cacheWrite,
+							...(hasPricing ? { estimatedCostUsd: usage.cost } : {}),
 						},
 					},
 				},
@@ -213,15 +255,16 @@ async function runPiCodingAgent<TOutput extends JsonValue>(
 	if (sessionManager) {
 		try {
 			const sessionPath = sessionManager.getSessionFile();
-			if (sessionPath && existsSync(sessionPath)) {
-				setArtifact(PI_SESSION_SNAPSHOT_ARTIFACT, await readFile(sessionPath, "utf8"));
+			const runtimePath = sessionPath && `${sessionPath}.runtime`;
+			if (runtimePath && existsSync(runtimePath)) {
+				setArtifact(PI_SESSION_SNAPSHOT_ARTIFACT, await readFile(runtimePath, "utf8"));
 			}
 		} catch (error) {
 			cleanupErrors.push(error);
 		}
 	}
 	try {
-		session?.dispose();
+		await runtimeHost?.dispose();
 	} catch (error) {
 		cleanupErrors.push(error);
 	}

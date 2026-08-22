@@ -5,12 +5,11 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { ImageContent, Model, Provider, ProviderHeaders } from "@earendil-works/pi-ai";
 import type { KeyId } from "@earendil-works/pi-tui";
-import { type Theme, theme } from "../../modes/interactive/theme/theme.ts";
+import { plainTheme } from "../../ui-theme.ts";
 import type { ResourceDiagnostic } from "../diagnostics.ts";
 import type { KeybindingsConfig } from "../keybindings.ts";
 import type { ModelRegistry } from "../model-registry.ts";
 import type { ScopedModel } from "../model-resolver.ts";
-import type { SessionManager } from "../session-manager.ts";
 import type { BuildSystemPromptOptions } from "../system-prompt.ts";
 import type {
 	BeforeAgentStartEvent,
@@ -162,7 +161,6 @@ export type ExtensionErrorListener = (error: ExtensionError) => void;
 
 export type NewSessionHandler = (options?: {
 	parentSession?: string;
-	setup?: (sessionManager: SessionManager) => Promise<void>;
 	withSession?: (ctx: ReplacedSessionContext) => Promise<void>;
 }) => Promise<{ cancelled: boolean }>;
 
@@ -256,7 +254,7 @@ const noOpUIContext: ExtensionUIContext = {
 	setEditorComponent: () => {},
 	getEditorComponent: () => undefined,
 	get theme() {
-		return theme;
+		return plainTheme;
 	},
 	getToolsExpanded: () => false,
 	setToolsExpanded: () => {},
@@ -268,9 +266,13 @@ export class ExtensionRunner {
 	private uiContext: ExtensionUIContext;
 	private mode: ExtensionMode = "print";
 	private cwd: string;
-	private sessionManager: SessionManager;
 	private modelRegistry: ModelRegistry;
 	private errorListeners: Set<ExtensionErrorListener> = new Set();
+	private getSessionSnapshot: ExtensionContextActions["getSessionSnapshot"] = () => {
+		throw new Error("Runtime is not bound");
+	};
+	private getSessionFile: ExtensionContextActions["getSessionFile"] = () => undefined;
+	private getSessionId: ExtensionContextActions["getSessionId"] = () => "";
 	private getModel: () => Model<any> | undefined = () => undefined;
 	private getScopedModels: () => readonly ScopedModel[] = () => [];
 	private isIdleFn: () => boolean = () => true;
@@ -293,18 +295,11 @@ export class ExtensionRunner {
 	private commandDiagnostics: ResourceDiagnostic[] = [];
 	private staleMessage: string | undefined;
 
-	constructor(
-		extensions: Extension[],
-		runtime: ExtensionRuntime,
-		cwd: string,
-		sessionManager: SessionManager,
-		modelRegistry: ModelRegistry,
-	) {
+	constructor(extensions: Extension[], runtime: ExtensionRuntime, cwd: string, modelRegistry: ModelRegistry) {
 		this.extensions = extensions;
 		this.runtime = runtime;
 		this.uiContext = noOpUIContext;
 		this.cwd = cwd;
-		this.sessionManager = sessionManager;
 		this.modelRegistry = modelRegistry;
 	}
 
@@ -334,6 +329,9 @@ export class ExtensionRunner {
 		this.runtime.setThinkingLevel = actions.setThinkingLevel;
 
 		// Context actions (required)
+		this.getSessionSnapshot = contextActions.getSessionSnapshot;
+		this.getSessionFile = contextActions.getSessionFile;
+		this.getSessionId = contextActions.getSessionId;
 		this.getModel = contextActions.getModel;
 		this.getScopedModels = contextActions.getScopedModels;
 		this.isIdleFn = contextActions.isIdle;
@@ -709,9 +707,17 @@ export class ExtensionRunner {
 				runner.assertActive();
 				return runner.cwd;
 			},
-			get sessionManager() {
+			getSessionSnapshot: () => {
 				runner.assertActive();
-				return runner.sessionManager;
+				return structuredClone(runner.getSessionSnapshot());
+			},
+			getSessionFile: () => {
+				runner.assertActive();
+				return runner.getSessionFile();
+			},
+			getSessionId: () => {
+				runner.assertActive();
+				return runner.getSessionId();
 			},
 			get modelRegistry() {
 				runner.assertActive();

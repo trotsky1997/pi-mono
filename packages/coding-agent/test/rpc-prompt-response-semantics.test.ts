@@ -1,7 +1,6 @@
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Agent } from "@earendil-works/pi-agent-core";
 import {
 	type AssistantMessage,
 	type AssistantMessageEvent,
@@ -10,10 +9,12 @@ import {
 	type Model,
 } from "@earendil-works/pi-ai/compat";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { AgentSession } from "../src/core/agent-session.ts";
-import type { AgentSessionRuntime } from "../src/core/agent-session-runtime.ts";
+import { CodingAgentHost } from "../src/core/coding-agent-host.ts";
+import { RuntimeHost, type HostServices } from "../src/core/runtime-host.ts";
 import { AuthStorage } from "../src/core/auth-storage.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
+import { createDurableSessionRuntime } from "../src/core/durable-session-runtime.ts";
+import { createRuntimeEnvironment } from "../src/core/runtime-environment.ts";
+import { SessionTarget } from "../src/core/session-target.ts";
 import { SettingsManager } from "../src/core/settings-manager.ts";
 import { runRpcMode } from "../src/modes/rpc/rpc-mode.ts";
 import { createInMemoryModelRegistry, getModelRuntime } from "./model-runtime-test-utils.ts";
@@ -96,7 +97,7 @@ function sleep(ms: number): Promise<void> {
 }
 
 async function createRuntimeHost(options: { withAuth: boolean; responseDelayMs: number; model?: Model<any> }): Promise<{
-	runtimeHost: AgentSessionRuntime;
+	runtimeHost: RuntimeHost;
 	cleanup: () => Promise<void>;
 }> {
 	const tempDir = join(tmpdir(), `pi-rpc-prompt-${Date.now()}-${Math.random().toString(36).slice(2)}`);
@@ -107,7 +108,7 @@ async function createRuntimeHost(options: { withAuth: boolean; responseDelayMs: 
 		throw new Error("Test model not found");
 	}
 
-	const agent = new Agent({
+	const agent = createRuntimeEnvironment({
 		getApiKey: () => "test-key",
 		initialState: {
 			model,
@@ -126,7 +127,7 @@ async function createRuntimeHost(options: { withAuth: boolean; responseDelayMs: 
 		},
 	});
 
-	const sessionManager = SessionManager.inMemory();
+	const sessionManager = SessionTarget.inMemory();
 	const settingsManager = SettingsManager.create(tempDir, tempDir);
 	const authStorage = AuthStorage.create(join(tempDir, "auth.json"));
 	const modelRegistry = await createInMemoryModelRegistry(authStorage);
@@ -134,35 +135,36 @@ async function createRuntimeHost(options: { withAuth: boolean; responseDelayMs: 
 		await authStorage.modify("anthropic", async () => ({ type: "api_key", key: "test-key" }));
 	}
 
-	const session = new AgentSession({
+	const session = new CodingAgentHost({
 		agent,
-		sessionManager,
+		sessionId: sessionManager.getSessionId(),
+		sessionFile: sessionManager.getSessionFile(),
+		sessionName: sessionManager.getSessionName(),
 		settingsManager,
 		cwd: tempDir,
 		modelRuntime: getModelRuntime(modelRegistry),
 		resourceLoader: createTestResourceLoader(),
 	});
 
-	const runtimeHost = {
+	const services = { cwd: tempDir, dispose: async () => {} } as unknown as HostServices;
+	const runtimeHost = new RuntimeHost(
 		session,
-		newSession: vi.fn(async () => ({ cancelled: true })),
-		switchSession: vi.fn(async () => ({ cancelled: true })),
-		fork: vi.fn(async () => ({ cancelled: true, selectedText: "" })),
-		dispose: vi.fn(async () => {}),
-		setRebindSession: vi.fn(),
-	} as unknown as AgentSessionRuntime;
+		sessionManager,
+		services,
+		async () => {
+			throw new Error("Session replacement is not used by this test");
+		},
+		await createDurableSessionRuntime(session, sessionManager),
+	);
 
 	return {
 		runtimeHost,
 		cleanup: async () => {
 			try {
-				if (session.isStreaming) {
-					await session.abort();
-				}
+				await runtimeHost.dispose();
 			} catch {
 				// ignore test cleanup failures
 			}
-			session.dispose();
 			if (existsSync(tempDir)) {
 				rmSync(tempDir, { recursive: true });
 			}

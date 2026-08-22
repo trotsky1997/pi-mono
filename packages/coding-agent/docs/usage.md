@@ -54,6 +54,8 @@ Type `/` in the editor to open command completion. Extensions can register custo
 | `/export [file]`         | Export session to HTML or JSONL                               |
 | `/import <file>`         | Import and resume a session from a JSONL file                 |
 | `/share`                 | Upload as private GitHub gist with shareable HTML link        |
+| `/hookify [request]`     | Create or update a hot-loaded Markdown hook rule              |
+| `/skillify [request]`    | Capture the current workflow as a reusable skill              |
 | `/hotkeys`               | Show all keyboard shortcuts                                   |
 | `/changelog`             | Display version history                                       |
 | `/quit`                  | Quit pi                                                       |
@@ -103,6 +105,8 @@ Replace the default system prompt with:
 
 Append to the default prompt without replacing it with `APPEND_SYSTEM.md` in either location.
 
+`SystemPromptManager` also checks the current directory and its ancestors for `AGENTS.md` and `CLAUDE.md`. When either exists, Pi adds only an instruction telling the model to use bash to read the applicable files before acting; file contents are not injected automatically. Creating or removing one updates that instruction on the next prompt refresh.
+
 ### Project Trust
 
 On interactive startup, pi asks before trusting a project folder that contains project-local settings, resources, or project `.agents/skills` and has no saved decision for the folder or a parent folder in `~/.pi/agent/trust.json`. Trusting a project allows pi to load `.pi/settings.json` and `.pi` resources, install missing project packages, and execute project extensions.
@@ -150,6 +154,10 @@ pi config                    # Enable/disable package resources
 These commands manage pi packages and `pi update` can update the pi CLI installation. To uninstall pi itself, see [Quickstart](quickstart.md#uninstall). `pi config` and project package commands accept `--approve`/`--no-approve` to trust or ignore project-local settings for one command. `pi update` never prompts for project trust.
 
 See [Pi Packages](packages.md) for package sources and security notes.
+
+### Harness Commands
+
+`pi reflect`, `pi mcp`, `pi lsp`, `pi debug`, `pi computer`, `pi browser`, and `pi web` expose live harness resources and services without expanding the built-in model tool list. See [Harness and Reflect](harness.md) for their resource URLs, atomic mutation behavior, and command syntax.
 
 ### Modes
 
@@ -279,8 +287,8 @@ pi --exclude-tools ask_question
 
 ## Design Principles
 
-Pi keeps the core small and pushes workflow-specific behavior into extensions, skills, and packages.
+Pi keeps the core small and pushes workflow-specific behavior into extensions, skills, packages, and reflected harness resources.
 
-It intentionally does not include built-in MCP, sub-agents, permission popups, plan mode, to-dos, or background bash. You can build or install those workflows as extensions or packages, or use external tools such as containers and tmux.
+The harness includes MCP, LSP, DAP, browser/computer services, and a transactional Reflect interface without exposing each capability as a model tool. It intentionally leaves sub-agents, permission popups, plan mode, to-dos, and background bash to extensions, packages, containers, and tmux. See [Harness and Reflect](harness.md).
 
 For the full rationale, read the [blog post](https://mariozechner.at/posts/2025-11-30-pi-coding-agent/).

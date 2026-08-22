@@ -4,7 +4,7 @@ import { join } from "node:path";
 import chalk from "chalk";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { APP_NAME } from "../../../src/config.ts";
-import type { SessionManager } from "../../../src/core/session-manager.ts";
+import type { SessionTarget } from "../../../src/core/session-target.ts";
 import { InteractiveMode } from "../../../src/modes/interactive/interactive-mode.ts";
 
 // Regression for https://github.com/earendil-works/pi/issues/5080
@@ -23,7 +23,7 @@ type ShutdownThis = {
 	ui: { terminal: { drainInput: (ms: number) => Promise<void> } };
 	themeController: { disableAutoSync: () => void };
 	stop: () => void;
-	sessionManager: SessionManager;
+	sessionManager: SessionTarget;
 };
 
 type InteractiveModePrototypeWithShutdown = {
@@ -36,14 +36,14 @@ const originalStdoutIsTTY = Object.getOwnPropertyDescriptor(process.stdout, "isT
 
 class ProcessExitError extends Error {}
 
-function createSessionManager(options: { sessionFile?: string } = {}): SessionManager {
+function createSessionManager(options: { sessionFile?: string } = {}): SessionTarget {
 	return {
 		isPersisted: () => options.sessionFile !== undefined,
 		getSessionFile: () => options.sessionFile,
 		getSessionId: () => "test-session",
 		getSessionDir: () => "/tmp/pi-sessions",
 		usesDefaultSessionDir: () => true,
-	} as unknown as SessionManager;
+	} as unknown as SessionTarget;
 }
 
 function createTempFile(): string {

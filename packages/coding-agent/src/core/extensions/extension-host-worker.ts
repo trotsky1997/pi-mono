@@ -355,9 +355,6 @@ function reviveRpcValue(value: unknown): unknown {
 		return controller.signal;
 	}
 	if ("__rpcNoUi" in record) return createNoOpUi();
-	if ("__rpcSessionManager" in record && isRecord(record.__rpcSessionManager)) {
-		return createSessionManagerSnapshot(record.__rpcSessionManager);
-	}
 	if (typeof record.__rpcHostFunction === "number") {
 		return (...args: unknown[]) => callHost(record.__rpcHostFunction as number, args);
 	}
@@ -392,56 +389,6 @@ function createNoOpUi(): Record<string, unknown> {
 		getEditorComponent: noOp,
 		getToolsExpanded: () => false,
 		setToolsExpanded: noOp,
-	};
-}
-
-function createSessionManagerSnapshot(snapshot: Record<string, unknown>): Record<string, unknown> {
-	const entries = Array.isArray(snapshot.entries) ? snapshot.entries.map(reviveRpcValue) : [];
-	const byId = new Map(
-		entries
-			.filter((entry): entry is Record<string, unknown> => isRecord(entry) && typeof entry.id === "string")
-			.map((entry) => [entry.id as string, entry]),
-	);
-	const labels = isRecord(snapshot.labels) ? snapshot.labels : {};
-	const getBranch = (fromId?: string): Record<string, unknown>[] => {
-		const branch: Record<string, unknown>[] = [];
-		let entry = byId.get(fromId ?? (typeof snapshot.leafId === "string" ? snapshot.leafId : ""));
-		while (entry) {
-			branch.push(entry);
-			entry = typeof entry.parentId === "string" ? byId.get(entry.parentId) : undefined;
-		}
-		return branch.reverse();
-	};
-	return {
-		getCwd: () => snapshot.cwd,
-		getSessionDir: () => snapshot.sessionDir,
-		getSessionId: () => snapshot.sessionId,
-		getSessionFile: () => snapshot.sessionFile,
-		getLeafId: () => snapshot.leafId,
-		getLeafEntry: () => byId.get(typeof snapshot.leafId === "string" ? snapshot.leafId : ""),
-		getEntry: (id: string) => byId.get(id),
-		getLabel: (id: string) => labels[id],
-		getBranch,
-		buildContextEntries: () => reviveRpcValue(snapshot.contextEntries),
-		getHeader: () => reviveRpcValue(snapshot.header),
-		getEntries: () => [...entries],
-		getTree: () => {
-			const nodes = new Map(
-				[...byId].map(([id, entry]) => [
-					id,
-					{ entry, children: [] as Record<string, unknown>[], label: labels[id] },
-				]),
-			);
-			const roots: Record<string, unknown>[] = [];
-			for (const [id, entry] of byId) {
-				const node = nodes.get(id)!;
-				const parent = typeof entry.parentId === "string" ? nodes.get(entry.parentId) : undefined;
-				if (parent) parent.children.push(node);
-				else roots.push(node);
-			}
-			return roots;
-		},
-		getSessionName: () => snapshot.sessionName,
 	};
 }
 

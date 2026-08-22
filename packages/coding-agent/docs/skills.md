@@ -69,6 +69,8 @@ For project-level Claude Code skills, add to `.pi/settings.json`:
 
 This is progressive disclosure: only descriptions are always in context, full instructions load on-demand.
 
+Skill files are watched after startup. Adding, changing, or removing one prepares and validates only the affected skill, then atomically switches its registry entry. A failed parse or activation keeps the previous valid skill active.
+
 ## Skill Commands
 
 Skills register as `/skill:name` commands:
@@ -87,6 +89,19 @@ Toggle skill commands via `/settings` in interactive mode or in `settings.json`:
 	"enableSkillCommands": true
 }
 ```
+
+The live harness also supports installation, search, reading, and replacement through Reflect:
+
+```bash
+pi reflect invoke skill:registry add --input '{"source":"github.com/org/skills","skills":["review"]}'
+pi reflect grep pi://skill/registry 'database|sql'
+pi reflect glob pi://skill/review '**/*.md'
+pi reflect read pi://skill/review/SKILL.md
+pi reflect invoke skill:review replace --input '{"content":"---\nname: review\ndescription: Review code\n---\n\n# Review\n...","persistent":true}'
+pi reflect invoke skill:registry remove --input '{"skills":["review"]}'
+```
+
+`add` and `remove` use `npx skills` semantics. Project-scoped operations require project trust. See [Harness and Reflect](harness.md) for the live endpoint and transaction model.
 
 ## Skill Structure
 

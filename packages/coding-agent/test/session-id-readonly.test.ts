@@ -5,9 +5,10 @@ import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Args } from "../src/cli/args.ts";
 import { ENV_AGENT_DIR } from "../src/config.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
+import { SessionTarget } from "../src/core/session-target.ts";
 import { SettingsManager } from "../src/core/settings-manager.ts";
 import { createSessionManager } from "../src/main.ts";
+import { assistantMsg, userMsg, writeLegacySession } from "./utilities.ts";
 
 const cliPath = resolve(__dirname, "../src/cli.ts");
 const tempDirs: string[] = [];
@@ -81,25 +82,8 @@ function args(overrides: Partial<Args>): Args {
 	};
 }
 
-function persistSession(session: SessionManager, content: string): void {
-	session.appendMessage({ role: "user", content, timestamp: Date.now() });
-	session.appendMessage({
-		role: "assistant",
-		content: [{ type: "text", text: "persisted" }],
-		api: "anthropic-messages",
-		provider: "anthropic",
-		model: "test",
-		usage: {
-			input: 1,
-			output: 1,
-			cacheRead: 0,
-			cacheWrite: 0,
-			totalTokens: 2,
-			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-		},
-		stopReason: "stop",
-		timestamp: Date.now(),
-	});
+function persistSession(session: SessionTarget, content: string): void {
+	writeLegacySession(session, [userMsg(content), assistantMsg("persisted")]);
 }
 
 describe("--session-id", () => {
@@ -152,9 +136,9 @@ describe("--session-id", () => {
 		const projectDir = join(tempRoot, "project");
 		const sessionDir = join(tempRoot, "sessions");
 		mkdirSync(projectDir, { recursive: true });
-		const source = SessionManager.create(projectDir, sessionDir, { id: "source-id" });
+		const source = SessionTarget.create(projectDir, sessionDir, { id: "source-id" });
 		persistSession(source, "source");
-		const target = SessionManager.create(projectDir, sessionDir, { id: "existing-id" });
+		const target = SessionTarget.create(projectDir, sessionDir, { id: "existing-id" });
 		persistSession(target, "target");
 		vi.spyOn(console, "error").mockImplementation(() => {});
 		vi.spyOn(process, "exit").mockImplementation((code) => {

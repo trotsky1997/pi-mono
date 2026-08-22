@@ -5,7 +5,6 @@ import { setKeybindings, type TUI } from "@earendil-works/pi-tui";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 import { AuthStorage } from "../../../src/core/auth-storage.ts";
 import { KeybindingsManager } from "../../../src/core/keybindings.ts";
-import { SettingsManager } from "../../../src/core/settings-manager.ts";
 import { ModelSelectorComponent } from "../../../src/modes/interactive/components/model-selector.ts";
 import { initTheme } from "../../../src/modes/interactive/theme/theme.ts";
 import { stripAnsi } from "../../../src/utils/ansi.ts";
@@ -69,8 +68,11 @@ describe("issue #6999 models.json hot reload", () => {
 		const selector = new ModelSelectorComponent(
 			tui,
 			undefined,
-			SettingsManager.inMemory(),
-			modelRuntime,
+			{
+				getAvailableModels: () => modelRuntime.getAvailableSnapshot(),
+				getError: () => modelRuntime.getError(),
+				refresh: (signal) => modelRuntime.refresh({ signal }),
+			},
 			[],
 			() => {},
 			() => {},

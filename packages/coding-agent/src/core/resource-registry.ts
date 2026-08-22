@@ -33,8 +33,15 @@ export interface ReflectMethodDescriptor {
 }
 
 export interface ReflectMethod extends ReflectMethodDescriptor {
+	/** The method already expresses its mutation as Runtime commands. */
+	runtimeManaged?: boolean;
 	invoke(input: unknown, context: ReflectCallContext): unknown | Promise<unknown>;
 }
+
+export type ReflectMutationRunner = (
+	mutation: { ref: string; method: string },
+	invoke: () => Promise<unknown>,
+) => Promise<unknown>;
 
 export interface ReflectResourceDescriptor {
 	ref: string;
@@ -282,7 +289,12 @@ function normalizeRegistration(registration: ReflectResourceRegistration): Refle
 export class ResourceRegistry {
 	private resources = new Map<string, StoredResource>();
 	private readonly urls = new InternalUrlRouter();
+	private readonly runMutation?: ReflectMutationRunner;
 	private _generation = 0;
+
+	constructor(runMutation?: ReflectMutationRunner) {
+		this.runMutation = runMutation;
+	}
 
 	get generation(): number {
 		return this._generation;
@@ -489,7 +501,11 @@ export class ResourceRegistry {
 		if (method.requiresUi && (context.interface !== "tui" || !context.capabilities.has("ui"))) {
 			throw new ReflectResourceError("ui_required", `${ref}/${methodName} requires an interactive UI`);
 		}
-		return await method.invoke(this.routeInput(input, lookup.route), context);
+		const routedInput = this.routeInput(input, lookup.route);
+		const invoke = async (): Promise<unknown> => await method.invoke(routedInput, context);
+		return method.mutates === true && method.runtimeManaged !== true && this.runMutation
+			? await this.runMutation({ ref, method: method.name }, invoke)
+			: await invoke();
 	}
 
 	private expandUrlPattern(input: string): string[] | undefined {
