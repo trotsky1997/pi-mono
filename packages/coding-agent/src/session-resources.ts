@@ -27,6 +27,8 @@ import { execCommand } from "./core/exec.ts";
 import type { Extension, ToolInfo } from "./core/extensions/types.ts";
 import { createMemoryResources } from "./core/memory-store.ts";
 import { createReflectReplResource } from "./core/reflect-repl.ts";
+import { createReflectWorkflowResource } from "./core/reflect-workflow.ts";
+import { createReflectAgentResource } from "./core/reflect-agent.ts";
 import type { ResourceChange } from "./core/resource-loader.ts";
 import {
 	ResourceRegistry,
@@ -2155,6 +2157,8 @@ export function createSessionResourceRegistry(runtime: RuntimeHost): {
 		runtime.reloadProjectTrust(trusted, { afterReload: sync });
 	const stableResources: ManagedResource[] = [
 		{ resource: createReflectReplResource(), identity: "reflect-repl" },
+		{ resource: createReflectAgentResource(runtime), identity: "reflect-agent" },
+		{ resource: createReflectWorkflowResource(), identity: "reflect-workflow" },
 		{ resource: sessionResource(runtime), identity: "session" },
 		{ resource: registryResource, identity: "resource-registry" },
 		{ resource: skillRegistryResource(runtime, manageSkills), identity: "skill-registry" },

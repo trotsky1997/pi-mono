@@ -109,7 +109,10 @@ function parseOptions(args: string[]): {
 			arg === "--args" ||
 			arg === "--methods" ||
 			arg === "--pattern" ||
-			arg === "--changes"
+			arg === "--changes" ||
+			arg === "--prompt" ||
+			arg === "--model" ||
+			arg === "--budget-tokens"
 		) {
 			const parsed = takeValue(args, i, arg);
 			values.set(arg.slice(2), parsed.value);
@@ -213,6 +216,8 @@ function printReflectHelp(): void {
 			"  register|replace <kind:name> [--methods name,...] [--persistent]",
 			"  transaction --changes JSON [--persistent]",
 			"  unregister <kind:name>",
+			"  agent <run|create|list|block|interact|suspend|kill> ...",
+			"  workflow <run> <file> | workflow run --code SOURCE [--budget-tokens NUMBER]",
 			"",
 			"  --realm isolated|main (main requires --unsafe-main)",
 			"  --actor human|model|extension|system",
@@ -232,7 +237,60 @@ export async function runReflectCommand(args: string[]): Promise<void> {
 	const { options, positional, values } = parseOptions(hasOperation ? args.slice(1) : args);
 	const requestOptions = { endpoint: options.endpoint, token: options.token };
 	let request: ReflectClientRequest;
-	if (operation === "list") {
+	if (operation === "agent" || operation === "workflow") {
+		const action = positional[0] ?? (operation === "agent" ? "list" : "run");
+		const ref = operation === "agent" ? "agent:registry" : "workflow:current";
+		let method = action;
+		let input: unknown = {};
+		if (operation === "agent") {
+			if (!["run", "create", "list", "block", "interact", "suspend", "kill"].includes(action)) {
+				throw new Error("Unknown agent operation: " + action);
+			}
+			const agentId = positional[1];
+			const prompt = values.get("prompt") ?? values.get("args");
+			if (["block", "suspend", "kill"].includes(action)) {
+				if (!agentId) throw new Error(`${action} requires an agent id`);
+				input = { agentId };
+			} else if (action === "interact") {
+				if (!agentId || prompt === undefined) throw new Error("interact requires an agent id and --prompt");
+				input = { agentId, prompt };
+			} else if (action === "run" || action === "create") {
+				input = {};
+				if (prompt !== undefined) input = { prompt };
+				const model = values.get("model");
+				if (model) input = { ...(input as Record<string, unknown>), model };
+			}
+		} else {
+			if (action !== "run") throw new Error("Unknown workflow operation: " + action);
+			const code = values.get("code");
+			const file = positional[1];
+			if (code === undefined && file === undefined) throw new Error("workflow run requires a file or --code");
+			const script = code ?? readFileSync(resolve(process.cwd(), file!), "utf8");
+			input = { script };
+			const budgetTokens = values.get("budget-tokens");
+			if (budgetTokens !== undefined) {
+				const parsedBudget = Number(budgetTokens);
+				if (!Number.isFinite(parsedBudget) || parsedBudget < 0)
+					throw new Error("--budget-tokens must be non-negative");
+				(input as Record<string, unknown>).budgetTokens = parsedBudget;
+			}
+			const argsValue = values.get("input") ?? values.get("args");
+			if (argsValue !== undefined) {
+				(input as Record<string, unknown>).args =
+					values.get("input") === undefined ? argsValue : parseJson(argsValue, "--input");
+			}
+		}
+		request = {
+			op: "invoke",
+			ref,
+			method,
+			input,
+			actor: options.actor,
+			interface: options.interfaceName,
+			realm: options.realm,
+			unsafeMain: options.unsafeMain,
+		};
+	} else if (operation === "list") {
 		const ref = values.get("ref") ?? positional[0];
 		request = ref
 			? {

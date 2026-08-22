@@ -37,6 +37,7 @@ interface ReflectResourceSource {
 	code?: string;
 	module?: string;
 	ref?: string;
+	timeoutMs?: number | null;
 }
 
 function isWorkerResponse(value: unknown): value is WorkerResponse {
@@ -95,6 +96,7 @@ export class ReflectResourceHost {
 		code?: string;
 		module?: string;
 		ref?: string;
+		timeoutMs?: number | null;
 	}): Promise<ReflectResourceHost & { resource: ReflectHostedResource }> {
 		const path = workerPath();
 		const child = fork(path, [], {
@@ -146,18 +148,21 @@ export class ReflectResourceHost {
 		if (this.terminated) return Promise.reject(new Error("Reflect resource host is terminated"));
 		const id = this.nextRequestId++;
 		return new Promise<T>((resolve, reject) => {
-			const timeout = setTimeout(() => {
-				this.pending.delete(id);
-				void this.terminate();
-				reject(new Error("Reflect resource host timed out handling " + method));
-			}, REFLECT_HOST_TIMEOUT_MS);
+			const timeout =
+				this.source.timeoutMs === null
+					? undefined
+					: setTimeout(() => {
+							this.pending.delete(id);
+							void this.terminate();
+							reject(new Error("Reflect resource host timed out handling " + method));
+						}, this.source.timeoutMs ?? REFLECT_HOST_TIMEOUT_MS);
 			this.pending.set(id, {
 				resolve: (value) => {
-					clearTimeout(timeout);
+					if (timeout) clearTimeout(timeout);
 					resolve(value as T);
 				},
 				reject: (error) => {
-					clearTimeout(timeout);
+					if (timeout) clearTimeout(timeout);
 					reject(error);
 				},
 			});
@@ -166,7 +171,7 @@ export class ReflectResourceHost {
 				this.child.send(request);
 			} catch (error) {
 				this.pending.delete(id);
-				clearTimeout(timeout);
+				if (timeout) clearTimeout(timeout);
 				reject(error instanceof Error ? error : new Error(String(error)));
 			}
 		});
