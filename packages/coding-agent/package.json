@@ -59,7 +59,7 @@
 		"@earendil-works/pi-client": "workspace:^",
 		"@earendil-works/pi-protocol": "workspace:^",
 		"@earendil-works/pi-tui": "workspace:^",
-		"@modelcontextprotocol/sdk": "1.25.2",
+		"@modelcontextprotocol/sdk": "1.26.0",
 		"@oh-my-pi/pi-natives": "17.4.0",
 		"@silvia-odwyer/photon-node": "0.3.4",
 		"chalk": "5.6.2",
